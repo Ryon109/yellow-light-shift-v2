@@ -1,0 +1,800 @@
+/* =====================================================================
+   黃光值班大作戰 v2.0.0 — 結算隨機下班休息插畫 ＋ 5 姿勢合照攝影棚
+   全面去識別化：畫面與匯出 PNG 嚴禁出現任何真實廠商或機台型號字樣
+   ===================================================================== */
+import {
+  APP_VERSION,
+  COPY,
+  MACHINE_NAME,
+  STUDIO_POSES,
+  ACCESSORIES,
+  GAME_RULES
+} from './config.js';
+import {
+  getSave,
+  persistSave,
+  getActiveCharSpec,
+  checkProgressAchievements
+} from './storage.js';
+import { audio } from './audio.js';
+
+function drawRoundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function formatTimeSec(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = String(Math.floor(s / 60)).padStart(2, '0');
+  const r = String(s % 60).padStart(2, '0');
+  return `${m}:${r}`;
+}
+
+/* ==================== 共用 2D 精緻角色繪製（套用當前角色、服色與配件） ==================== */
+function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs = {}, pose = 'salute' }) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  const isChubby = charDef.modelType === 'snorlax_human';
+  const bodyW = isChubby ? 68 : 54;
+  const suitHex = suitDef.hex;
+  const trimHex = suitDef.accent;
+  const accValues = Object.values(equippedAccs || {});
+
+  // 1. 背部配件（乖乖背包 / 迷你 FOUP / 板凳）
+  if (accValues.includes('acc_guaiguai_bag')) {
+    ctx.fillStyle = '#16a34a';
+    ctx.strokeStyle = '#14532d';
+    ctx.lineWidth = 2;
+    drawRoundRect(ctx, -bodyW / 2 - 14, -44, 24, 44, 5);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('乖', -bodyW / 2 - 2, -20);
+  } else if (accValues.includes('acc_mini_foup')) {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-bodyW / 2 - 15, -40, 22, 34);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-bodyW / 2 - 11, -34, 14, 20);
+  } else if (accValues.includes('acc_stool')) {
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(-bodyW / 2 - 12, -38, 16, 32);
+  }
+
+  // 榮哥劍龍尾巴
+  if (charDef.modelType === 'stegosaurus') {
+    ctx.fillStyle = charDef.furColor;
+    ctx.beginPath();
+    ctx.moveTo(-bodyW / 2 + 4, 8);
+    ctx.lineTo(-bodyW / 2 - 26, 18);
+    ctx.lineTo(-bodyW / 2 + 4, 22);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 2. 雙腿與無塵長靴（趴桌姿態不畫腿）
+  if (pose !== 'slump') {
+    ctx.fillStyle = suitHex;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-20, 14, 16, 26); ctx.strokeRect(-20, 14, 16, 26);
+    ctx.fillRect(4, 14, 16, 26); ctx.strokeRect(4, 14, 16, 26);
+    // 長靴
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(-22, 34, 20, 14); ctx.strokeRect(-22, 34, 20, 14);
+    ctx.fillRect(2, 34, 20, 14); ctx.strokeRect(2, 34, 20, 14);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(-24, 46, 23, 5);
+    ctx.fillRect(1, 46, 23, 5);
+  }
+
+  // 3. 無塵服軀幹 + 中央縫線拉鍊 + 識別證 + 對講機
+  ctx.fillStyle = suitHex;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.5;
+  drawRoundRect(ctx, -bodyW / 2, -46, bodyW, 64, 10);
+  ctx.fill(); ctx.stroke();
+
+  // 中央拉鍊與領口
+  ctx.strokeStyle = trimHex;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, -45);
+  ctx.lineTo(0, 16);
+  ctx.stroke();
+
+  ctx.fillStyle = trimHex;
+  ctx.fillRect(-18, -50, 36, 9);
+
+  // 胸前識別證
+  ctx.fillStyle = '#2563eb';
+  ctx.fillRect(10, -42, 3, 12);
+  ctx.fillStyle = '#fef9c3';
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(5, -31, 14, 17); ctx.strokeRect(5, -31, 14, 17);
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(8, -28, 8, 7);
+
+  // 腰帶與腰掛對講機
+  ctx.fillStyle = '#1f2937';
+  ctx.fillRect(-bodyW / 2, 2, bodyW, 7);
+  ctx.fillRect(-bodyW / 2 - 6, -4, 9, 16);
+  ctx.fillRect(-bodyW / 2 - 4, -14, 2, 10);
+
+  // 胸前／腰間配件裝飾
+  if (accValues.includes('acc_loto_lock')) {
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(-18, -28, 11, 11);
+  }
+  if (accValues.includes('acc_duty_phone') || accValues.includes('acc_multimeter')) {
+    ctx.fillStyle = accValues.includes('acc_multimeter') ? '#facc15' : '#0f172a';
+    ctx.fillRect(bodyW / 2 - 3, -3, 10, 16);
+  }
+
+  // 4. 左右手臂（依姿勢變化）
+  const drawArm = (ax, ay, angle, isRight) => {
+    ctx.save();
+    ctx.translate(ax, ay);
+    ctx.rotate(angle);
+    ctx.fillStyle = suitHex;
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    drawRoundRect(ctx, -7, 0, 14, 34, 6);
+    ctx.fill(); ctx.stroke();
+    // 手套
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(0, 36, 7, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // 右手姿勢道具或手持配件
+    if (isRight) {
+      if (pose === 'victory') {
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-2, 36); ctx.lineTo(-7, 48);
+        ctx.moveTo(2, 36); ctx.lineTo(7, 48);
+        ctx.stroke();
+      } else if (pose === 'repair') {
+        // 扳手
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(-3, 35, 6, 22);
+        ctx.beginPath();
+        ctx.arc(0, 58, 7, 0.3, Math.PI * 2 - 0.3);
+        ctx.fill();
+      } else if (accValues.includes('acc_wafer_12')) {
+        const gr = ctx.createLinearGradient(-14, 28, 14, 56);
+        gr.addColorStop(0, '#38bdf8');
+        gr.addColorStop(0.5, '#c084fc');
+        gr.addColorStop(1, '#34d399');
+        ctx.fillStyle = gr;
+        ctx.beginPath();
+        ctx.arc(4, 42, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+      } else if (accValues.includes('acc_tumbler')) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-6, 30, 12, 22);
+      } else if (accValues.includes('acc_reticle_pod')) {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(-10, 34, 20, 16);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(-10, 40, 20, 4);
+      }
+    }
+    ctx.restore();
+  };
+
+  let leftAng = 0.22;
+  let rightAng = -0.22;
+  if (pose === 'salute') { leftAng = 0.18; rightAng = -2.35; }
+  else if (pose === 'victory') { leftAng = 0.45; rightAng = -2.45; }
+  else if (pose === 'tired') { leftAng = 0.08; rightAng = -0.08; }
+  else if (pose === 'repair') { leftAng = 0.7; rightAng = -1.65; }
+  else if (pose === 'cheer') { leftAng = 2.55; rightAng = -2.55; }
+  else if (pose === 'slump') { leftAng = 1.2; rightAng = -1.2; }
+
+  drawArm(-bodyW / 2 - 2, -36, leftAng, false);
+  drawArm(bodyW / 2 + 2, -36, rightAng, true);
+
+  // 5. 頭部（無塵頭套 + 各物種五官與高光）
+  ctx.save();
+  ctx.translate(0, pose === 'tired' ? -68 : -74);
+  if (pose === 'tired') ctx.rotate(0.08);
+
+  // 外層頭套
+  ctx.fillStyle = suitHex;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.5;
+  drawRoundRect(ctx, -31, -28, 62, 56, 16);
+  ctx.fill(); ctx.stroke();
+
+  // 頭套邊框
+  ctx.strokeStyle = trimHex;
+  ctx.lineWidth = 3;
+  drawRoundRect(ctx, -24, -21, 48, 42, 12);
+  ctx.stroke();
+
+  // 耳朵／頭冠特徵
+  ctx.fillStyle = charDef.earColor;
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2;
+  if (charDef.modelType === 'dog_basic' || charDef.modelType === 'dog_tw') {
+    const eh = charDef.modelType === 'dog_tw' ? 24 : 18;
+    [-18, 18].forEach(ex => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 9, -24);
+      ctx.lineTo(ex, -24 - eh);
+      ctx.lineTo(ex + 9, -24);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (charDef.modelType === 'golden' || charDef.modelType === 'snoopy_dog') {
+    [-34, 24].forEach(ex => {
+      drawRoundRect(ctx, ex, -14, 11, 32, 5);
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (charDef.modelType === 'bulldog') {
+    [-30, 20].forEach(ex => {
+      drawRoundRect(ctx, ex, -28, 10, 12, 4);
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (charDef.modelType === 'stegosaurus') {
+    [-12, 0, 12].forEach(cx => {
+      ctx.beginPath();
+      ctx.moveTo(cx - 5, -27);
+      ctx.lineTo(cx, -41);
+      ctx.lineTo(cx + 5, -27);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    });
+  } else if (charDef.modelType === 'snorlax_human') {
+    [-18, 18].forEach(ex => {
+      ctx.beginPath();
+      ctx.moveTo(ex - 8, -26);
+      ctx.lineTo(ex, -40);
+      ctx.lineTo(ex + 8, -26);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    });
+  }
+
+  // 內層臉部
+  ctx.fillStyle = charDef.furColor;
+  drawRoundRect(ctx, -23, -20, 46, 40, 10);
+  ctx.fill();
+
+  // 眼睛與高光
+  const sleepy = charDef.modelType === 'snorlax_human' || pose === 'tired';
+  const bigEye = charDef.modelType === 'snoopy_dog';
+  [-10, 10].forEach(ex => {
+    if (sleepy) {
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(ex - 5, -3);
+      ctx.lineTo(ex + 5, -3);
+      ctx.stroke();
+      if (pose === 'tired') {
+        // 黑眼圈
+        ctx.strokeStyle = 'rgba(71,85,105,0.6)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ex, 0, 5, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+      }
+    } else {
+      const r = bigEye ? 5.2 : 3.8;
+      ctx.fillStyle = '#111827';
+      ctx.beginPath();
+      ctx.arc(ex, -4, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(ex + 1.5, -5.5, r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+
+  // 吻部／鼻頭高光／犀牛角／腮紅
+  if (charDef.modelType === 'rhino') {
+    ctx.fillStyle = charDef.earColor;
+    ctx.strokeStyle = '#1e293b';
+    ctx.beginPath();
+    ctx.moveTo(-6, 6); ctx.lineTo(0, -14); ctx.lineTo(6, 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else if (charDef.modelType === 'snorlax_human') {
+    ctx.fillStyle = '#fda4af';
+    ctx.fillRect(-18, 2, 7, 4);
+    ctx.fillRect(11, 2, 7, 4);
+    ctx.strokeStyle = '#111827';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 7, 5, 0.1, Math.PI - 0.1);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#1e1b18';
+    ctx.beginPath();
+    ctx.ellipse(0, 5, 5, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(1, 3, 2, 1.5);
+    if (charDef.modelType === 'bulldog') {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(-8, 10, 3, 5);
+      ctx.fillRect(5, 10, 3, 5);
+    }
+  }
+
+  // 頭部與臉部配件
+  if (accValues.includes('acc_snorlax_hood')) {
+    ctx.fillStyle = '#1e5c6b';
+    drawRoundRect(ctx, -33, -34, 66, 16, 6);
+    ctx.fill();
+  }
+  if (accValues.includes('acc_laser_goggle')) {
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.72)';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    drawRoundRect(ctx, -22, -11, 44, 13, 4);
+    ctx.fill(); ctx.stroke();
+  }
+  if (accValues.includes('acc_respirator')) {
+    ctx.fillStyle = '#334155';
+    drawRoundRect(ctx, -12, 4, 24, 14, 4);
+    ctx.fill();
+    ctx.fillStyle = '#f472b6';
+    ctx.beginPath();
+    ctx.arc(-13, 11, 5, 0, Math.PI * 2);
+    ctx.arc(13, 11, 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (accValues.includes('acc_talisman')) {
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-6, -24, 12, 26); ctx.strokeRect(-6, -24, 12, 26);
+    ctx.fillStyle = '#dc2626';
+    ctx.font = 'bold 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('乖', 0, -10);
+  }
+  if (accValues.includes('acc_led_headlamp')) {
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(-8, -28, 16, 8);
+    ctx.fillStyle = '#fef9c3';
+    ctx.fillRect(-5, -26, 10, 4);
+  }
+  if (accValues.includes('acc_energy_helm')) {
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, -24, 24, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(-30, -34, 8, 16);
+    ctx.fillRect(22, -34, 8, 16);
+  }
+  if (accValues.includes('acc_earmuffs') || accValues.includes('acc_radio_set')) {
+    ctx.fillStyle = accValues.includes('acc_earmuffs') ? '#eab308' : '#111827';
+    ctx.fillRect(-36, -12, 8, 18);
+    ctx.fillRect(28, -12, 8, 18);
+  }
+
+  ctx.restore();
+  ctx.restore();
+}
+
+/* ==================== 1. 結算隨機下班休息插畫（Canvas 2D） ==================== */
+export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } = {}) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = canvas.width;
+  const h = canvas.height;
+  const { def: charDef, suit: suitDef } = getActiveCharSpec();
+  const equippedAccs = getSave().equippedAccs || {};
+
+  const scenes = ['cafeteria', 'office', 'desk_nap', 'vending'];
+  const picked = scenes[Math.floor(Math.random() * scenes.length)];
+
+  ctx.clearRect(0, 0, w, h);
+
+  if (picked === 'cafeteria') {
+    // 場景 1：員工餐廳／休息室吃便當
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#3b2b18');
+    bg.addColorStop(1, '#1f150a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 餐廳暖光吊燈
+    ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 0); ctx.lineTo(w * 0.15, h); ctx.lineTo(w * 0.85, h);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(w * 0.44, 8, w * 0.12, 10);
+
+    // 窗景夜色
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(24, 24, 110, 76);
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(24, 24, 110, 76);
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath(); ctx.arc(54, 48, 10, 0, Math.PI * 2); ctx.fill();
+
+    // 角色坐在桌後開心吃便當
+    drawCharacter2D(ctx, { x: w * 0.42, y: 155, scale: 0.96, charDef, suitDef, equippedAccs, pose: 'cheer' });
+
+    // 餐桌 + 便當 + 無糖茶
+    ctx.fillStyle = '#854d0e';
+    ctx.fillRect(0, 146, w, 64);
+    ctx.fillStyle = '#a16207';
+    ctx.fillRect(0, 146, w, 8);
+
+    // 便當盒
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 2;
+    drawRoundRect(ctx, 255, 128, 78, 36, 6);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(260, 133, 30, 26); // 白飯
+    ctx.fillStyle = '#b45309'; ctx.fillRect(294, 133, 34, 13); // 主菜
+    ctx.fillStyle = '#22c55e'; ctx.fillRect(294, 148, 34, 11); // 青菜
+
+    // 熱氣
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2;
+    [275, 295, 315].forEach(sx => {
+      ctx.beginPath();
+      ctx.moveTo(sx, 122);
+      ctx.quadraticCurveTo(sx - 6, 112, sx + 4, 102);
+      ctx.stroke();
+    });
+
+    // 飲料杯
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(352, 122, 22, 38);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(350, 118, 26, 6);
+  } else if (picked === 'office') {
+    // 場景 2：回辦公室吹冷氣休息
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#1e293b');
+    bg.addColorStop(1, '#0f172a');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 落地窗夕陽
+    const sky = ctx.createLinearGradient(0, 18, 0, 120);
+    sky.addColorStop(0, '#7c2d12');
+    sky.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = sky;
+    ctx.fillRect(290, 18, 165, 96);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(290, 18, 165, 96);
+
+    // 電腦螢幕顯示下班
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(54, 72, 92, 62);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(60, 78, 80, 48);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('SHIFT DONE', 100, 106);
+
+    drawCharacter2D(ctx, { x: 225, y: 158, scale: 0.98, charDef, suitDef, equippedAccs, pose: cleared ? 'victory' : 'tired' });
+
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 152, w, 58);
+  } else if (picked === 'desk_nap') {
+    // 場景 3：趴桌喘氣回血
+    ctx.fillStyle = '#241b0f';
+    ctx.fillRect(0, 0, w, h);
+
+    // 牆上時鐘
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(410, 56, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(410, 56); ctx.lineTo(410, 38); ctx.moveTo(410, 56); ctx.lineTo(426, 56); ctx.stroke();
+
+    drawCharacter2D(ctx, { x: 215, y: 178, scale: 1.02, charDef, suitDef, equippedAccs, pose: 'slump' });
+
+    // 辦公桌面
+    ctx.fillStyle = '#78350f';
+    ctx.fillRect(0, 150, w, 60);
+
+    // 喘氣符號 & 咖啡杯
+    ctx.fillStyle = '#93c5fd';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText('呼… 哈…', 290, 92);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(102, 122, 26, 28);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.beginPath(); ctx.arc(129, 136, 7, -1.2, 1.2); ctx.stroke();
+  } else {
+    // 場景 4：走廊販賣機放空
+    ctx.fillStyle = '#292014';
+    ctx.fillRect(0, 0, w, h);
+
+    // 販賣機
+    ctx.fillStyle = '#dc2626';
+    drawRoundRect(ctx, 326, 22, 112, 168, 8);
+    ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillRect(338, 34, 88, 84);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        ctx.fillStyle = ['#38bdf8', '#4ade80', '#facc15', '#fb7185'][(r + c) % 4];
+        ctx.fillRect(344 + c * 20, 42 + r * 26, 12, 18);
+      }
+    }
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(344, 146, 76, 28);
+
+    drawCharacter2D(ctx, { x: 182, y: 146, scale: 0.96, charDef, suitDef, equippedAccs, pose: 'salute' });
+  }
+
+  // 右上角考績印章
+  ctx.fillStyle = 'rgba(20, 14, 4, 0.8)';
+  drawRoundRect(ctx, 12, 10, 96, 26, 6);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(`考績評價：${grade}`, 20, 28);
+
+  // 底部指定結算文案橫幅（一字不差）
+  ctx.fillStyle = 'rgba(18, 12, 4, 0.9)';
+  ctx.fillRect(0, h - 42, w, 42);
+  ctx.strokeStyle = '#d9a426';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, h - 42); ctx.lineTo(w, h - 42); ctx.stroke();
+
+  ctx.fillStyle = '#fff3c4';
+  ctx.font = 'bold 18px "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(COPY.REST_ART_LINE, w / 2, h - 21);
+}
+
+/* ==================== 2. 合照攝影棚控制器（5 姿勢＋PNG 匯出） ==================== */
+export class StudioController {
+  constructor({ onExport } = {}) {
+    this.onExport = onExport || (() => {});
+
+    this.modal = document.getElementById('modal-studio');
+    this.canvas = document.getElementById('studio-canvas');
+    this.posesEl = document.getElementById('studio-poses');
+    this.exportBtn = document.getElementById('btn-studio-export');
+
+    this.selectedPose = STUDIO_POSES[0].id;
+    this.context = { mode: 'standard', score: null, timeSec: null, grade: null };
+
+    this._onExportClick = () => this.exportPng();
+    if (this.exportBtn) this.exportBtn.addEventListener('click', this._onExportClick);
+  }
+
+  open(ctx = {}) {
+    this.context = {
+      mode: ctx.mode || 'standard',
+      score: ctx.score !== undefined ? ctx.score : null,
+      timeSec: ctx.timeSec !== undefined ? ctx.timeSec : null,
+      grade: ctx.grade || null
+    };
+    this._renderPoseButtons();
+    this.render();
+    if (this.modal) this.modal.classList.remove('hidden');
+  }
+
+  close() {
+    if (this.modal) this.modal.classList.add('hidden');
+  }
+
+  _renderPoseButtons() {
+    if (!this.posesEl) return;
+    this.posesEl.innerHTML = '';
+    STUDIO_POSES.forEach(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `pose-btn${p.id === this.selectedPose ? ' active' : ''}`;
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        this.selectedPose = p.id;
+        audio.playSfx('click');
+        this._renderPoseButtons();
+        this.render();
+      });
+      this.posesEl.appendChild(btn);
+    });
+  }
+
+  render() {
+    if (!this.canvas) return;
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) return;
+
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const save = getSave();
+    const { def: charDef, stars, suit: suitDef } = getActiveCharSpec();
+    const equippedAccs = save.equippedAccs || {};
+
+    // 1. 黃光無塵室攝影棚背景
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#3e2c0b');
+    bg.addColorStop(0.62, '#241806');
+    bg.addColorStop(1, '#140e04');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // 透視高架地板
+    ctx.strokeStyle = 'rgba(255, 210, 76, 0.16)';
+    ctx.lineWidth = 1.5;
+    for (let y = 290; y <= h; y += 26) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+    for (let x = -120; x <= w + 120; x += 68) {
+      ctx.beginPath(); ctx.moveTo(w / 2 + (x - w / 2) * 0.45, 290); ctx.lineTo(x, h); ctx.stroke();
+    }
+
+    // 2. 背景機台剪影：「黃光一號」（零真實廠商字樣）
+    ctx.fillStyle = '#c8c3b6';
+    ctx.strokeStyle = '#473614';
+    ctx.lineWidth = 3;
+    drawRoundRect(ctx, 48, 72, 310, 235, 10);
+    ctx.fill(); ctx.stroke();
+
+    // 機台內部剖面窗
+    ctx.fillStyle = '#1b1407';
+    ctx.fillRect(108, 124, 190, 155);
+    ctx.fillStyle = 'rgba(255, 183, 3, 0.35)';
+    ctx.beginPath();
+    ctx.moveTo(203, 155); ctx.lineTo(155, 250); ctx.lineTo(251, 250);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(156, 248, 94, 14);
+
+    // 招牌「黃光一號」
+    ctx.fillStyle = '#1f1606';
+    ctx.fillRect(92, 82, 222, 34);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(92, 82, 222, 34);
+    ctx.fillStyle = '#ffd24c';
+    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${MACHINE_NAME}  LITHO-01`, 203, 99);
+
+    // 頂部 OHT 天車剪影
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 34, w, 8);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(520, 24, 72, 26);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(520, 38, 72, 6);
+
+    // 3. 主角立繪（套用 5 種姿勢與裝備）
+    drawCharacter2D(ctx, {
+      x: 475,
+      y: 286,
+      scale: 1.75,
+      charDef,
+      suitDef,
+      equippedAccs,
+      pose: this.selectedPose
+    });
+
+    // 4. 左下紀念戰績卡（支援標準最高分與無盡模式）
+    ctx.fillStyle = 'rgba(20, 14, 4, 0.88)';
+    ctx.strokeStyle = '#d9a426';
+    ctx.lineWidth = 2.5;
+    drawRoundRect(ctx, 26, 322, 370, 102, 12);
+    ctx.fill(); ctx.stroke();
+
+    const starStr = '★'.repeat(stars) + '☆'.repeat(GAME_RULES.MAX_CHAR_STARS - stars);
+    const poseLabel = (STUDIO_POSES.find(p => p.id === this.selectedPose) || STUDIO_POSES[0]).label;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ffd24c';
+    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.fillText(`《黃光值班大作戰》值班紀念`, 42, 350);
+
+    ctx.fillStyle = '#fff7dc';
+    ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
+    ctx.fillText(`值班員：${charDef.name} ${starStr}（${suitDef.name}）`, 42, 376);
+
+    const isEndless = this.context.mode === 'endless';
+    const showScore = this.context.score !== null
+      ? this.context.score
+      : (isEndless ? save.stats.bestEndlessScore : save.stats.bestStdScore);
+    const showTime = this.context.timeSec !== null
+      ? this.context.timeSec
+      : save.stats.bestEndlessTime;
+    const showGrade = this.context.grade || save.stats.bestStdGrade || 'I';
+
+    ctx.fillStyle = '#86efac';
+    ctx.font = 'bold 14px monospace';
+    if (isEndless) {
+      ctx.fillText(`無盡模式紀錄：${showScore.toLocaleString()} 分｜撐班 ${formatTimeSec(showTime)}`, 42, 404);
+    } else {
+      ctx.fillText(`標準模式紀錄：${showScore.toLocaleString()} 分｜考績 ${showGrade}`, 42, 404);
+    }
+
+    // 5. 右下裝備標籤與相機觀景框
+    const accIcons = Object.values(equippedAccs)
+      .map(id => {
+        const a = ACCESSORIES.find(x => x.id === id);
+        return a ? a.icon : '';
+      })
+      .join(' ');
+
+    ctx.fillStyle = 'rgba(20, 14, 4, 0.8)';
+    drawRoundRect(ctx, 414, 384, 280, 40, 8);
+    ctx.fill();
+    ctx.fillStyle = '#fde68a';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`姿勢：${poseLabel} ｜ 裝備：${accIcons || '標準無塵服'}`, 554, 409);
+
+    // PS1 復古觀景四角線與版本浮水印
+    ctx.strokeStyle = 'rgba(255, 226, 138, 0.7)';
+    ctx.lineWidth = 3;
+    const corner = 22;
+    [[14, 14, 1, 1], [w - 14, 14, -1, 1], [14, h - 14, 1, -1], [w - 14, h - 14, -1, -1]].forEach(([cx, cy, dx, dy]) => {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * corner, cy);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx, cy + dy * corner);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = 'rgba(255, 243, 196, 0.75)';
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`PHOTO STUDIO // ${APP_VERSION}`, w - 26, 30);
+  }
+
+  exportPng() {
+    if (!this.canvas) return;
+    this.render();
+    try {
+      const { def } = getActiveCharSpec();
+      const url = this.canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `黃光值班大作戰_${def.name}_${this.selectedPose}.png`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      const s = getSave();
+      s.stats.photosExported = (s.stats.photosExported || 0) + 1;
+      persistSave();
+      const unlocked = checkProgressAchievements();
+      audio.playSfx('success');
+      this.onExport(unlocked);
+    } catch (err) {
+      console.warn('[StudioController] PNG 匯出失敗:', err);
+      audio.playSfx('fail');
+    }
+  }
+
+  dispose() {
+    if (this.exportBtn) this.exportBtn.removeEventListener('click', this._onExportClick);
+  }
+}

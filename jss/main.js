@@ -1,0 +1,1431 @@
+/* =====================================================================
+   黃光值班大作戰 v2.0.0 — 主控制器（雙模式、妥善率、滑動干擾、道具、扭蛋、成就）
+   ===================================================================== */
+import {
+  APP_VERSION,
+  MACHINE_NAME,
+  MIGRATION_COMPENSATION_COINS,
+  GAME_RULES,
+  COPY,
+  GRADES,
+  evaluateGrade,
+  CHARACTERS,
+  CHAR_MAP,
+  SUIT_COLORS,
+  ACCESSORIES,
+  HELPER_ITEMS,
+  MINIGAMES,
+  ACHIEVEMENTS,
+  DISTRACTION_CALLERS,
+  CHANGELOG_V2
+} from './config.js';
+import {
+  loadSave,
+  getSave,
+  persistSave,
+  claimMigrationBonus,
+  addCoins,
+  spendCoins,
+  addCsSupport,
+  consumeCsSupport,
+  grantCharacter,
+  grantSuit,
+  grantAccessory,
+  unlockAchievement,
+  checkProgressAchievements,
+  exportSaveCode,
+  importSaveCode,
+  resetSave,
+  getActiveCharSpec
+} from './storage.js';
+import { audio } from './audio.js';
+import { CleanroomScene } from './scene.js';
+import { WardrobeController } from './chars.js';
+import { MinigameManager } from './minigames.js';
+import { DreamController } from './dream.js';
+import { renderRestIllustration, StudioController } from './studio.js';
+
+/* ==================== 1. 手機與桌面全面防縮放鎖定 ==================== */
+function initZoomBlockers() {
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => {
+    document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  });
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+  document.addEventListener('touchmove', (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  let lastTouchEnd = 0;
+  document.addEventListener('touchend', (e) => {
+    const now = Date.now();
+    const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
+    if (now - lastTouchEnd <= 300 && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+  }, { passive: false });
+
+  window.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '_', '0'].includes(e.key)) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+}
+
+/* ==================== 2. 工具函式 ==================== */
+const $ = (id) => document.getElementById(id);
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = String(Math.floor(s / 60)).padStart(2, '0');
+  const r = String(s % 60).padStart(2, '0');
+  return `${m}:${r}`;
+}
+
+function renderStars(stars) {
+  const s = Math.max(1, Math.min(GAME_RULES.MAX_CHAR_STARS, stars || 1));
+  return '★'.repeat(s) + '☆'.repeat(GAME_RULES.MAX_CHAR_STARS - s);
+}
+
+function pickRandom(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* ==================== 3. 全局狀態與子模組 ==================== */
+let scene = null;
+let wardrobe = null;
+let minigames = null;
+let dream = null;
+let studio = null;
+
+let selectedMode = 'standard'; // 'standard' | 'endless'
+let activeGachaPool = 'pool_char';
+let activeAchFilter = 'all';
+let gachaBusy = false;
+
+let toastTimer = null;
+let speechTimer = null;
+let idleSeconds = 0;
+let dreamPendingTimer = null;
+let lastHomeTick = performance.now();
+
+// 對局狀態
+let run = null;
+let runRafId = null;
+
+// 干擾彈窗狀態
+const distState = {
+  active: false,
+  dragging: false,
+  ptrId: null,
+  startX: 0,
+  dx: 0
+};
+
+/* ==================== 4. 通知、氣泡與彩蛋彈窗 ==================== */
+function showToast(msg, ms = 2200) {
+  const el = $('game-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+function showSpeech(msg, ms = 2600) {
+  const el = $('char-speech-bubble');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(speechTimer);
+  speechTimer = setTimeout(() => el.classList.add('hidden'), ms);
+}
+
+function notifyAchievements(list) {
+  if (!Array.isArray(list) || list.length === 0) return;
+  const first = list[0];
+  showToast(`🏆 成就解鎖「${first.name}」+${first.reward} 🪙`, 2800);
+  refreshHomeUI();
+}
+
+function triggerAchievement(achId) {
+  const def = unlockAchievement(achId);
+  if (def) notifyAchievements([def]);
+}
+
+function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [] }) {
+  $('easter-badge').textContent = badge;
+  $('easter-title').textContent = title;
+  $('easter-body').innerHTML = bodyHtml;
+  const actWrap = $('easter-actions');
+  actWrap.innerHTML = '';
+
+  actions.forEach(act => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = act.primary ? 'btn-primary-ps1' : 'btn-secondary-ps1';
+    btn.textContent = act.label;
+    btn.addEventListener('click', () => {
+      audio.playSfx('click');
+      $('modal-easter').classList.add('hidden');
+      if (act.onClick) act.onClick();
+    });
+    actWrap.appendChild(btn);
+  });
+
+  $('modal-easter').classList.remove('hidden');
+}
+
+function isAnyModalOpen() {
+  return Array.from(document.querySelectorAll('.modal-backdrop'))
+    .some(el => !el.classList.contains('hidden'));
+}
+
+/* ==================== 5. 主畫面 UI 與發呆入夢監測 ==================== */
+function refreshHomeUI() {
+  const s = getSave();
+  const { def, stars, skill } = getActiveCharSpec();
+
+  $('home-coins').textContent = s.coins.toLocaleString();
+  $('home-cs').textContent = s.csSupport;
+  $('gacha-coins').textContent = s.coins.toLocaleString();
+  $('btn-mute').textContent = s.muted ? '🔇' : '🔊';
+
+  $('home-char-name').textContent = `${def.name}（${def.species}）`;
+  $('home-char-stars').textContent = renderStars(stars);
+  $('home-char-skill').textContent = `【${def.skillName}】${skill.text}`;
+
+  $('btn-start').textContent = COPY.START_BTN;
+  $('tab-mode-std').classList.toggle('active', selectedMode === 'standard');
+  $('tab-mode-endless').classList.toggle('active', selectedMode === 'endless');
+
+  if (selectedMode === 'standard') {
+    $('home-record').textContent = `最高：${s.stats.bestStdScore.toLocaleString()} 分（${s.stats.bestStdGrade}）`;
+  } else {
+    $('home-record').textContent = `無盡：${s.stats.bestEndlessScore.toLocaleString()} 分｜${formatClock(s.stats.bestEndlessTime)}`;
+  }
+
+  // 更新日誌補償領取狀態
+  const compBanner = $('comp-banner');
+  const claimBtn = $('btn-claim-comp');
+  if (compBanner && claimBtn) {
+    if (s.claimedMigrationV2) {
+      claimBtn.textContent = '已領取 ✓';
+      claimBtn.disabled = true;
+      compBanner.style.opacity = '0.72';
+    } else {
+      claimBtn.textContent = `領取 ${MIGRATION_COMPENSATION_COINS} 🪙`;
+      claimBtn.disabled = false;
+      compBanner.style.opacity = '1';
+    }
+  }
+}
+
+function resetHomeIdle() {
+  idleSeconds = 0;
+  if (dreamPendingTimer) {
+    clearTimeout(dreamPendingTimer);
+    dreamPendingTimer = null;
+    if (scene) scene.setSleeping(false);
+  }
+}
+
+function startIdleMonitor() {
+  ['pointerdown', 'pointermove', 'keydown'].forEach(ev => {
+    window.addEventListener(ev, resetHomeIdle, { passive: true });
+  });
+
+  const tickIdle = (ts) => {
+    requestAnimationFrame(tickIdle);
+    const dt = Math.min(0.2, (ts - lastHomeTick) / 1000);
+    lastHomeTick = ts;
+
+    const onHome = !$('screen-home').classList.contains('hidden');
+    if (!onHome || run || isAnyModalOpen() || (dream && dream.active)) {
+      idleSeconds = 0;
+      return;
+    }
+
+    idleSeconds += dt;
+    if (idleSeconds >= GAME_RULES.DREAM_IDLE_SECONDS && !dreamPendingTimer) {
+      if (scene) scene.setSleeping(true);
+      showSpeech('Zzz… 值班前不小心打瞌睡了…', 1300);
+      dreamPendingTimer = setTimeout(() => {
+        dreamPendingTimer = null;
+        if ($('screen-home').classList.contains('hidden') || isAnyModalOpen() || run) return;
+        $('screen-home').classList.add('hidden');
+        if (scene) scene.setSleeping(false);
+        dream.enter();
+      }, 1300);
+    }
+  };
+  requestAnimationFrame(tickIdle);
+}
+
+/* ==================== 6. 雙模式核心值班對局 ==================== */
+function startGame(mode = selectedMode) {
+  resetHomeIdle();
+  minigames.forceAbort();
+  hideDistraction();
+
+  const s = getSave();
+  const { def, stars, skill } = getActiveCharSpec();
+
+  run = {
+    mode,
+    active: true,
+    paused: false,
+    elapsed: 0,
+    timeLeft: GAME_RULES.STANDARD_DURATION,
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    comboDecay: 0, // 0..1
+    avl: 100,
+    avlPauseTimer: 0,
+    comboFreezeTimer: 0,
+    sportsBuffTimer: 0,
+    usedSportsBonus: false,
+    alarms: [], // [{ id, gameId, name, alarmLabel, anchorIndex }]
+    alarmSeq: 1,
+    nextAlarmIn: 1.6,
+    nextDistIn: 8.5,
+    ahuangDistTimer: 0,
+    rebootTimes: [],
+    maeZeroClicks: 0,
+    items: {
+      call_mae: 0,
+      bonus_heal: 0,
+      meal_card: 0,
+      charity_gift: 0,
+      sports_bonus: 0,
+      cs_support: s.csSupport
+    },
+    charDef: def,
+    stars,
+    skill,
+    lastTs: performance.now()
+  };
+
+  $('screen-home').classList.add('hidden');
+  $('modal-result').classList.add('hidden');
+  $('screen-hud').classList.remove('hidden');
+
+  $('hud-time-label').textContent = mode === 'standard' ? '剩餘' : '已撐';
+  $('hud-skill-pill').textContent = `${def.name} ${renderStars(stars)}｜${def.skillName}：${skill.text}`;
+  const rebootPct = Math.round((skill.rebootChance || GAME_RULES.BASE_REBOOT_CHANCE) * 100);
+  $('reboot-rate').textContent = `${rebootPct}%`;
+
+  renderItemBar();
+  renderAlarmDock();
+  updateHudUI();
+
+  scene.setMode('play');
+  scene.setActiveAlarms([]);
+  audio.playTrack('game');
+  showToast(mode === 'standard' ? `值班開始！撐過 1:30 守護${MACHINE_NAME}！` : '無盡模式啟動！能撐多久算多久！');
+
+  if (runRafId) cancelAnimationFrame(runRafId);
+  runRafId = requestAnimationFrame(tickGame);
+}
+
+function getDifficultyLevel() {
+  if (!run) return 1;
+  const mult = run.skill.difficultyMult || 1.0;
+  return 1 + (run.elapsed / 26) * mult;
+}
+
+function tickGame(ts) {
+  if (!run || !run.active) return;
+  runRafId = requestAnimationFrame(tickGame);
+
+  const dt = Math.min(0.05, (ts - run.lastTs) / 1000);
+  run.lastTs = ts;
+  if (run.paused) return;
+
+  const inMinigame = minigames.isOpen();
+  run.elapsed += dt;
+
+  // 時間更新與標準模式通關判斷
+  if (run.mode === 'standard') {
+    run.timeLeft = Math.max(0, run.timeLeft - dt);
+    if (run.timeLeft <= 0) {
+      finishRun({ cleared: true });
+      return;
+    }
+  }
+
+  // 隨進度提高局內音樂速度
+  const diff = getDifficultyLevel();
+  audio.setGameTempo(1.0 + Math.min(0.4, (diff - 1) * 0.1));
+
+  // Buff 倒數
+  if (run.avlPauseTimer > 0) run.avlPauseTimer = Math.max(0, run.avlPauseTimer - dt);
+  if (run.comboFreezeTimer > 0) run.comboFreezeTimer = Math.max(0, run.comboFreezeTimer - dt);
+  if (run.sportsBuffTimer > 0) run.sportsBuffTimer = Math.max(0, run.sportsBuffTimer - dt);
+
+  // Combo 衰減
+  if (run.combo > 0 && run.comboFreezeTimer <= 0 && !inMinigame) {
+    run.comboDecay -= dt / 6.5;
+    if (run.comboDecay <= 0) {
+      run.combo = 0;
+      run.comboDecay = 0;
+    }
+  }
+
+  // Alarm 生成（隨時間與難度愈來愈頻繁）
+  const maxAlarms = Math.min(5, 2 + Math.floor(diff));
+  run.nextAlarmIn -= dt * (run.skill.alarmRateMult || 1.0);
+  if (run.nextAlarmIn <= 0 && run.alarms.length < maxAlarms) {
+    spawnAlarm();
+    const baseGap = Math.max(2.1, 5.2 - (diff - 1) * 0.85);
+    run.nextAlarmIn = baseGap * (0.8 + Math.random() * 0.4);
+  }
+
+  // AVAILABILITY 妥善率消耗
+  if (run.alarms.length > 0 && run.avlPauseTimer <= 0) {
+    const drainScale = inMinigame ? 0.45 : 1.0; // 專注解關時略緩，仍維持時間壓力
+    const perAlarmDrain = (2.15 + (diff - 1) * 0.42) * drainScale;
+    run.avl = Math.max(0, run.avl - run.alarms.length * perAlarmDrain * dt);
+    if (run.avl <= 0) {
+      finishRun({ cleared: false, failReason: 'AVAILABILITY 歸零，機台停機！' });
+      return;
+    }
+  }
+
+  // 干擾彈窗排程與阿黃自動消除技能
+  if (!distState.active && !inMinigame) {
+    run.nextDistIn -= dt;
+    if (run.nextDistIn <= 0) {
+      showDistraction();
+      run.nextDistIn = Math.max(6.0, 13.5 - diff * 1.4);
+    }
+  } else if (distState.active && run.skill.autoClearDistSec) {
+    run.ahuangDistTimer += dt;
+    if (run.ahuangDistTimer >= run.skill.autoClearDistSec) {
+      run.ahuangDistTimer = 0;
+      hideDistraction();
+      audio.playSfx('swipe');
+      showToast(`🐶 阿黃技能發動！自動滑掉干擾來電！`);
+    }
+  }
+
+  updateHudUI();
+}
+
+function spawnAlarm() {
+  if (!run) return;
+  const activeIds = new Set(run.alarms.map(a => a.gameId));
+  const pool = MINIGAMES.filter(m => !activeIds.has(m.id));
+  const def = pickRandom(pool.length > 0 ? pool : MINIGAMES);
+
+  const usedAnchors = new Set(run.alarms.map(a => a.anchorIndex));
+  let anchorIndex = Math.floor(Math.random() * 6);
+  for (let i = 0; i < 6; i++) {
+    if (!usedAnchors.has(i)) { anchorIndex = i; break; }
+  }
+
+  run.alarms.push({
+    id: `alm_${run.alarmSeq++}`,
+    gameId: def.id,
+    name: def.name,
+    alarmLabel: def.alarmLabel,
+    anchorIndex
+  });
+
+  audio.playSfx('alarm');
+  scene.setActiveAlarms(run.alarms);
+  renderAlarmDock();
+  renderItemBar();
+}
+
+function openAlarmMinigame(alarmId) {
+  if (!run || !run.active || run.paused || minigames.isOpen()) return;
+  const alarm = run.alarms.find(a => a.id === alarmId);
+  if (!alarm) return;
+
+  audio.playSfx('click');
+  minigames.start({
+    gameId: alarm.gameId,
+    difficulty: getDifficultyLevel(),
+    skill: run.skill,
+    onComplete: (res) => handleMinigameResult(alarm.id, res)
+  });
+}
+
+function handleMinigameResult(alarmId, res) {
+  if (!run || !run.active) return;
+
+  // 移除該筆 Alarm（無論成敗避免死循環）
+  run.alarms = run.alarms.filter(a => a.id !== alarmId);
+  scene.setActiveAlarms(run.alarms);
+  renderAlarmDock();
+
+  if (res.success) {
+    run.combo += 1;
+    run.maxCombo = Math.max(run.maxCombo, run.combo);
+    run.comboDecay = 1.0;
+
+    const basePts = 420 + Math.round((res.remainingTime || 0) * 65);
+    const comboPts = run.combo * 140;
+    const buffMult = run.sportsBuffTimer > 0 ? 2 : 1;
+    const gain = (basePts + comboPts) * buffMult;
+    run.score += gain;
+
+    // 微幅回復 AVL 與旺哥技能暫停掉血
+    run.avl = Math.min(100, run.avl + 3.5);
+    if (run.skill.comboPauseAvlSec) {
+      run.avlPauseTimer = Math.max(run.avlPauseTimer, run.skill.comboPauseAvlSec);
+    }
+
+    audio.playSfx('success');
+    scene.spawnSparks(0, 1.8, -1.6, 14, 0x4ade80);
+    showToast(`${res.autoPassed ? '⚡ 超速阿程！' : '✅ 排除成功！'} +${gain} 分（${run.combo} Combo）`, 1400);
+
+    // 較低掉落率隨機給予 5 種局內道具之一
+    if (Math.random() < 0.28) {
+      const dropPool = ['call_mae', 'bonus_heal', 'meal_card', 'charity_gift', 'sports_bonus'];
+      const dropId = pickRandom(dropPool);
+      run.items[dropId] += 1;
+      const itemDef = HELPER_ITEMS.find(i => i.id === dropId);
+      audio.playSfx('item');
+      showToast(`🎁 掉落幫手道具：${itemDef.icon} ${itemDef.name}！`, 1800);
+    }
+    renderItemBar();
+    updateHudUI();
+    return;
+  }
+
+  // 失敗：檢查特殊彩蛋結局
+  run.combo = 0;
+  run.comboDecay = 0;
+  audio.playSfx('fail');
+
+  if (res.eggType === 'wafer_shatter') {
+    triggerAchievement('egg_shatter');
+    run.avl = 0;
+    showEasterModal({
+      badge: 'WAFER SHATTER',
+      title: '💥 晶圓破片現場！',
+      bodyHtml: '晶圓撞出紅色邊界當場碎成星辰！<br/>全線緊急停機，準備寫檢討報告吧…',
+      actions: [{
+        label: '含淚進入結算',
+        primary: true,
+        onClick: () => finishRun({ cleared: false, failReason: '晶圓破片事故' })
+      }]
+    });
+    run.paused = true;
+    return;
+  }
+
+  if (res.eggType === 'reticle_damage') {
+    triggerAchievement('egg_damage');
+    if (run.skill.immuneLongDown) {
+      run.avl = Math.max(5, run.avl - 10);
+      showToast('😴 這是卡比獸? 免疫 LONG DOWN！對啊對啊～', 2200);
+      updateHudUI();
+      return;
+    }
+    run.avl = 0;
+    showEasterModal({
+      badge: 'LONG DOWN',
+      title: '🚨 光罩 Damage Mode！',
+      bodyHtml: '清光罩連續誤點空白處超過 2 下！<br/>光罩刮傷觸發 <strong>LONG DOWN</strong>，直接結束值班。',
+      actions: [{
+        label: '面對考績 I',
+        primary: true,
+        onClick: () => finishRun({ cleared: false, failReason: '光罩 Damage Mode 觸發 LONG DOWN' })
+      }]
+    });
+    run.paused = true;
+    return;
+  }
+
+  // 一般失誤或逾時
+  run.avl = Math.max(0, run.avl - 16);
+  showToast(`❌ ${res.reason}（AVL -16%）`, 1700);
+  renderItemBar();
+  updateHudUI();
+  if (run.avl <= 0) {
+    finishRun({ cleared: false, failReason: 'Alarm 排除失敗，妥善率歸零' });
+  }
+}
+
+/* ==================== 7. 局內按鈕：重開機、EMO、退出 ==================== */
+function handleRebootClick() {
+  if (!run || !run.active || run.paused || minigames.isOpen()) return;
+  const now = Date.now();
+  run.rebootTimes = run.rebootTimes.filter(t => now - t < 3500);
+  run.rebootTimes.push(now);
+
+  // 狂按觸發 LONG DOWN 彩蛋
+  if (run.rebootTimes.length >= GAME_RULES.REBOOT_SPAM_THRESHOLD) {
+    triggerAchievement('egg_longdown');
+    if (run.skill.immuneLongDown) {
+      run.rebootTimes = [];
+      showToast('😴 對啊對啊，這是卡比獸? 免疫 LONG DOWN！', 2200);
+      return;
+    }
+    run.avl = 0;
+    run.paused = true;
+    audio.playSfx('emo');
+    showEasterModal({
+      badge: 'LONG DOWN',
+      title: '💀 狂按重開機 → LONG DOWN！',
+      bodyHtml: `你把${MACHINE_NAME}狂按重開機到系統崩潰！<br/>AVAILABILITY 瞬間歸零，大當機啦！`,
+      actions: [{
+        label: '認命去看考績',
+        primary: true,
+        onClick: () => finishRun({ cleared: false, failReason: '狂按重開機觸發 LONG DOWN' })
+      }]
+    });
+    return;
+  }
+
+  if (run.alarms.length === 0) {
+    audio.playSfx('click');
+    showToast('場上目前沒有 Alarm，別亂重開機！', 1400);
+    return;
+  }
+
+  const chance = run.skill.rebootChance || GAME_RULES.BASE_REBOOT_CHANCE;
+  if (Math.random() < chance) {
+    run.alarms.shift();
+    scene.setActiveAlarms(run.alarms);
+    renderAlarmDock();
+    run.score += 260;
+    audio.playSfx('reboot_ok');
+    scene.spawnSparks(0, 2.2, -1.8, 12, 0x38bdf8);
+    showToast('🔄 重開機奇蹟生效！直接消掉 1 個 Alarm！', 1700);
+  } else {
+    run.avl = Math.max(0, run.avl - 6);
+    audio.playSfx('reboot_fail');
+    showToast('🔄 重開機沒效… 妥善率 -6%！', 1500);
+    if (run.avl <= 0) {
+      finishRun({ cleared: false, failReason: '重開機賭輸，妥善率歸零' });
+    }
+  }
+  updateHudUI();
+}
+
+function handleEmoClick() {
+  if (!run || !run.active || run.paused) return;
+  minigames.forceAbort();
+  hideDistraction();
+  run.paused = true;
+  run.avl = 0;
+
+  scene.triggerMachineExplosion();
+  audio.playSfx('explosion');
+  triggerAchievement('egg_emo_boom');
+
+  setTimeout(() => {
+    showEasterModal({
+      badge: 'EMERGENCY OFF',
+      title: '💥 一鍵 EMO：兩手一攤，放棄治療',
+      bodyHtml: `你果斷拍下紅色 EMO 急停鈕！<br/>${MACHINE_NAME}在眼前華麗解體，今天提早收工（考績 I 確定）。`,
+      actions: [{
+        label: '前往下班結算',
+        primary: true,
+        onClick: () => finishRun({ cleared: false, failReason: '拍下 EMO 放棄治療' })
+      }]
+    });
+  }, 650);
+}
+
+function handleHudQuitClick() {
+  if (!run || !run.active || run.paused) return;
+  minigames.forceAbort();
+  run.paused = true;
+  triggerAchievement('egg_dd_teach');
+  audio.playSfx('alarm');
+
+  showEasterModal({
+    badge: 'DD 攔截',
+    title: '👀 半路想溜，迎面撞見 DD！',
+    bodyHtml: `DD 拍了拍你的肩膀問：<br/><strong>「${COPY.QUIT_DD_PROMPT}」</strong>`,
+    actions: [
+      {
+        label: '不用了謝謝！我馬上回去修機',
+        primary: true,
+        onClick: () => {
+          if (run) {
+            run.paused = false;
+            run.lastTs = performance.now();
+          }
+        }
+      },
+      {
+        label: '我真的撐不住了（放棄本局回主畫面）',
+        primary: false,
+        onClick: () => abortRunToHome()
+      }
+    ]
+  });
+}
+
+/* ==================== 8. 底部 6 顆圓點道具使用 ==================== */
+function renderItemBar() {
+  const bar = $('item-bar');
+  if (!bar || !run) return;
+  bar.innerHTML = '';
+
+  const isUrgent = run.avl < 45 || run.alarms.length >= 3;
+
+  HELPER_ITEMS.forEach(item => {
+    const count = run.items[item.id] || 0;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `item-dot${count > 0 ? ' has-stock' : ''}${count > 0 && isUrgent ? ' urgent' : ''}`;
+    btn.innerHTML = `
+      <span class="item-icon">${item.icon}</span>
+      <span class="item-label">${item.shortLabel}</span>
+      <span class="item-count">${count}</span>
+    `;
+    btn.addEventListener('click', () => useHelperItem(item.id));
+    bar.appendChild(btn);
+  });
+}
+
+function useHelperItem(itemId) {
+  if (!run || !run.active || run.paused || minigames.isOpen()) return;
+  const count = run.items[itemId] || 0;
+
+  // Call MAE 沒庫存硬連點彩蛋
+  if (itemId === 'call_mae' && count <= 0) {
+    run.maeZeroClicks += 1;
+    audio.playSfx('fail');
+    if (run.maeZeroClicks >= 3) {
+      triggerAchievement('egg_mae_angry');
+      run.paused = true;
+      run.avl = 0;
+      showEasterModal({
+        badge: 'MAE 暴怒',
+        title: `💢 ${COPY.MAE_ZERO_FAIL}`,
+        bodyHtml: 'Call MAE 庫存明明是 0 還拼命狂叩！<br/>對講機傳來怒吼後直接被判值班失敗。',
+        actions: [{
+          label: '乖乖去結算',
+          primary: true,
+          onClick: () => finishRun({ cleared: false, failReason: COPY.MAE_ZERO_FAIL })
+        }]
+      });
+    } else {
+      showToast(`📞 Call MAE 沒庫存了！（別硬按 ${run.maeZeroClicks}/3）`, 1400);
+    }
+    return;
+  }
+
+  if (count <= 0) {
+    audio.playSfx('fail');
+    showToast('目前沒有此道具庫存！', 1200);
+    return;
+  }
+
+  // 扣除庫存（原廠 CS 支援為跨局消耗）
+  if (itemId === 'cs_support') {
+    if (!consumeCsSupport()) return;
+    run.items.cs_support = getSave().csSupport;
+  } else {
+    run.items[itemId] -= 1;
+  }
+
+  switch (itemId) {
+    case 'call_mae':
+      if (run.alarms.length > 0) {
+        run.alarms.shift();
+        scene.setActiveAlarms(run.alarms);
+        renderAlarmDock();
+        run.combo += 1;
+        run.maxCombo = Math.max(run.maxCombo, run.combo);
+        run.comboDecay = 1.0;
+        run.score += 380;
+        audio.playSfx('item');
+        showToast('📞 MAE 支援到位！已秒消最急的 1 個 Alarm（保留 Combo）', 1800);
+      } else {
+        run.avl = Math.min(100, run.avl + 8);
+        audio.playSfx('item');
+        showToast('📞 MAE 巡檢完畢，順手幫你補了 +8% 妥善率！', 1600);
+      }
+      break;
+
+    case 'bonus_heal':
+      run.avl = Math.min(100, run.avl + 28);
+      audio.playSfx('success');
+      showToast('💰 分紅入帳精神百倍！AVAILABILITY +28%', 1800);
+      break;
+
+    case 'meal_card':
+      if (Math.random() < 0.25) {
+        audio.playSfx('fail');
+        showToast(`🍱 刷餐失敗：${COPY.MEAL_FAIL}！`, 2200);
+      } else {
+        run.comboFreezeTimer = 8.0;
+        run.avl = Math.min(100, run.avl + 10);
+        audio.playSfx('item');
+        showToast('🍱 刷餐成功！Combo 凍結 8 秒＋妥善率 +10%', 1800);
+      }
+      break;
+
+    case 'charity_gift':
+      if (Math.random() < 0.25) {
+        if (run.mode === 'standard') addCoins(-20);
+        audio.playSfx('fail');
+        showToast(`🎁 ${COPY.CHARITY_FAIL}！（反扣 20 🪙）`, 2200);
+      } else if (run.mode === 'standard') {
+        addCoins(40);
+        audio.playSfx('item');
+        showToast('🎁 愛心市集開箱大吉！立即獲得 +40 🪙', 1800);
+      } else {
+        run.score += 600;
+        audio.playSfx('item');
+        showToast('🎁 無盡模式不發幣，愛心禮品折抵 +600 分！', 1800);
+      }
+      break;
+
+    case 'sports_bonus':
+      run.sportsBuffTimer = 12.0;
+      run.usedSportsBonus = true;
+      audio.playSfx('success');
+      showToast('🏅 運動會獎金啟動！12 秒內分數 ×2！', 1900);
+      break;
+
+    case 'cs_support': {
+      const removed = Math.min(3, run.alarms.length);
+      run.alarms.splice(0, removed);
+      scene.setActiveAlarms(run.alarms);
+      renderAlarmDock();
+      run.avl = Math.min(100, run.avl + 18);
+      run.score += removed * 500 + 300;
+      audio.playSfx('acheng');
+      scene.spawnSparks(0, 2.0, -1.6, 26, 0x38bdf8);
+      showToast(`🛠️ 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
+      break;
+    }
+
+    default:
+      break;
+  }
+
+  renderItemBar();
+  updateHudUI();
+}
+
+/* ==================== 9. 干擾彈窗（僅純左右拖曳 > 34px 消除） ==================== */
+function initDistractionSwipe() {
+  const card = $('distraction-card');
+  if (!card) return;
+
+  card.addEventListener('pointerdown', (e) => {
+    if (!distState.active) return;
+    e.preventDefault();
+    distState.dragging = true;
+    distState.ptrId = e.pointerId;
+    distState.startX = e.clientX;
+    distState.dx = 0;
+    card.style.transition = 'none';
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!distState.dragging || (distState.ptrId !== null && e.pointerId !== distState.ptrId)) return;
+    distState.dx = e.clientX - distState.startX;
+    card.style.transform = `translateX(${distState.dx}px) rotate(${distState.dx * 0.04}deg)`;
+    card.style.opacity = String(Math.max(0.35, 1 - Math.abs(distState.dx) / 180));
+  });
+
+  const finishSwipe = (e) => {
+    if (!distState.dragging || (distState.ptrId !== null && e.pointerId !== distState.ptrId)) return;
+    distState.dragging = false;
+    distState.ptrId = null;
+    card.style.transition = 'transform 0.18s ease-out, opacity 0.18s ease-out';
+
+    if (Math.abs(distState.dx) >= GAME_RULES.SWIPE_DISMISS_PX) {
+      const dir = distState.dx > 0 ? 1 : -1;
+      card.style.transform = `translateX(${dir * 320}px) rotate(${dir * 16}deg)`;
+      card.style.opacity = '0';
+      audio.playSfx('swipe');
+      setTimeout(() => hideDistraction(), 170);
+    } else {
+      // 輕點或位移不足 34px：彈回原位
+      card.style.transform = 'translateX(0px) rotate(0deg)';
+      card.style.opacity = '1';
+      audio.playSfx('fail');
+    }
+  };
+
+  window.addEventListener('pointerup', finishSwipe);
+  window.addEventListener('pointercancel', finishSwipe);
+}
+
+function showDistraction() {
+  const pick = pickRandom(DISTRACTION_CALLERS);
+  $('dist-caller').textContent = pick.caller;
+  $('dist-msg').textContent = pick.msg;
+  const card = $('distraction-card');
+  card.style.transition = 'none';
+  card.style.transform = 'translateX(0px) rotate(0deg)';
+  card.style.opacity = '1';
+
+  distState.active = true;
+  if (run) run.ahuangDistTimer = 0;
+  $('distraction-layer').classList.remove('hidden');
+  audio.playSfx('alarm');
+}
+
+function hideDistraction() {
+  distState.active = false;
+  distState.dragging = false;
+  distState.ptrId = null;
+  $('distraction-layer').classList.add('hidden');
+}
+
+/* ==================== 10. HUD 更新與結算 ==================== */
+function renderAlarmDock() {
+  const dock = $('alarm-dock');
+  if (!dock || !run) return;
+  dock.innerHTML = '';
+  run.alarms.forEach(a => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'alarm-chip';
+    btn.textContent = `🚨 ${a.alarmLabel}`;
+    btn.addEventListener('click', () => openAlarmMinigame(a.id));
+    dock.appendChild(btn);
+  });
+}
+
+function updateHudUI() {
+  if (!run) return;
+  $('hud-timer').textContent = run.mode === 'standard'
+    ? formatClock(run.timeLeft)
+    : formatClock(run.elapsed);
+  $('hud-score').textContent = Math.floor(run.score).toLocaleString();
+  $('hud-combo').textContent = run.sportsBuffTimer > 0 ? `${run.combo} (×2)` : String(run.combo);
+  $('hud-alarm-count').textContent = `Alarm: ${run.alarms.length}`;
+  $('avl-val').textContent = `${Math.ceil(run.avl)}%`;
+  $('avl-bar-fill').style.width = `${Math.max(0, Math.min(100, run.avl))}%`;
+  $('combo-decay-fill').style.width = `${Math.max(0, Math.min(100, run.comboDecay * 100))}%`;
+}
+
+function abortRunToHome() {
+  minigames.forceAbort();
+  hideDistraction();
+  if (runRafId) {
+    cancelAnimationFrame(runRafId);
+    runRafId = null;
+  }
+  run = null;
+  $('screen-hud').classList.add('hidden');
+  $('modal-result').classList.add('hidden');
+  $('screen-home').classList.remove('hidden');
+  scene.setActiveAlarms([]);
+  scene.setMode('home');
+  audio.playTrack('lobby');
+  refreshHomeUI();
+}
+
+function finishRun({ cleared, failReason = '' }) {
+  if (!run) return;
+  minigames.forceAbort();
+  hideDistraction();
+  if (runRafId) {
+    cancelAnimationFrame(runRafId);
+    runRafId = null;
+  }
+
+  const finishedRun = run;
+  run = null;
+
+  // 套用阿嘟最終分數倍率
+  const scoreMult = finishedRun.skill.scoreMultiplier || 1.0;
+  const finalScore = Math.round(finishedRun.score * scoreMult);
+  const elapsedSec = Math.floor(finishedRun.elapsed);
+  const isEndless = finishedRun.mode === 'endless';
+
+  // 考績與扭蛋幣結算
+  const gradeObj = isEndless
+    ? { grade: '∞', label: `無盡撐班 ${formatClock(elapsedSec)}` }
+    : evaluateGrade(finalScore, cleared);
+
+  let earnedCoins = 0;
+  if (!isEndless) {
+    const baseCoins = cleared ? GAME_RULES.CLEAR_COINS : GAME_RULES.FAIL_COINS;
+    const sportsExtra = (cleared && finishedRun.usedSportsBonus) ? 30 : 0;
+    const coinMult = finishedRun.skill.coinMultiplier || 1.0;
+    earnedCoins = Math.round((baseCoins + sportsExtra) * coinMult);
+    addCoins(earnedCoins);
+  }
+
+  // 更新存檔統計與成就
+  const s = getSave();
+  s.stats.plays += 1;
+  s.stats.maxCombo = Math.max(s.stats.maxCombo, finishedRun.maxCombo);
+
+  if (isEndless) {
+    if (finalScore > s.stats.bestEndlessScore) s.stats.bestEndlessScore = finalScore;
+    if (elapsedSec > s.stats.bestEndlessTime) s.stats.bestEndlessTime = elapsedSec;
+  } else {
+    if (cleared) s.stats.clears += 1;
+    if (finalScore > s.stats.bestStdScore) {
+      s.stats.bestStdScore = finalScore;
+      s.stats.bestStdGrade = gradeObj.grade;
+    }
+  }
+  persistSave();
+  const newlyUnlocked = checkProgressAchievements();
+
+  // 切換介面與音效
+  $('screen-hud').classList.add('hidden');
+  scene.setActiveAlarms([]);
+  audio.playSfx(cleared ? 'success' : 'fail');
+  audio.playTrack('lobby');
+
+  $('res-title').textContent = isEndless
+    ? '無盡加班結束'
+    : (cleared ? COPY.CLEAR_TITLE : '值班失敗');
+  $('res-subtitle').textContent = failReason || gradeObj.label;
+  $('res-grade').textContent = gradeObj.grade;
+
+  // 繪製 Canvas 2D 隨機下班休息插畫（含指定文案）
+  renderRestIllustration($('rest-art-canvas'), { cleared, grade: gradeObj.grade });
+
+  const statsEl = $('res-stats');
+  statsEl.innerHTML = `
+    <div class="stat-cell"><span>最終分數</span><strong>${finalScore.toLocaleString()}</strong></div>
+    <div class="stat-cell"><span>最高連擊</span><strong>${finishedRun.maxCombo} Combo</strong></div>
+    <div class="stat-cell"><span>撐班時間</span><strong>${formatClock(elapsedSec)}</strong></div>
+    <div class="stat-cell"><span>獲得扭蛋幣</span><strong>${isEndless ? '0（無盡模式）' : `+${earnedCoins} 🪙`}</strong></div>
+  `;
+
+  $('btn-res-studio').onclick = () => {
+    audio.playSfx('click');
+    studio.open({
+      mode: finishedRun.mode,
+      score: finalScore,
+      timeSec: elapsedSec,
+      grade: gradeObj.grade
+    });
+  };
+  $('btn-res-retry').onclick = () => {
+    audio.playSfx('click');
+    startGame(finishedRun.mode);
+  };
+  $('btn-res-home').onclick = () => {
+    audio.playSfx('click');
+    abortRunToHome();
+  };
+
+  $('modal-result').classList.remove('hidden');
+  refreshHomeUI();
+  notifyAchievements(newlyUnlocked);
+}
+
+/* ==================== 11. 雙池扭蛋機（單抽 100 / 五連 425） ==================== */
+function openGachaModal() {
+  refreshGachaView();
+  $('gacha-results').classList.add('hidden');
+  $('gacha-stage').classList.remove('hidden');
+  $('gacha-stage').innerHTML = '<div class="gacha-capsule-idle">✨ 準備轉動黃光扭蛋機 ✨</div>';
+  $('modal-gacha').classList.remove('hidden');
+}
+
+function refreshGachaView() {
+  $('gacha-coins').textContent = getSave().coins.toLocaleString();
+  $('gacha-pool-desc').textContent = activeGachaPool === 'pool_char'
+    ? '池 A 內容：7 位隱藏角色（重複自動升星強化技能，最高 5★）、5 款無塵服色、原廠 CS 支援。'
+    : '池 B 內容：23 款科技業／Fab 外觀配件（含卡比獸風格連帽、值班機、12吋反光晶圓）、原廠 CS 支援。';
+}
+
+function rollSingleItem(poolId) {
+  const r = Math.random();
+  if (poolId === 'pool_char') {
+    if (r < 0.44) {
+      const charPool = CHARACTERS.filter(c => !c.defaultUnlocked);
+      const picked = pickRandom(charPool);
+      const res = grantCharacter(picked.id);
+      const skill = picked.getSkillStats(res.stars);
+      return {
+        rare: true,
+        title: `🐶 ${picked.name}`,
+        sub: res.status === 'new'
+          ? `NEW！1★｜${skill.text}`
+          : res.status === 'star_up'
+            ? `升星至 ${res.stars}★！${skill.text}`
+            : `已滿 5★，退還 ${res.rebate} 🪙`
+      };
+    }
+    if (r < 0.80) {
+      const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked);
+      const picked = pickRandom(suitPool);
+      const res = grantSuit(picked.id);
+      return {
+        rare: false,
+        title: `🧥 ${picked.name}無塵服`,
+        sub: res.status === 'new' ? 'NEW！已解鎖服色' : `重複服色，退還 ${res.rebate} 🪙`
+      };
+    }
+    addCsSupport(1);
+    return { rare: true, title: '🛠️ 原廠 CS 支援', sub: '跨局道具庫存 +1' };
+  }
+
+  // 池 B：23 款配件 + 原廠 CS 支援
+  if (r < 0.82) {
+    const picked = pickRandom(ACCESSORIES);
+    const res = grantAccessory(picked.id);
+    return {
+      rare: Boolean(picked.required),
+      title: `${picked.icon} ${picked.name}`,
+      sub: res.status === 'new' ? 'NEW！純外觀配件' : `重複配件，退還 ${res.rebate} 🪙`
+    };
+  }
+  addCsSupport(1);
+  return { rare: true, title: '🛠️ 原廠 CS 支援', sub: '跨局道具庫存 +1' };
+}
+
+function executeGachaPull(count) {
+  if (gachaBusy) return;
+  const cost = count === 5 ? GAME_RULES.GACHA_FIVE_COST : GAME_RULES.GACHA_SINGLE_COST;
+  if (!spendCoins(cost)) {
+    audio.playSfx('fail');
+    showToast(`扭蛋幣不足（需要 ${cost} 🪙）！去值班或領取日誌補償吧`, 2000);
+    return;
+  }
+
+  gachaBusy = true;
+  refreshHomeUI();
+  audio.playSfx('gacha_spin');
+
+  const stage = $('gacha-stage');
+  const resultsEl = $('gacha-results');
+  resultsEl.classList.add('hidden');
+  stage.classList.remove('hidden');
+  stage.innerHTML = `<div style="font-size:18px;">🎰 扭蛋轉動中（${count === 5 ? '五連抽 85 折' : '單抽'}）…</div>`;
+
+  setTimeout(() => {
+    const pulls = Array.from({ length: count }, () => rollSingleItem(activeGachaPool));
+    const hasRare = pulls.some(p => p.rare);
+    audio.playSfx(hasRare ? 'gacha_rare' : 'success');
+
+    stage.classList.add('hidden');
+    resultsEl.innerHTML = '';
+    pulls.forEach(p => {
+      const card = document.createElement('div');
+      card.className = `gacha-card${p.rare ? ' rare' : ''}`;
+      card.innerHTML = `<strong>${p.title}</strong><div class="muted-text" style="margin-top:4px;line-height:1.3;">${p.sub}</div>`;
+      resultsEl.appendChild(card);
+    });
+    resultsEl.classList.remove('hidden');
+
+    const newlyUnlocked = checkProgressAchievements();
+    notifyAchievements(newlyUnlocked);
+    refreshHomeUI();
+    gachaBusy = false;
+  }, 560);
+}
+
+/* ==================== 12. 成就、手冊、更新日誌與離職彩蛋 ==================== */
+function renderAchievementsModal() {
+  const s = getSave();
+  const unlockedCount = Object.keys(s.achievements).length;
+  $('ach-summary').textContent = `${unlockedCount} / ${ACHIEVEMENTS.length}`;
+
+  const list = $('ach-list');
+  list.innerHTML = '';
+
+  ACHIEVEMENTS.filter(a => {
+    if (activeAchFilter === 'normal') return !a.hidden;
+    if (activeAchFilter === 'hidden') return a.hidden;
+    return true;
+  }).forEach(a => {
+    const isUnlocked = Boolean(s.achievements[a.id]);
+    const row = document.createElement('div');
+    row.className = `ach-row${isUnlocked ? ' unlocked' : ''}`;
+    const title = (a.hidden && !isUnlocked) ? '🔒 隱藏彩蛋成就' : `${isUnlocked ? '✅' : '⬜'} ${a.name}`;
+    const desc = (a.hidden && !isUnlocked) ? a.hint : a.desc;
+
+    row.innerHTML = `
+      <div>
+        <div class="ach-title">[${a.tier}] ${title}</div>
+        <div class="ach-desc">${desc}</div>
+      </div>
+      <div class="ach-reward">${isUnlocked ? '已領取' : `+${a.reward} 🪙`}</div>
+    `;
+    list.appendChild(row);
+  });
+}
+
+function renderGuideModal() {
+  const wrap = $('guide-content');
+  if (!wrap) return;
+  const itemRows = HELPER_ITEMS.map(i => `<li><strong>${i.icon} ${i.name}</strong>：${i.desc}</li>`).join('');
+  const gradeRows = GRADES.map(g => `<li><strong>${g.grade}</strong>（${g.min > 0 ? `≥ ${g.min.toLocaleString()} 分` : '未滿 4,000 或失敗'}）：${g.label}</li>`).join('');
+
+  wrap.innerHTML = `
+    <div class="guide-card">
+      <h3>🔧 值班核心操作</h3>
+      <p>• 標準模式 <strong>1:30</strong> 撐完即「${COPY.CLEAR_TITLE}」（給 100 幣；失敗保底 20 幣）；無盡模式難度無限遞增、不發幣、獨立計分。<br/>
+      • 場上冒煙出現 Alarm 時，點擊機台警標或下方紅色 Alarm 按鈕進入小遊戲（基本 5 秒、25 選 5 控片 7 秒）。<br/>
+      • 干擾來電請<strong>純左右拖曳滑開超過 34px</strong>，輕點會彈回！<br/>
+      • 主畫面無操作發呆 <strong>10 秒</strong>角色會睡著進入「夢境小房間」自由互動。</p>
+    </div>
+    <div class="guide-card">
+      <h3>🎒 底部 6 顆幫手道具（每局起始 0，解關掉落）</h3>
+      <ul style="padding-left:18px;margin:4px 0;">${itemRows}</ul>
+    </div>
+    <div class="guide-card">
+      <h3>📊 考績評價門檻</h3>
+      <ul style="padding-left:18px;margin:4px 0;">${gradeRows}</ul>
+    </div>
+  `;
+}
+
+function openChangelogModal() {
+  const list = $('changelog-list');
+  list.innerHTML = CHANGELOG_V2.map(sec => `
+    <div class="changelog-card">
+      <h3>${sec.title}</h3>
+      <ul style="padding-left:18px;margin:4px 0;">
+        ${sec.items.map(it => `<li>${it}</li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+
+  const s = getSave();
+  s.seenChangelogVersion = APP_VERSION;
+  persistSave();
+  refreshHomeUI();
+  $('modal-changelog').classList.remove('hidden');
+}
+
+function triggerResignEasterEgg() {
+  triggerAchievement('egg_resign');
+  audio.playSfx('fail');
+  showEasterModal({
+    badge: 'PS1 懷舊離職單',
+    title: '📄 還沒開工就離職',
+    bodyHtml: `
+      <div style="text-align:left;font-family:monospace;line-height:1.7;">
+        申請人：${getActiveCharSpec().def.name}<br/>
+        所屬機台：${MACHINE_NAME}<br/>
+        離職原因：看到排班表就想回家睡覺<br/>
+        簽核狀態：<strong style="color:#fca5a5;">系統偵測到房貸與卡費，自動退件</strong>
+      </div>
+    `,
+    actions: [{
+      label: COPY.RESIGN_RETURN,
+      primary: true,
+      onClick: () => showSpeech('好啦好啦，刷卡進無塵室就是了…')
+    }]
+  });
+}
+
+/* ==================== 13. 事件綁定與初始化入口 ==================== */
+function bindUIEvents() {
+  // 通用彈窗關閉按鈕
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-close');
+      audio.playSfx('click');
+      if (targetId === 'modal-wardrobe') {
+        wardrobe.close();
+      } else {
+        $(targetId).classList.add('hidden');
+      }
+    });
+  });
+
+  // 模式切換
+  $('tab-mode-std').addEventListener('click', () => {
+    selectedMode = 'standard';
+    audio.playSfx('click');
+    refreshHomeUI();
+  });
+  $('tab-mode-endless').addEventListener('click', () => {
+    selectedMode = 'endless';
+    audio.playSfx('click');
+    refreshHomeUI();
+  });
+
+  // 主畫面主要按鈕
+  $('btn-start').addEventListener('click', () => {
+    audio.playSfx('click');
+    startGame(selectedMode);
+  });
+  $('btn-wardrobe').addEventListener('click', () => {
+    audio.playSfx('click');
+    wardrobe.open();
+  });
+  $('btn-gacha').addEventListener('click', () => {
+    audio.playSfx('click');
+    openGachaModal();
+  });
+  $('btn-ach').addEventListener('click', () => {
+    audio.playSfx('click');
+    renderAchievementsModal();
+    $('modal-ach').classList.remove('hidden');
+  });
+  $('btn-guide').addEventListener('click', () => {
+    audio.playSfx('click');
+    renderGuideModal();
+    $('modal-guide').classList.remove('hidden');
+  });
+  $('btn-studio').addEventListener('click', () => {
+    audio.playSfx('click');
+    studio.open({ mode: selectedMode });
+  });
+  $('btn-resign').addEventListener('click', triggerResignEasterEgg);
+  $('btn-changelog').addEventListener('click', () => {
+    audio.playSfx('click');
+    openChangelogModal();
+  });
+
+  // 領取 v2.0.0 十連抽補償（850 幣）
+  $('btn-claim-comp').addEventListener('click', () => {
+    if (claimMigrationBonus()) {
+      audio.playSfx('gacha_rare');
+      showToast(`🎁 已領取大改版補償 +${MIGRATION_COMPENSATION_COINS} 扭蛋幣！`, 2600);
+      refreshHomeUI();
+    }
+  });
+
+  // 靜音切換
+  $('btn-mute').addEventListener('click', () => {
+    const s = getSave();
+    s.muted = audio.toggleMute();
+    persistSave();
+    refreshHomeUI();
+  });
+
+  // 局內按鈕
+  $('btn-reboot').addEventListener('click', handleRebootClick);
+  $('btn-emo').addEventListener('click', handleEmoClick);
+  $('btn-hud-quit').addEventListener('click', handleHudQuitClick);
+
+  // 扭蛋池切換與抽獎
+  $('gacha-pool-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn || !btn.dataset.pool) return;
+    activeGachaPool = btn.dataset.pool;
+    $('gacha-pool-tabs').querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    audio.playSfx('click');
+    refreshGachaView();
+  });
+  $('btn-pull-1').addEventListener('click', () => executeGachaPull(1));
+  $('btn-pull-5').addEventListener('click', () => executeGachaPull(5));
+
+  // 成就頁籤篩選
+  $('ach-filter-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.tab-btn');
+    if (!btn || !btn.dataset.afilter) return;
+    activeAchFilter = btn.dataset.afilter;
+    $('ach-filter-tabs').querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+    audio.playSfx('click');
+    renderAchievementsModal();
+  });
+
+  // 存檔繼承碼備份與匯入
+  $('btn-save-io').addEventListener('click', () => {
+    audio.playSfx('click');
+    $('save-code-area').value = exportSaveCode();
+    $('modal-save-io').classList.remove('hidden');
+  });
+  $('btn-save-copy').addEventListener('click', async () => {
+    const code = exportSaveCode();
+    $('save-code-area').value = code;
+    try {
+      await navigator.clipboard.writeText(code);
+      showToast('💾 已複製存檔繼承碼到剪貼簿！');
+    } catch (_) {
+      $('save-code-area').select();
+      showToast('請長按上方文字框手動複製存檔碼');
+    }
+  });
+  $('btn-save-import').addEventListener('click', () => {
+    try {
+      importSaveCode($('save-code-area').value);
+      wardrobe.refreshSceneCharacter();
+      refreshHomeUI();
+      audio.playSfx('success');
+      showToast('✅ 存檔還原成功！');
+      $('modal-save-io').classList.add('hidden');
+    } catch (err) {
+      audio.playSfx('fail');
+      showToast(`匯入失敗：${err.message}`);
+    }
+  });
+  $('btn-save-reset').addEventListener('click', () => {
+    if (!window.confirm('確定要清空本機所有紀錄嗎？建議先複製存檔碼備份。')) return;
+    resetSave();
+    wardrobe.refreshSceneCharacter();
+    refreshHomeUI();
+    showToast('已清空本機存檔');
+    $('modal-save-io').classList.add('hidden');
+  });
+}
+
+function bootstrap() {
+  initZoomBlockers();
+  const save = loadSave();
+  audio.init({ muted: save.muted });
+
+  scene = new CleanroomScene({
+    canvas: $('game-canvas'),
+    fallbackCanvas: $('fallback-2d'),
+    onCharClick: () => {
+      if (dream && dream.active) return;
+      const { def } = getActiveCharSpec();
+      const s = getSave();
+      s.stats.charTaps = (s.stats.charTaps || 0) + 1;
+      persistSave();
+      audio.playVoice(def.voiceType);
+      showSpeech(pickRandom(def.quotes));
+      notifyAchievements(checkProgressAchievements());
+    },
+    onAlarmClick: (alarmId) => openAlarmMinigame(alarmId)
+  });
+
+  wardrobe = new WardrobeController({
+    scene,
+    onChange: () => refreshHomeUI()
+  });
+
+  minigames = new MinigameManager();
+
+  dream = new DreamController({
+    scene,
+    onSpeech: (txt) => showSpeech(txt, 2600),
+    onUnlockAchievement: (achId) => triggerAchievement(achId),
+    onExit: () => {
+      $('screen-home').classList.remove('hidden');
+      audio.playTrack('lobby');
+      resetHomeIdle();
+      refreshHomeUI();
+    }
+  });
+
+  studio = new StudioController({
+    onExport: (unlocked) => {
+      showToast('📸 已匯出 PNG 紀念照！');
+      notifyAchievements(unlocked);
+    }
+  });
+
+  wardrobe.refreshSceneCharacter();
+  initDistractionSwipe();
+  bindUIEvents();
+  refreshHomeUI();
+  audio.playTrack('lobby');
+  startIdleMonitor();
+
+  // 首次進入 v2.0.0 自動開啟更新日誌與 850 幣補償領取入口
+  if (save.seenChangelogVersion !== APP_VERSION || !save.claimedMigrationV2) {
+    openChangelogModal();
+  }
+}
+
+window.addEventListener('DOMContentLoaded', bootstrap);
