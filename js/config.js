@@ -3,7 +3,7 @@
    ===================================================================== */
 
 export const APP_VERSION = 'v2.0.0';
-export const MACHINE_NAME = 'EUV NXE:3400C';
+export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
 export const GAME_RULES = {
@@ -416,7 +416,10 @@ export const STUDIO_POSES = [
   { id: 'victory', label: '比耶' },
   { id: 'tired',   label: '眼神死' },
   { id: 'repair',  label: '修機中' },
-  { id: 'cheer',   label: '下哨歡呼' }
+  { id: 'cheer',   label: '下哨歡呼' },
+  { id: 'heart',   label: '愛心比心' },
+  { id: 'dab',     label: '帥氣尬舞' },
+  { id: 'team',    label: '機台旁耍帥' }
 ];
 
 /* ==================== v2.0.0 更新日誌 ==================== */

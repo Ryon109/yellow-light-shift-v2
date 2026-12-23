@@ -17,6 +17,7 @@ import {
   checkProgressAchievements
 } from './storage.js';
 import { audio } from './audio.js';
+import { buildCharacter3D } from './chars.js';
 
 function drawRoundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -574,227 +575,164 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
 export class StudioController {
   constructor({ onExport } = {}) {
     this.onExport = onExport || (() => {});
-
     this.modal = document.getElementById('modal-studio');
     this.canvas = document.getElementById('studio-canvas');
     this.posesEl = document.getElementById('studio-poses');
     this.exportBtn = document.getElementById('btn-studio-export');
-
+    this.shareBtn = document.getElementById('btn-studio-share');
     this.selectedPose = STUDIO_POSES[0].id;
     this.context = { mode: 'standard', score: null, timeSec: null, grade: null };
-
+    this.renderer = null; this.photoScene = null; this.camera = null; this.charRoot = null;
     this._onExportClick = () => this.exportPng();
+    this._onShareClick = () => this.sharePhoto();
     if (this.exportBtn) this.exportBtn.addEventListener('click', this._onExportClick);
+    if (this.shareBtn) this.shareBtn.addEventListener('click', this._onShareClick);
+    this._init3DStudio();
+  }
+
+  _init3DStudio() {
+    const THREE = window.THREE;
+    if (!THREE || !this.canvas) return;
+    try {
+      this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: false, preserveDrawingBuffer: true });
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      this.renderer.setSize(720, 450, false);
+      if (this.renderer.outputColorSpace !== undefined) this.renderer.outputColorSpace = THREE.SRGBColorSpace || this.renderer.outputColorSpace;
+      if (this.renderer.toneMapping !== undefined) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.12; }
+      this.photoScene = new THREE.Scene();
+      this.photoScene.background = new THREE.Color(0x493716);
+      this.photoScene.fog = new THREE.Fog(0x493716, 12, 27);
+      this.camera = new THREE.PerspectiveCamera(34, 720 / 450, 0.1, 60);
+      this.camera.position.set(5.4, 3.5, 9.5); this.camera.lookAt(0, 1.25, 0);
+      this.photoScene.add(new THREE.HemisphereLight(0xffe7b2, 0x343020, 2.0));
+      const key = new THREE.DirectionalLight(0xfff0c9, 2.2); key.position.set(-4, 8, 6); this.photoScene.add(key);
+      const rim = new THREE.PointLight(0xffb52e, 1.2, 18); rim.position.set(3, 4, -3); this.photoScene.add(rim);
+      const mat = (color, roughness=0.85) => new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(15, .18, 11), mat(0x8a8068)); floor.position.set(0,-.12,0); this.photoScene.add(floor);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(15,6,.18), mat(0xaaa99c)); wall.position.set(0,2.8,-4.8); this.photoScene.add(wall);
+      // 黃光天花燈與 OHT 鐵軌
+      for (let x=-5.5; x<=5.5; x+=2.75) { const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.8,.08,.38), new THREE.MeshBasicMaterial({color:0xffd47a})); lamp.position.set(x,5.35,-1.8); this.photoScene.add(lamp); }
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(12,.16,.22), mat(0x555b60)); rail.position.set(0,4.55,-2.3); this.photoScene.add(rail);
+      const rail2 = new THREE.Mesh(new THREE.BoxGeometry(.16,.16,4.2), mat(0x555b60)); rail2.position.set(-3.6,4.55,-.25); this.photoScene.add(rail2);
+      // 後景 EUV 設備外觀，採遊戲化通用設備造型，不顯示廠牌或型號
+      const machine = new THREE.Group(); machine.position.set(-2.35,0,-2.65); this.photoScene.add(machine);
+      const shell= new THREE.Mesh(new THREE.BoxGeometry(4.0,3.25,1.65),mat(0xd8d8d0)); shell.position.y=1.65; machine.add(shell);
+      const dark= new THREE.Mesh(new THREE.BoxGeometry(2.45,2.25,.08),mat(0x343b40)); dark.position.set(.12,1.75,.87); machine.add(dark);
+      const windowGlow=new THREE.Mesh(new THREE.BoxGeometry(1.55,1.45,.035),new THREE.MeshBasicMaterial({color:0x6b5938})); windowGlow.position.set(.12,1.78,.925); machine.add(windowGlow);
+      const top= new THREE.Mesh(new THREE.BoxGeometry(4.25,.28,1.8),mat(0xeeeeE6)); top.position.y=3.3; machine.add(top);
+      for (let x of [-1.65,1.65]) { const col=new THREE.Mesh(new THREE.BoxGeometry(.38,3.55,1.85),mat(0xe7e7df)); col.position.set(x,1.75,0); machine.add(col); }
+      const portMat=mat(0x68747a); for (let x of [-1.25,-.15,.95]) { const port=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.58),portMat); port.position.set(x,.48,1.12); machine.add(port); }
+      const signal=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.58,8),mat(0x292c2e)); signal.position.set(1.72,3.65,.35); machine.add(signal);
+      const red=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),new THREE.MeshBasicMaterial({color:0xff423b})); red.position.set(1.72,3.98,.35); machine.add(red);
+      // 暫存架與 FOUP
+      const rack=new THREE.Group(); rack.position.set(3.3,0,-2.7); this.photoScene.add(rack);
+      for(let y of [.7,1.65,2.6]) { const shelf=new THREE.Mesh(new THREE.BoxGeometry(1.9,.09,.75),mat(0x59636a)); shelf.position.y=y; rack.add(shelf); for(let x of [-.62,0,.62]) { const pod=new THREE.Mesh(new THREE.BoxGeometry(.43,.58,.48),mat(0xd8e2e4)); pod.position.set(x,y+.34,0); rack.add(pod); const window=new THREE.Mesh(new THREE.BoxGeometry(.28,.28,.025),mat(0x5b9ca7)); window.position.set(x,y+.34,.25); rack.add(window); } }
+      // 無塵桌、工具與推車
+      const desk=new THREE.Mesh(new THREE.BoxGeometry(2.5,.16,1.0),mat(0xb9c0bf)); desk.position.set(3.0,.95,1.2); this.photoScene.add(desk);
+      const legs=mat(0x59636a); for(let x of [2.0,4.0]) for(let z of [.85,1.55]) { const leg=new THREE.Mesh(new THREE.BoxGeometry(.09,.95,.09),legs); leg.position.set(x,.45,z); this.photoScene.add(leg); }
+      for(let i=0;i<4;i++){ const tool=new THREE.Mesh(new THREE.BoxGeometry(.12,.08,.55),mat(i%2?0x9b7950:0x647d86)); tool.position.set(2.25+i*.42,1.08,1.12); this.photoScene.add(tool); }
+      // 防靜電地板格線
+      const gridMat=new THREE.LineBasicMaterial({color:0xc9b98d,transparent:true,opacity:.3});
+      for(let x=-7;x<=7;x+=1) { const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.002,-5),new THREE.Vector3(x,.002,5)]); this.photoScene.add(new THREE.Line(g,gridMat)); }
+      for(let z=-5;z<=5;z+=1) { const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-7,.003,z),new THREE.Vector3(7,.003,z)]); this.photoScene.add(new THREE.Line(g,gridMat)); }
+      this.machineGroup = machine;
+      // 最高分紀念牌會一起烘進照片，方便玩家直接分享戰績。
+      this.photoInfoCanvas=document.createElement('canvas'); this.photoInfoCanvas.width=640; this.photoInfoCanvas.height=150;
+      this.photoInfoCtx=this.photoInfoCanvas.getContext('2d');
+      this.photoInfoTexture=new THREE.CanvasTexture(this.photoInfoCanvas);
+      this.photoInfoTexture.minFilter=THREE.LinearFilter;
+      const infoPlane=new THREE.Mesh(new THREE.PlaneGeometry(3.25,.76),new THREE.MeshBasicMaterial({map:this.photoInfoTexture,transparent:true,side:THREE.DoubleSide}));
+      infoPlane.position.set(-3.05,.78,2.1); infoPlane.rotation.y=.12; this.photoScene.add(infoPlane);
+      this.photoInfoPlane=infoPlane;
+    } catch (e) { console.warn('[Studio] 3D preview init failed',e); this.renderer=null; }
   }
 
   open(ctx = {}) {
-    this.context = {
-      mode: ctx.mode || 'standard',
-      score: ctx.score !== undefined ? ctx.score : null,
-      timeSec: ctx.timeSec !== undefined ? ctx.timeSec : null,
-      grade: ctx.grade || null
-    };
-    this._renderPoseButtons();
-    this.render();
+    this.context = { mode: ctx.mode || 'standard', score: ctx.score !== undefined ? ctx.score : null, timeSec: ctx.timeSec !== undefined ? ctx.timeSec : null, grade: ctx.grade || null };
+    this._renderPoseButtons(); this.render();
     if (this.modal) this.modal.classList.remove('hidden');
+    requestAnimationFrame(() => { if(this.renderer) this.renderer.render(this.photoScene,this.camera); });
   }
-
-  close() {
-    if (this.modal) this.modal.classList.add('hidden');
-  }
+  close() { if (this.modal) this.modal.classList.add('hidden'); }
 
   _renderPoseButtons() {
     if (!this.posesEl) return;
-    this.posesEl.innerHTML = '';
-    STUDIO_POSES.forEach(p => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `pose-btn${p.id === this.selectedPose ? ' active' : ''}`;
-      btn.textContent = p.label;
-      btn.addEventListener('click', () => {
-        this.selectedPose = p.id;
-        audio.playSfx('click');
-        this._renderPoseButtons();
-        this.render();
-      });
-      this.posesEl.appendChild(btn);
-    });
+    this.posesEl.innerHTML='';
+    STUDIO_POSES.forEach(p=>{ const b=document.createElement('button'); b.type='button'; b.className=`pose-btn${p.id===this.selectedPose?' active':''}`; b.textContent=p.label; b.addEventListener('click',()=>{ this.selectedPose=p.id; audio.playSfx('click'); this._renderPoseButtons(); this.render(); }); this.posesEl.appendChild(b); });
+  }
+
+  _applyPose() {
+    if (!this.charRoot) return;
+    const refs=this.charRoot.userData?.animRefs; if(!refs) return;
+    refs.leftArm.rotation.set(0,0,0); refs.rightArm.rotation.set(0,0,0); refs.head.rotation.set(0,0,0);
+    const pose=this.selectedPose;
+    if(pose==='salute'){ refs.rightArm.rotation.z=-2.35; refs.rightArm.rotation.x=-.25; }
+    if(pose==='victory'){ refs.leftArm.rotation.z=2.25; refs.rightArm.rotation.z=-2.25; }
+    if(pose==='tired'){ refs.head.rotation.x=.24; refs.leftArm.rotation.z=.5; refs.rightArm.rotation.z=-.5; }
+    if(pose==='repair'){ refs.rightArm.rotation.z=-1.15; refs.rightArm.rotation.x=-.8; this.charRoot.rotation.y=-.35; }
+    if(pose==='cheer'){ refs.leftArm.rotation.z=2.65; refs.rightArm.rotation.z=-2.65; refs.head.rotation.z=.12; }
+    if(pose==='heart'){ refs.leftArm.rotation.z=1.05; refs.rightArm.rotation.z=-1.05; refs.leftArm.rotation.x=-.55; refs.rightArm.rotation.x=-.55; refs.head.rotation.z=.08; }
+    if(pose==='dab'){ refs.leftArm.rotation.z=2.5; refs.rightArm.rotation.z=-.35; refs.rightArm.rotation.x=-1.15; refs.head.rotation.z=-.22; this.charRoot.rotation.y=.28; }
+    if(pose==='team'){ refs.leftArm.rotation.z=1.9; refs.rightArm.rotation.z=-.25; refs.head.rotation.y=.18; this.charRoot.rotation.y=-.18; }
+    if(pose!=='repair' && pose!=='dab' && pose!=='team') this.charRoot.rotation.y=0;
   }
 
   render() {
     if (!this.canvas) return;
-    const ctx = this.canvas.getContext('2d');
-    if (!ctx) return;
-
-    const w = this.canvas.width;
-    const h = this.canvas.height;
-    const save = getSave();
-    const { def: charDef, stars, suit: suitDef } = getActiveCharSpec();
-    const equippedAccs = save.equippedAccs || {};
-
-    // 1. 黃光無塵室攝影棚背景
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#3e2c0b');
-    bg.addColorStop(0.62, '#241806');
-    bg.addColorStop(1, '#140e04');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-
-    // 透視高架地板
-    ctx.strokeStyle = 'rgba(255, 210, 76, 0.16)';
-    ctx.lineWidth = 1.5;
-    for (let y = 290; y <= h; y += 26) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    const THREE=window.THREE;
+    if(this.renderer && THREE && this.photoScene){
+      if(this.charRoot){ this.photoScene.remove(this.charRoot); this.charRoot.traverse(o=>{if(o.geometry)o.geometry.dispose();}); }
+      const save=getSave();
+      this.charRoot=buildCharacter3D({charId:save.selectedChar,suitId:save.selectedSuit,equippedAccs:save.equippedAccs||{}});
+      this.charRoot.position.set(.55,0,1.05); this.charRoot.scale.setScalar(1.12); this.photoScene.add(this.charRoot); this._applyPose();
+      this.camera.position.set(5.4,3.5,9.5); this.camera.lookAt(.2,1.55,-.1);
+      if(this.photoInfoCtx && this.photoInfoTexture){
+        const c=this.photoInfoCtx, w=this.photoInfoCanvas.width, h=this.photoInfoCanvas.height, save=getSave();
+        const isEndless=this.context.mode==='endless';
+        const best=isEndless?save.stats.bestEndlessScore:save.stats.bestStdScore; const score=Math.max(Number(best||0),Number(this.context.score||0));
+        const grade=this.context.grade || save.stats.bestStdGrade || 'I';
+        c.clearRect(0,0,w,h); c.fillStyle='rgba(24,17,7,.92)'; c.strokeStyle='#f4c85c'; c.lineWidth=7;
+        c.fillRect(5,5,w-10,h-10); c.strokeRect(5,5,w-10,h-10);
+        c.fillStyle='#ffe08a'; c.font='bold 34px sans-serif'; c.fillText('黃光值班大作戰｜值班紀念',28,52);
+        c.fillStyle='#ffffff'; c.font='bold 27px sans-serif'; c.fillText(`${isEndless?'無盡模式最高分':'標準模式最高分'}  ${Number(score||0).toLocaleString()} 分`,28,101);
+        c.fillStyle='#8df0ad'; c.font='bold 22px sans-serif'; c.fillText(isEndless?'KEEP THE SHIFT ALIVE':`考績 ${grade}`,w-245,132);
+        this.photoInfoTexture.needsUpdate=true;
+      }
+      this.renderer.render(this.photoScene,this.camera);
+      return;
     }
-    for (let x = -120; x <= w + 120; x += 68) {
-      ctx.beginPath(); ctx.moveTo(w / 2 + (x - w / 2) * 0.45, 290); ctx.lineTo(x, h); ctx.stroke();
-    }
-
-    // 2. 背景機台剪影：「黃光一號」（零真實廠商字樣）
-    ctx.fillStyle = '#c8c3b6';
-    ctx.strokeStyle = '#473614';
-    ctx.lineWidth = 3;
-    drawRoundRect(ctx, 48, 72, 310, 235, 10);
-    ctx.fill(); ctx.stroke();
-
-    // 機台內部剖面窗
-    ctx.fillStyle = '#1b1407';
-    ctx.fillRect(108, 124, 190, 155);
-    ctx.fillStyle = 'rgba(255, 183, 3, 0.35)';
-    ctx.beginPath();
-    ctx.moveTo(203, 155); ctx.lineTo(155, 250); ctx.lineTo(251, 250);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(156, 248, 94, 14);
-
-    // 招牌「黃光一號」
-    ctx.fillStyle = '#1f1606';
-    ctx.fillRect(92, 82, 222, 34);
-    ctx.strokeStyle = '#fbbf24';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(92, 82, 222, 34);
-    ctx.fillStyle = '#ffd24c';
-    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`${MACHINE_NAME}  LITHO-01`, 203, 99);
-
-    // 頂部 OHT 天車剪影
-    ctx.fillStyle = '#475569';
-    ctx.fillRect(0, 34, w, 8);
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(520, 24, 72, 26);
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(520, 38, 72, 6);
-
-    // 3. 主角立繪（套用 5 種姿勢與裝備）
-    drawCharacter2D(ctx, {
-      x: 475,
-      y: 286,
-      scale: 1.75,
-      charDef,
-      suitDef,
-      equippedAccs,
-      pose: this.selectedPose
-    });
-
-    // 4. 左下紀念戰績卡（支援標準最高分與無盡模式）
-    ctx.fillStyle = 'rgba(20, 14, 4, 0.88)';
-    ctx.strokeStyle = '#d9a426';
-    ctx.lineWidth = 2.5;
-    drawRoundRect(ctx, 26, 322, 370, 102, 12);
-    ctx.fill(); ctx.stroke();
-
-    const starStr = '★'.repeat(stars) + '☆'.repeat(GAME_RULES.MAX_CHAR_STARS - stars);
-    const poseLabel = (STUDIO_POSES.find(p => p.id === this.selectedPose) || STUDIO_POSES[0]).label;
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = '#ffd24c';
-    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
-    ctx.fillText(`《黃光值班大作戰》值班紀念`, 42, 350);
-
-    ctx.fillStyle = '#fff7dc';
-    ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
-    ctx.fillText(`值班員：${charDef.name} ${starStr}（${suitDef.name}）`, 42, 376);
-
-    const isEndless = this.context.mode === 'endless';
-    const showScore = this.context.score !== null
-      ? this.context.score
-      : (isEndless ? save.stats.bestEndlessScore : save.stats.bestStdScore);
-    const showTime = this.context.timeSec !== null
-      ? this.context.timeSec
-      : save.stats.bestEndlessTime;
-    const showGrade = this.context.grade || save.stats.bestStdGrade || 'I';
-
-    ctx.fillStyle = '#86efac';
-    ctx.font = 'bold 14px monospace';
-    if (isEndless) {
-      ctx.fillText(`無盡模式紀錄：${showScore.toLocaleString()} 分｜撐班 ${formatTimeSec(showTime)}`, 42, 404);
-    } else {
-      ctx.fillText(`標準模式紀錄：${showScore.toLocaleString()} 分｜考績 ${showGrade}`, 42, 404);
-    }
-
-    // 5. 右下裝備標籤與相機觀景框
-    const accIcons = Object.values(equippedAccs)
-      .map(id => {
-        const a = ACCESSORIES.find(x => x.id === id);
-        return a ? a.icon : '';
-      })
-      .join(' ');
-
-    ctx.fillStyle = 'rgba(20, 14, 4, 0.8)';
-    drawRoundRect(ctx, 414, 384, 280, 40, 8);
-    ctx.fill();
-    ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 13px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(`姿勢：${poseLabel} ｜ 裝備：${accIcons || '標準無塵服'}`, 554, 409);
-
-    // PS1 復古觀景四角線與版本浮水印
-    ctx.strokeStyle = 'rgba(255, 226, 138, 0.7)';
-    ctx.lineWidth = 3;
-    const corner = 22;
-    [[14, 14, 1, 1], [w - 14, 14, -1, 1], [14, h - 14, 1, -1], [w - 14, h - 14, -1, -1]].forEach(([cx, cy, dx, dy]) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + dx * corner, cy);
-      ctx.lineTo(cx, cy);
-      ctx.lineTo(cx, cy + dy * corner);
-      ctx.stroke();
-    });
-
-    ctx.fillStyle = 'rgba(255, 243, 196, 0.75)';
-    ctx.font = 'bold 12px monospace';
-    ctx.textAlign = 'right';
-    ctx.fillText(`PHOTO STUDIO // ${APP_VERSION}`, w - 26, 30);
+    // WebGL 不可用時，沿用原本 2D 攝影棚繪製。
+    const ctx=this.canvas.getContext('2d'); if(!ctx)return;
+    const w=this.canvas.width,h=this.canvas.height; const bg=ctx.createLinearGradient(0,0,0,h); bg.addColorStop(0,'#493716');bg.addColorStop(1,'#140e04');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='#ddd9cc';ctx.fillRect(55,90,290,220);ctx.fillStyle='#20282c';ctx.fillRect(105,135,190,140);
+    const save=getSave(); const {def,charDef,suit}=getActiveCharSpec();
+    drawCharacter2D(ctx,{x:470,y:300,scale:1.75,charDef:charDef||def,suitDef:suit,equippedAccs:save.equippedAccs||{},pose:this.selectedPose});
   }
 
-  exportPng() {
-    if (!this.canvas) return;
-    this.render();
-    try {
-      const { def } = getActiveCharSpec();
-      const url = this.canvas.toDataURL('image/png');
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `黃光值班大作戰_${def.name}_${this.selectedPose}.png`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-
-      const s = getSave();
-      s.stats.photosExported = (s.stats.photosExported || 0) + 1;
-      persistSave();
-      const unlocked = checkProgressAchievements();
+  _photoBlob(){ return new Promise(resolve=>this.canvas.toBlob(resolve,'image/png')); }
+  async exportPng() {
+    if(!this.canvas)return; this.render();
+    try{ const {def}=getActiveCharSpec(); const a=document.createElement('a');a.href=this.canvas.toDataURL('image/png');a.download=`黃光值班大作戰_${def.name}_${this.selectedPose}.png`;document.body.appendChild(a);a.click();a.remove();
+      const s=getSave();s.stats.photosExported=(s.stats.photosExported||0)+1;persistSave();const unlocked=checkProgressAchievements();audio.playSfx('success');this.onExport(unlocked);
+    }catch(err){console.warn('[Studio] export failed',err);audio.playSfx('fail');}
+  }
+  async sharePhoto(){
+    try{ this.render(); const blob=await this._photoBlob(); if(!blob)throw new Error('無法建立照片'); const {def}=getActiveCharSpec(); const file=new File([blob],`黃光值班合照_${def.name}.png`,{type:'image/png'});
+      if(navigator.canShare && navigator.canShare({files:[file]}) && navigator.share){
+        await navigator.share({title:'黃光值班大作戰｜值班合照',text:this._shareCaption(),files:[file]});
+      } else if(navigator.clipboard?.write && window.ClipboardItem){
+        await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);
+        if(navigator.clipboard.writeText) await navigator.clipboard.writeText(this._shareCaption()).catch(()=>{});
+        showShareToast('最高分合照已複製，可以直接貼到聊天或社群！');
+      } else {
+        if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(this._shareCaption()).catch(()=>{});
+        this.exportPng(); showShareToast('已匯出合照，分享文案也已複製');
+      }
       audio.playSfx('success');
-      this.onExport(unlocked);
-    } catch (err) {
-      console.warn('[StudioController] PNG 匯出失敗:', err);
-      audio.playSfx('fail');
-    }
+    }catch(err){ if(err.name!=='AbortError'){console.warn('[Studio] share failed',err);this.exportPng();} }
   }
-
-  dispose() {
-    if (this.exportBtn) this.exportBtn.removeEventListener('click', this._onExportClick);
-  }
+  _shareCaption(){ const save=getSave();const best=this.context.mode==='endless'?save.stats.bestEndlessScore:save.stats.bestStdScore;const score=Math.max(Number(best||0),Number(this.context.score||0));return `我在《黃光值班大作戰》留下值班紀念！${this.context.mode==='endless'?'無盡模式':'標準模式'}最高紀錄：${Number(score||0).toLocaleString()} 分。一起來值班！`; }
+  dispose(){if(this.exportBtn)this.exportBtn.removeEventListener('click',this._onExportClick);if(this.shareBtn)this.shareBtn.removeEventListener('click',this._onShareClick);if(this.renderer)this.renderer.dispose();}
 }
+
+function showShareToast(message){ const el=document.getElementById('game-toast'); if(el){el.textContent=message;el.classList.remove('hidden');setTimeout(()=>el.classList.add('hidden'),1800);} }

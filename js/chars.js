@@ -19,14 +19,13 @@ function makePixelTex(THREE, w, h, drawFn) {
   const ctx = c.getContext('2d');
   drawFn(ctx, w, h);
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearFilter;
   return tex;
 }
 
 function mat(THREE, color, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.02, ...extra });
+  return new THREE.MeshLambertMaterial({ color, flatShading: false, ...extra });
 }
 
 function basicMat(THREE, color, extra = {}) {
@@ -73,15 +72,9 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   const torsoGroup = new THREE.Group();
   torsoGroup.position.y = 0.86;
 
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 20), suitM);
-  torso.scale.set(0.68 * bodyScaleX, 0.82, 0.48 * bodyScaleZ);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), suitM);
+  torso.scale.set(0.68 * bodyScaleX, 0.78, 0.48 * bodyScaleZ);
   torsoGroup.add(torso);
-  // Rounded shoulder caps soften the old low-poly block silhouette.
-  [-1, 1].forEach(side => {
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), suitM);
-    shoulder.position.set(side * 0.28 * bodyScaleX, 0.28, 0);
-    shoulder.scale.set(1.12, 0.92, 1.0); torsoGroup.add(shoulder);
-  });
 
   // 無塵服中央縫線與拉鍊條
   const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.03), trimM);
@@ -225,17 +218,23 @@ function buildCharacterHead(THREE, charDef, suitM, trimM) {
   const noseM = mat(THREE, 0x1e1b18);
 
   // 全包式無塵頭套外殼（正面露出可愛臉蛋）
-  const hoodBack = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.62, 0.56), suitM);
+  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), suitM);
+  hoodBack.scale.set(0.34, 0.32, 0.29);
   hoodBack.position.set(0, 0.02, -0.05);
-  const hoodRim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.64, 0.06), trimM);
-  hoodRim.position.set(0, 0.02, 0.21);
+  const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 24), trimM);
+  hoodRim.scale.set(1.0, 0.92, 0.48);
+  hoodRim.position.set(0, 0.02, 0.235);
   g.add(hoodBack, hoodRim);
 
   // 內層立體臉部
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 22), furM);
-  face.scale.set(0.56, 0.51, 0.30);
-  face.position.set(0, 0.0, 0.18);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), furM);
+  face.scale.set(0.28, 0.26, 0.16);
+  face.position.set(0, 0.0, 0.19);
   g.add(face);
+  const blushMat = basicMat(THREE, 0xf2a2a0, { transparent: true, opacity: 0.72 });
+  [-1,1].forEach(side=>{ const cheek=new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10),blushMat); cheek.scale.set(1.25,0.55,0.22); cheek.position.set(side*0.205,-0.075,0.365); g.add(cheek); });
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.045,0.009,6,12,Math.PI), basicMat(THREE,0x5b3b36));
+  mouth.position.set(0,-0.16,0.365); mouth.rotation.z=Math.PI; g.add(mouth);
 
   // 眼睛與立體高光（依角色風格客製）
   const isSleepy = charDef.modelType === 'snorlax_human';
@@ -251,26 +250,21 @@ function buildCharacterHead(THREE, charDef, suitM, trimM) {
       gl.position.set(ex + 0.03, 0.08, 0.322);
       g.add(slit, gl);
     } else {
-      const eye = new THREE.Mesh(new THREE.BoxGeometry(eyeSize, eyeSize * 1.12, 0.04), eyeM);
-      eye.position.set(ex, 0.08, 0.3);
-      const shine = new THREE.Mesh(new THREE.BoxGeometry(eyeSize * 0.38, eyeSize * 0.38, 0.02), shineM);
-      shine.position.set(ex + eyeSize * 0.2, 0.105, 0.322);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.62, 12, 10), eyeM);
+      eye.scale.set(0.9, 1.12, 0.42);
+      eye.position.set(ex, 0.08, 0.305);
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.2, 8, 8), shineM);
+      shine.position.set(ex + eyeSize * 0.18, 0.105, 0.332);
       g.add(eye, shine);
     }
   });
 
-  // Soft cheek tufts and tiny fabric seam accents add a crafted, plush-toy finish.
-  [-1, 1].forEach(side => {
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), furM);
-    tuft.scale.set(1.25, 0.58, 0.72);
-    tuft.position.set(side * 0.245, -0.105, 0.285);
-    g.add(tuft);
-  });
   // 各物種特徵（吻部、耳朵、角、背鰭、鼻頭高光）
   switch (charDef.modelType) {
     case 'dog_basic': // 菜鳥犬
     case 'dog_tw': {  // 阿黃（台灣土狗）
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.22), mat(THREE, 0xf3d5b5));
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), mat(THREE, 0xf3d5b5));
+      snout.scale.set(0.25, 0.16, 0.22);
       snout.position.set(0, -0.07, 0.35);
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.07), noseM);
       nose.position.set(0, -0.02, 0.46);
@@ -290,7 +284,8 @@ function buildCharacterHead(THREE, charDef, suitM, trimM) {
     }
 
     case 'golden': { // 阿祐（黃金獵犬）
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.16, 0.24), mat(THREE, 0xf7dca0));
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), mat(THREE, 0xf7dca0));
+      snout.scale.set(0.26,0.17,0.24);
       snout.position.set(0, -0.07, 0.36);
       const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.07), noseM);
       nose.position.set(0, -0.02, 0.48);

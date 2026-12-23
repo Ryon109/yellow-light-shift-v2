@@ -160,6 +160,9 @@ function triggerAchievement(achId) {
 }
 
 function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [] }) {
+  const easterModal = $('modal-easter');
+  const isDdEvent = badge === 'DD 攔截';
+  easterModal.classList.toggle('dd-event-active', isDdEvent);
   $('easter-badge').textContent = badge;
   $('easter-title').textContent = title;
   $('easter-body').innerHTML = bodyHtml;
@@ -174,6 +177,7 @@ function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [
     btn.addEventListener('click', () => {
       audio.playSfx('click');
       $('modal-easter').classList.add('hidden');
+      easterModal.classList.remove('dd-event-active');
       if (act.onClick) act.onClick();
     });
     actWrap.appendChild(btn);
@@ -181,6 +185,7 @@ function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [
 
   $('modal-easter').classList.remove('hidden');
 }
+
 
 function isAnyModalOpen() {
   return Array.from(document.querySelectorAll('.modal-backdrop'))
@@ -645,6 +650,8 @@ function handleHudQuitClick() {
   run.paused = true;
   triggerAchievement('egg_dd_teach');
   audio.playSfx('alarm');
+  // DD 特殊登場：先以警示燈閃爍，再讓長官從機台旁切入畫面。
+  scene.triggerMachineAlarm?.();
 
   showEasterModal({
     badge: 'DD 攔截',
@@ -1030,7 +1037,7 @@ function openGachaModal() {
   refreshGachaView();
   $('gacha-results').classList.add('hidden');
   $('gacha-stage').classList.remove('hidden');
-  $('gacha-stage').innerHTML = '<div class="gacha-capsule-idle">✨ 準備轉動黃光扭蛋機 ✨</div>';
+  $('gacha-stage').innerHTML = '<div class="gacha-machine"><div class="gacha-machine-top">YELLOW CAPSULE</div><div class="gacha-globe"><span class="capsule-ball">●</span><span class="capsule-ball alt">●</span><span class="capsule-ball third">●</span></div><div class="gacha-machine-slot">CAPSULE OUT</div><div class="gacha-machine-caption">✨ 投入扭蛋幣，轉出今日好運 ✨</div></div>';
   $('modal-gacha').classList.remove('hidden');
 }
 
@@ -1104,7 +1111,7 @@ function executeGachaPull(count) {
   const resultsEl = $('gacha-results');
   resultsEl.classList.add('hidden');
   stage.classList.remove('hidden');
-  stage.innerHTML = `<div style="font-size:18px;">🎰 扭蛋轉動中（${count === 5 ? '五連抽 85 折' : '單抽'}）…</div>`;
+  stage.innerHTML = `<div class="gacha-machine is-spinning"><div class="gacha-machine-top">YELLOW CAPSULE</div><div class="gacha-globe"><span class="capsule-ball">●</span><span class="capsule-ball alt">●</span><span class="capsule-ball third">●</span><span class="capsule-ball fourth">●</span></div><div class="gacha-machine-knob">↻</div><div class="gacha-machine-slot">CAPSULE OUT</div><div class="gacha-machine-caption">🎰 扭蛋機運轉中（${count === 5 ? '五連抽' : '單抽'}）</div></div>`;
 
   setTimeout(() => {
     const pulls = Array.from({ length: count }, () => rollSingleItem(activeGachaPool));
@@ -1125,7 +1132,7 @@ function executeGachaPull(count) {
     notifyAchievements(newlyUnlocked);
     refreshHomeUI();
     gachaBusy = false;
-  }, 560);
+  }, 1850);
 }
 
 /* ==================== 12. 成就、手冊、更新日誌與離職彩蛋 ==================== */
