@@ -247,7 +247,7 @@
       <p id="gacha-pool-desc" class="muted-text small-pad"></p>
 
       <div id="gacha-stage" class="gacha-stage">
-        <div class="gacha-capsule-idle">✨ 準備轉動黃光扭蛋機 ✨</div>
+        <div class="gacha-machine" aria-label="黃光扭蛋機"><div class="gacha-machine-top">YELLOW CAPSULE</div><div class="gacha-globe"><span class="capsule-ball">●</span><span class="capsule-ball alt">●</span><span class="capsule-ball third">●</span></div><div class="gacha-machine-slot">CAPSULE OUT</div><div class="gacha-machine-caption">✨ 投入扭蛋幣，轉出今日好運 ✨</div></div>
       </div>
 
       <div id="gacha-results" class="gacha-results scrollable hidden"></div>
@@ -298,6 +298,7 @@
       <div id="studio-poses" class="studio-poses"></div>
       <div class="studio-actions">
         <button id="btn-studio-export" class="btn-primary-ps1" type="button">⬇️ 匯出 PNG 紀念照</button>
+        <button id="btn-studio-share" class="btn-secondary-ps1" type="button">📤 複製／分享最高分合照</button>
       </div>
     </div>
   </div>
@@ -323,6 +324,13 @@
   <!-- ==================== 13. 彩蛋／特殊結局彈窗 ==================== -->
   <div id="modal-easter" class="modal-backdrop hidden">
     <div class="modal-box easter-modal">
+      <div id="dd-special-scene" class="dd-special-scene" aria-hidden="true">
+        <div class="dd-alert-rays"></div>
+        <div class="dd-machine-light"></div>
+        <div class="dd-machine-mini"><span>機台警示</span><i></i><i></i><i></i></div>
+        <div class="dd-character">🧑‍🔧</div>
+        <div class="dd-speech-pop">DD CHECK!</div>
+      </div>
       <div id="easter-badge" class="easter-badge">SPECIAL EVENT</div>
       <h2 id="easter-title">特別事件</h2>
       <div id="easter-body" class="easter-body"></div>
