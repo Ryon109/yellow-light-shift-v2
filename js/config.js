@@ -3,7 +3,7 @@
    ===================================================================== */
 
 export const APP_VERSION = 'v2.0.0';
-export const MACHINE_NAME = '黃光一號';
+export const MACHINE_NAME = 'EUV NXE:3400C';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
 export const GAME_RULES = {

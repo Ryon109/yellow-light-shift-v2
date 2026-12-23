@@ -19,13 +19,14 @@ function makePixelTex(THREE, w, h, drawFn) {
   const ctx = c.getContext('2d');
   drawFn(ctx, w, h);
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
   return tex;
 }
 
 function mat(THREE, color, extra = {}) {
-  return new THREE.MeshLambertMaterial({ color, flatShading: true, ...extra });
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.02, ...extra });
 }
 
 function basicMat(THREE, color, extra = {}) {
@@ -72,8 +73,15 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   const torsoGroup = new THREE.Group();
   torsoGroup.position.y = 0.86;
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.64 * bodyScaleX, 0.76, 0.42 * bodyScaleZ), suitM);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 20), suitM);
+  torso.scale.set(0.68 * bodyScaleX, 0.82, 0.48 * bodyScaleZ);
   torsoGroup.add(torso);
+  // Rounded shoulder caps soften the old low-poly block silhouette.
+  [-1, 1].forEach(side => {
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.19, 20, 16), suitM);
+    shoulder.position.set(side * 0.28 * bodyScaleX, 0.28, 0);
+    shoulder.scale.set(1.12, 0.92, 1.0); torsoGroup.add(shoulder);
+  });
 
   // 無塵服中央縫線與拉鍊條
   const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.03), trimM);
@@ -224,8 +232,9 @@ function buildCharacterHead(THREE, charDef, suitM, trimM) {
   g.add(hoodBack, hoodRim);
 
   // 內層立體臉部
-  const face = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.5, 0.26), furM);
-  face.position.set(0, 0.0, 0.17);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 22), furM);
+  face.scale.set(0.56, 0.51, 0.30);
+  face.position.set(0, 0.0, 0.18);
   g.add(face);
 
   // 眼睛與立體高光（依角色風格客製）
@@ -250,6 +259,13 @@ function buildCharacterHead(THREE, charDef, suitM, trimM) {
     }
   });
 
+  // Soft cheek tufts and tiny fabric seam accents add a crafted, plush-toy finish.
+  [-1, 1].forEach(side => {
+    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), furM);
+    tuft.scale.set(1.25, 0.58, 0.72);
+    tuft.position.set(side * 0.245, -0.105, 0.285);
+    g.add(tuft);
+  });
   // 各物種特徵（吻部、耳朵、角、背鰭、鼻頭高光）
   switch (charDef.modelType) {
     case 'dog_basic': // 菜鳥犬
