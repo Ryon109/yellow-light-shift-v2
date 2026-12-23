@@ -1,0 +1,429 @@
+/* =====================================================================
+   黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
+   ===================================================================== */
+
+export const APP_VERSION = 'v2.0.0';
+export const MACHINE_NAME = '黃光一號';
+export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
+
+export const GAME_RULES = {
+  STANDARD_DURATION: 90,          // 1:30
+  DEFAULT_MG_TIME: 5.0,           // 基本小遊戲限時 5 秒
+  CLEAN_25_MG_TIME: 7.0,          // 25 選 5 控片放寬至 7 秒
+  DREAM_IDLE_SECONDS: 10,         // 主畫面發呆 10 秒進夢境
+  SWIPE_DISMISS_PX: 34,           // 干擾彈窗左右拖曳門檻
+  BASE_REBOOT_CHANCE: 0.55,       // 預設重開機成功率
+  REBOOT_SPAM_THRESHOLD: 4,       // 短時間連按觸發 LONG DOWN
+  CLEAR_COINS: 100,               // 成功下哨給幣
+  FAIL_COINS: 20,                 // 失敗保底幣
+  ENDLESS_COINS: 0,               // 無盡模式 0 幣
+  GACHA_SINGLE_COST: 100,
+  GACHA_FIVE_COST: 425,           // 五連抽 85 折
+  MAX_CHAR_STARS: 5,
+  DUP_MAX_STAR_REBATE: 50         // 滿星重複抽到退幣
+};
+
+export const COPY = {
+  START_BTN: '你能撐過這個班嗎',
+  CLEAR_TITLE: '成功下哨',
+  REST_ART_LINE: '辛苦了 又值了一天班 趕快去刷餐',
+  MUSIC_UNLOCK: '點擊開啟音樂',
+  DREAM_BURGER: '無塵室也可以吃漢堡',
+  DREAM_WAKE: '原來是夢啊……',
+  RESIGN_RETURN: '開玩笑的，回去刷卡',
+  QUIT_DD_PROMPT: '要不要我教你修機',
+  MAE_ZERO_FAIL: 'EE 不用做事嗎？',
+  MEAL_FAIL: '出不了 fab 吃飯',
+  CHARITY_FAIL: '漲價了，愛心也要漲價'
+};
+
+export const GRADES = [
+  { grade: 'O',  min: 16000, label: '頂天考績！黃光守護神' },
+  { grade: 'S+', min: 12000, label: '紅人等級，分紅可期' },
+  { grade: 'S',  min: 8000,  label: '穩健下哨，標準表現' },
+  { grade: 'S-', min: 4000,  label: '勉強撐過，明天繼續' },
+  { grade: 'I',  min: 0,     label: '考績亮紅燈，需再檢討' }
+];
+
+export function evaluateGrade(score, cleared) {
+  if (!cleared || score < 4000) return GRADES[4];
+  for (const g of GRADES) {
+    if (score >= g.min) return g;
+  }
+  return GRADES[4];
+}
+
+/* ==================== 8 位 3D 角色設定 ==================== */
+export const CHARACTERS = [
+  {
+    id: 'rookie',
+    name: '菜鳥犬',
+    species: '基礎犬',
+    modelType: 'dog_basic',
+    furColor: '#d9a066',
+    earColor: '#9c6633',
+    defaultUnlocked: true,
+    voiceType: 'bark',
+    skillName: '菜鳥精神',
+    getSkillStats(stars = 1) {
+      return { text: '基礎角色，無額外加成（專心靠實力撐班）' };
+    },
+    quotes: [
+      '請問黃光一號的開關在哪裡？',
+      '學長說有事就先看 SOP...',
+      '剛報到就要獨立值班嗎？',
+      '我只是隻剛進廠的小狗勾！'
+    ]
+  },
+  {
+    id: 'ahuang',
+    name: '阿黃',
+    species: '台灣土狗',
+    modelType: 'dog_tw',
+    furColor: '#c98a3b',
+    earColor: '#5c3a14',
+    defaultUnlocked: false,
+    voiceType: 'bark',
+    skillName: '無視雜訊',
+    getSkillStats(stars = 1) {
+      const interval = Math.max(12, 20 - (stars - 1) * 2);
+      return {
+        autoClearDistSec: interval,
+        text: `每 ${interval} 秒自動消除彈出的干擾來電`
+      };
+    },
+    quotes: [
+      '牛馬上班囉，今天也要微笑喔。',
+      '機台不會背叛你，但 Alarm 會。',
+      '只要撐到下班，就又賺了一天。',
+      '黃光底下，人人都是修機俠。'
+    ]
+  },
+  {
+    id: 'wang',
+    name: '旺哥',
+    species: '鬥牛犬',
+    modelType: 'bulldog',
+    furColor: '#a67c52',
+    earColor: '#4f3622',
+    defaultUnlocked: false,
+    voiceType: 'bark_low',
+    skillName: '硬撐護體',
+    getSkillStats(stars = 1) {
+      const pauseSec = +(1.0 + (stars - 1) * 0.25).toFixed(2);
+      return {
+        comboPauseAvlSec: pauseSec,
+        text: `連擊成功時，暫停妥善率下降 ${pauseSec} 秒`
+      };
+    },
+    quotes: [
+      '這點 Alarm 算什麼，撐住！',
+      '不要問我累不累，看 AVL 就知道。',
+      '再修完這顆我就去裝水。',
+      '鬥牛犬字典裡沒有 LONG DOWN！'
+    ]
+  },
+  {
+    id: 'rong',
+    name: '榮哥',
+    species: '劍龍',
+    modelType: 'stegosaurus',
+    furColor: '#4f9d69',
+    earColor: '#f59e0b',
+    defaultUnlocked: false,
+    voiceType: 'dino',
+    skillName: '老鳥分紅學',
+    getSkillStats(stars = 1) {
+      const mult = +(1.5 + (stars - 1) * 0.15).toFixed(2);
+      return {
+        coinMultiplier: mult,
+        text: `結算獲得扭蛋幣 ×${mult} 倍`
+      };
+    },
+    quotes: [
+      '聽老鳥的話，先把扭蛋幣賺滿。',
+      '這台黃光一號我閉著眼都會修。',
+      '別急，照節奏來就不會出包。',
+      '吼——今天穩拿考績 O 啦！'
+    ]
+  },
+  {
+    id: 'ayou',
+    name: '阿祐',
+    species: '黃金獵犬',
+    modelType: 'golden',
+    furColor: '#ecc06b',
+    earColor: '#c99334',
+    defaultUnlocked: false,
+    voiceType: 'bark',
+    skillName: '救火神速',
+    getSkillStats(stars = 1) {
+      const extraSec = +(3.0 + (stars - 1) * 0.5).toFixed(1);
+      return {
+        alarmRateMult: 1.18,
+        extraMgSec: extraSec,
+        text: `Alarm 產出變快，但每關限時 +${extraSec} 秒`
+      };
+    },
+    quotes: [
+      '好想去越南玩',
+      '值班好躁',
+      '敲鍵盤',
+      'ㄟ你不覺得這裏很煩嗎',
+      '我要去救火'
+    ]
+  },
+  {
+    id: 'acheng',
+    name: '阿程',
+    species: '大眼吃素犬',
+    modelType: 'snoopy_dog',
+    furColor: '#f8fafc',
+    earColor: '#1e293b',
+    defaultUnlocked: false,
+    voiceType: 'bark_high',
+    skillName: '超速阿程',
+    getSkillStats(stars = 1) {
+      const randomPassPct = (stars - 1) * 5;
+      const extra = randomPassPct > 0 ? `；其他關卡 ${randomPassPct}% 機率秒過` : '';
+      return {
+        autoPassIds: ['ovl_adjust', 'filter_wafer'],
+        randomAutoPassRate: randomPassPct / 100,
+        text: `遇「OVL 調整 / 濾除髒控片」觸發超速阿程直接成功${extra}`
+      };
+    },
+    quotes: [
+      '吃素有益身心，修機手速自然快！',
+      '這兩關我秒解，準備打卡下班囉～',
+      '今天餐廳有素的嗎？趕著去刷餐！',
+      '不殺生，只殺 Alarm！'
+    ]
+  },
+  {
+    id: 'adu',
+    name: '阿嘟',
+    species: '犀牛',
+    modelType: 'rhino',
+    furColor: '#7c8594',
+    earColor: '#cbd5e1',
+    defaultUnlocked: false,
+    voiceType: 'rhino',
+    skillName: '犀牛衝鋒',
+    getSkillStats(stars = 1) {
+      const scoreMult = +(1.5 + (stars - 1) * 0.1).toFixed(2);
+      return {
+        difficultyMult: 1.12,
+        scoreMultiplier: scoreMult,
+        text: `難度上升微幅變快，但最終分數 ×${scoreMult}`
+      };
+    },
+    quotes: [
+      '史嘟',
+      '嘟嘟嘟什麼嘟',
+      '嘟起來！分數給我飆上去！',
+      '難度高一點才夠刺激，史嘟！'
+    ]
+  },
+  {
+    id: 'snorlax',
+    name: '這是卡比獸?',
+    species: '愛睏人類',
+    modelType: 'snorlax_human',
+    furColor: '#f5d0b5',
+    earColor: '#244f5c',
+    defaultUnlocked: false,
+    voiceType: 'yawn',
+    skillName: '佛系重開機',
+    getSkillStats(stars = 1) {
+      const chance = Math.min(80, 60 + (stars - 1) * 5);
+      return {
+        rebootChance: chance / 100,
+        immuneLongDown: true,
+        text: `重開機成功率提升至 ${chance}%，且免疫 LONG DOWN`
+      };
+    },
+    quotes: [
+      '對啊對啊',
+      '嗯嗯好喔，先重開機看看。',
+      '好想睡覺喔...對啊對啊。',
+      '沒事啦，重開治百病。'
+    ]
+  }
+];
+
+export const CHAR_MAP = Object.fromEntries(CHARACTERS.map(c => [c.id, c]));
+
+/* ==================== 6 種無塵服顏色（純外觀無加成） ==================== */
+export const SUIT_COLORS = [
+  { id: 'suit_white',  name: '經典白', hex: '#f1f5f9', accent: '#94a3b8', defaultUnlocked: true },
+  { id: 'suit_blue',   name: '工程藍', hex: '#38bdf8', accent: '#0369a1', defaultUnlocked: false },
+  { id: 'suit_pink',   name: '櫻花粉', hex: '#f9a8d4', accent: '#be185d', defaultUnlocked: false },
+  { id: 'suit_yellow', name: '淡黃色', hex: '#fde047', accent: '#ca8a04', defaultUnlocked: false },
+  { id: 'suit_mint',   name: '薄荷綠', hex: '#6ee7b7', accent: '#047857', defaultUnlocked: false },
+  { id: 'suit_black',  name: '闇影黑', hex: '#334155', accent: '#f59e0b', defaultUnlocked: false }
+];
+
+/* ==================== 23 種外觀配件（純外觀，分部位自由混搭） ==================== */
+export const ACCESSORIES = [
+  // 指定必備 3 種
+  { id: 'acc_snorlax_hood', name: '卡比獸風格連帽', slot: 'head',  icon: '🧢', required: true },
+  { id: 'acc_duty_phone',   name: '值班機',         slot: 'waist', icon: '📱', required: true },
+  { id: 'acc_wafer_12',     name: '12吋反光晶圓',   slot: 'hand',  icon: '💿', required: true },
+  // 科技業／Fab 配備 20 種
+  { id: 'acc_guaiguai_bag', name: '綠色乖乖背包',       slot: 'back',  icon: '🎒' },
+  { id: 'acc_laser_goggle', name: '雷射防護目鏡',       slot: 'face',  icon: '🥽' },
+  { id: 'acc_led_headlamp', name: '無塵室 LED 頭燈',    slot: 'head',  icon: '🔦' },
+  { id: 'acc_radio_set',    name: '雙天線無線電＋耳麥', slot: 'head',  icon: '📻' },
+  { id: 'acc_dual_badge',   name: '識別證雙卡套',       slot: 'chest', icon: '🪪' },
+  { id: 'acc_esd_strap',    name: '防靜電捲線手環',     slot: 'hand',  icon: '⌚' },
+  { id: 'acc_mini_foup',    name: '迷你 FOUP 背包',     slot: 'back',  icon: '📦' },
+  { id: 'acc_reticle_pod',  name: '光罩提箱（Pod）',    slot: 'hand',  icon: '💼' },
+  { id: 'acc_loto_lock',    name: 'LOTO 紅鎖掛牌',      slot: 'chest', icon: '🔒' },
+  { id: 'acc_clean_note',   name: '無塵紙筆記本＋筆',   slot: 'hand',  icon: '📓' },
+  { id: 'acc_barcode_gun',  name: '手持條碼掃描槍',     slot: 'hand',  icon: '🔫' },
+  { id: 'acc_tool_belt',    name: '工具腰帶',           slot: 'waist', icon: '🧰' },
+  { id: 'acc_earmuffs',     name: '抗噪工程耳罩',       slot: 'head',  icon: '🎧' },
+  { id: 'acc_respirator',   name: '防毒半面罩',         slot: 'face',  icon: '😷' },
+  { id: 'acc_talisman',     name: '「機台乖乖」黃符',   slot: 'head',  icon: '🧧' },
+  { id: 'acc_tumbler',      name: '超大容量冰霸杯',     slot: 'hand',  icon: '🥤' },
+  { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑️' },
+  { id: 'acc_stool',        name: '折疊小板凳',         slot: 'back',  icon: '🪑' },
+  { id: 'acc_tablet_arm',   name: '無塵平板臂夾',       slot: 'hand',  icon: '📟' },
+  { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡' }
+];
+
+export const SLOT_LABELS = {
+  head: '頭部',
+  face: '臉部',
+  chest: '胸前',
+  back: '背部',
+  waist: '腰間',
+  hand: '手持'
+};
+
+/* ==================== 6 顆底部幫手道具 ==================== */
+export const HELPER_ITEMS = [
+  {
+    id: 'call_mae',
+    name: 'Call MAE',
+    shortLabel: 'MAE',
+    icon: '📞',
+    persistent: false,
+    desc: '自動消除最緊急的 1 個 Alarm（保留 Combo）。庫存為 0 硬連點會觸發「EE 不用做事嗎？」直接判敗。'
+  },
+  {
+    id: 'bonus_heal',
+    name: '分紅補血',
+    shortLabel: '分紅',
+    icon: '💰',
+    persistent: false,
+    desc: '大幅回復機台妥善率 AVAILABILITY（+28%）。'
+  },
+  {
+    id: 'meal_card',
+    name: '刷餐／餐補',
+    shortLabel: '刷餐',
+    icon: '🍱',
+    persistent: false,
+    desc: '凍結 Combo 衰減 8 秒並小補血（+10%）；有機率觸發「出不了 fab 吃飯」失敗。'
+  },
+  {
+    id: 'charity_gift',
+    name: '愛心市集禮品',
+    shortLabel: '愛心',
+    icon: '🎁',
+    persistent: false,
+    desc: '立即獲得額外扭蛋幣（+40 幣）；有機率觸發「漲價了，愛心也要漲價」反扣 20 幣。'
+  },
+  {
+    id: 'sports_bonus',
+    name: '運動會獎金',
+    shortLabel: '運動會',
+    icon: '🏅',
+    persistent: false,
+    desc: '12 秒內分數與結算額外加幣 ×2。'
+  },
+  {
+    id: 'cs_support',
+    name: '原廠 CS 支援',
+    shortLabel: 'CS支援',
+    icon: '🛠️',
+    persistent: true,
+    desc: '扭蛋機取得之跨局消耗道具！發動後強力秒解場上最多 3 個 Alarm 並補血。'
+  }
+];
+
+/* ==================== 15 款防縮放隨機關卡清單 ==================== */
+export const MINIGAMES = [
+  { id: 'dry_pump',         name: 'Dry Pump 排氣',     alarmLabel: 'Dry Pump 異常',   time: 5.0 },
+  { id: 'amp_tune',         name: '換 AMP 放大器',     alarmLabel: 'AMP 漂移',        time: 5.0 },
+  { id: 'ovl_adjust',       name: 'OVL 調整',          alarmLabel: 'OVL 向量偏移',    time: 5.0 },
+  { id: 'filter_wafer',     name: '濾除髒髒的控片',    alarmLabel: '控片數據污染',    time: 5.0 },
+  { id: 'mirror_laser',     name: '三面反射鏡對雷射',  alarmLabel: '光路反射偏移',    time: 5.0 },
+  { id: 'scan_rbi',         name: '掃 RBI',            alarmLabel: 'RBI 光罩異常',    time: 5.0 },
+  { id: 'test_setting',     name: 'TEST 設定',         alarmLabel: 'TEST 參數跑掉',   time: 5.0 },
+  { id: 'clean_reticle',    name: '清光罩',            alarmLabel: '光罩被污染',      time: 5.0 },
+  { id: 'wafer_align',      name: '晶圓對準',          alarmLabel: '晶圓位移',        time: 5.0 },
+  { id: 'coolant_fill',     name: '冷卻水調整',        alarmLabel: '機台溫度升溫',    time: 5.0 },
+  { id: 'laser_lock',       name: '鎖定雷射',          alarmLabel: '雷射打歪',        time: 5.0 },
+  { id: 'fdc_check',        name: 'FDC 點檢',          alarmLabel: 'FDC Chart 跑掉',  time: 5.0 },
+  { id: 'clean_control_25', name: '25 選 5 乾淨控片',  alarmLabel: '需要測機控片',    time: 7.0 },
+  { id: 'find_error_code',  name: '異常文字搜尋',      alarmLabel: '尋找 Error Code', time: 5.0 },
+  { id: 'swap_cable',       name: '交換線澄清訊號',    alarmLabel: '訊號線異常',      time: 5.0 }
+];
+
+/* ==================== 20 項分級成就（隱藏成就皆附小提示） ==================== */
+export const ACHIEVEMENTS = [
+  // 入門級 (30~50 幣)
+  { id: 'play_1',    name: '初次刷卡進場',   tier: '入門', reward: 30,  hidden: false, desc: '累計完成或挑戰 1 場值班' },
+  { id: 'play_5',    name: '漸入佳境',       tier: '入門', reward: 40,  hidden: false, desc: '累計遊玩 5 場值班' },
+  { id: 'first_win', name: '第一次成功下哨', tier: '入門', reward: 50,  hidden: false, desc: '在標準模式撐完 1:30 成功下哨' },
+  { id: 'tap_char',  name: '職場黑雞湯',     tier: '入門', reward: 30,  hidden: false, desc: '在主畫面點擊角色聽黑雞湯 5 次' },
+  { id: 'photo_1',   name: '值班紀念照',     tier: '入門', reward: 40,  hidden: false, desc: '進入合照攝影棚並匯出 1 張 PNG' },
+
+  // 進階級 (80~120 幣)
+  { id: 'play_10',   name: '老練值班員',     tier: '進階', reward: 80,  hidden: false, desc: '累計遊玩 10 場值班' },
+  { id: 'play_20',   name: '黃光常駐戰神',   tier: '進階', reward: 120, hidden: false, desc: '累計遊玩 20 場值班' },
+  { id: 'grade_s',   name: '穩拿考績 S',     tier: '進階', reward: 80,  hidden: false, desc: '標準模式取得考績 S 以上（≥ 8,000 分）' },
+  { id: 'grade_o',   name: '傳說考績 O',     tier: '進階', reward: 120, hidden: false, desc: '標準模式取得考績 O（≥ 16,000 分）' },
+  { id: 'combo_12',  name: '行雲流水',       tier: '進階', reward: 100, hidden: false, desc: '單局達成 12 連擊 Combo' },
+  { id: 'endless_2m',name: '無盡超時加班',   tier: '進階', reward: 100, hidden: false, desc: '無盡模式撐滿 120 秒（2 分鐘）' },
+  { id: 'col_10',    name: '裝備控',         tier: '進階', reward: 100, hidden: false, desc: '累計解鎖 10 種以上外觀配件' },
+
+  // 隱藏彩蛋級 (150~200 幣，未解鎖附小提示)
+  { id: 'egg_resign',    name: '還沒開工就離職',   tier: '彩蛋', reward: 150, hidden: true, desc: '在主畫面提交復古離職單後又回去刷卡',       hint: '小提示：還沒按下開始前，主畫面右下角有顆危險按鈕…' },
+  { id: 'egg_longdown',  name: '狂按重開機悲劇',   tier: '彩蛋', reward: 160, hidden: true, desc: '狂按重開機按鈕把黃光一號搞到 LONG DOWN',   hint: '小提示：重開機雖好用，但心急一直連按會出事…' },
+  { id: 'egg_mae_angry', name: 'EE 不用做事嗎？',  tier: '彩蛋', reward: 160, hidden: true, desc: 'Call MAE 沒庫存還硬狂點，慘遭反殺',       hint: '小提示：底部第一顆道具沒數量時，試著不死心多點幾下…' },
+  { id: 'egg_dd_teach',  name: '要不要我教你修機', tier: '彩蛋', reward: 150, hidden: true, desc: '值班中途想偷溜，迎面撞上 DD',             hint: '小提示：正忙著修機時，按下右上角離開看看會遇見誰…' },
+  { id: 'egg_emo_boom',  name: '一鍵 EMO 放棄治療',tier: '彩蛋', reward: 180, hidden: true, desc: '在局內按下紅色 EMO 鈕引爆黃光一號',       hint: '小提示：局內右側有顆顯眼的紅黃大按鈕，千萬別手癢…' },
+  { id: 'egg_shatter',   name: '晶圓破片現場',     tier: '彩蛋', reward: 170, hidden: true, desc: '在晶圓對準關卡把晶圓拖出紅色邊界破片',     hint: '小提示：調整晶圓時如果不小心拖太遠撞到紅線會怎樣？' },
+  { id: 'egg_damage',    name: '光罩 Damage Mode', tier: '彩蛋', reward: 180, hidden: true, desc: '清光罩時誤點空白處超過 2 次觸發 LONG DOWN', hint: '小提示：清光罩要瞄準污點，亂點乾淨的地方三次會出大事…' },
+  { id: 'egg_dream_eat', name: '無塵室漢堡夢',     tier: '彩蛋', reward: 200, hidden: true, desc: '在夢境小房間翻物料箱吃掉漢堡，再按 EMO 驚醒', hint: '小提示：在主畫面什麼都不做發呆 10 秒，醒來前先去翻翻箱子…' }
+];
+
+/* ==================== 干擾彈窗名單 ==================== */
+export const DISTRACTION_CALLERS = [
+  { caller: '製造部領班', msg: '這批急件什麼時候可以交？全線都在等！' },
+  { caller: 'PMD 排程',   msg: '借問一下黃光一號還要 DOWN 多久？' },
+  { caller: '老闆來電',   msg: '等下早會要報告 Availability，準備好了嗎？' },
+  { caller: '帶班副理',   msg: '順便幫我看一下隔壁那台有沒有 Alarm！' },
+  { caller: '廠務監控',   msg: '冰水壓力微幅波動，麻煩現場回報一下！' }
+];
+
+/* ==================== 攝影棚 5 種姿勢 ==================== */
+export const STUDIO_POSES = [
+  { id: 'salute',  label: '敬禮' },
+  { id: 'victory', label: '比耶' },
+  { id: 'tired',   label: '眼神死' },
+  { id: 'repair',  label: '修機中' },
+  { id: 'cheer',   label: '下哨歡呼' }
+];
+
+/* ==================== v2.0.0 更新日誌 ==================== */
+export const CHANGELOG_V2 = [
+  { title: '🎁 改版補償（方案 B）', items: ['新架構升級可能無法繼承舊版存檔，首次登入可於上方一鍵領取 850 扭蛋幣（剛好兩次五連抽）。'] },
+  { title: '🕹️ 雙模式與夢境小房間', items: ['新增「無盡模式」獨立紀錄最高分與撐班時間。', '主畫面發呆 10 秒角色自動睡著進入「夢境小房間」：虛擬搖桿移動、踢翻箱子吃漢堡、敲凹機台、按 EMO 驚醒。'] },
+  { title: '🐶 8 位 3D 角色與 23 款配件', items: ['新增阿祐、阿程、阿嘟、這是卡比獸?，全角色升級立體五官與無塵服細節，支援重複抽角升星（最高 5★）。', '新增 23 款科技業／Fab 外觀配件與 360° 換裝轉盤。'] },
+  { title: '🔧 15 款防縮放小遊戲與空中 OHT', items: ['擴充至 15 款全隨機小遊戲（全面取消同點連點防縮放），並加入空中 OHT 天車自動投放晶圓盒演出。', '干擾彈窗改純左右滑動消除，6 顆幫手道具統一常駐主畫面底部。'] },
+  { title: '🎰 雙池扭蛋、成就、攝影棚與三軌音效', items: ['新增雙池扭蛋＋五連抽 85 折（425 幣）、20 項分級成就、隨機下班休息插畫、5 姿勢合照攝影棚與三軌 Web Audio 配樂。', '全面去識別化（統稱「黃光一號」、「原廠 CS 支援」）。'] }
+];
