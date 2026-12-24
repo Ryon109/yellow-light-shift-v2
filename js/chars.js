@@ -25,7 +25,7 @@ function makePixelTex(THREE, w, h, drawFn) {
 }
 
 function mat(THREE, color, extra = {}) {
-  return new THREE.MeshLambertMaterial({ color, flatShading: false, ...extra });
+  return new THREE.MeshLambertMaterial({ color, ...extra });
 }
 
 function basicMat(THREE, color, extra = {}) {
@@ -55,139 +55,117 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     };
   }
 
-  const root = new THREE.Group();
-  const isChubby = charDef.modelType === 'snorlax_human';
-  const isStout = charDef.modelType === 'rhino' || charDef.modelType === 'bulldog';
-  const bodyScaleX = isChubby ? 1.32 : isStout ? 1.14 : 1.0;
-  const bodyScaleZ = isChubby ? 1.28 : isStout ? 1.1 : 1.0;
-
-  const suitM = mat(THREE, suitDef.hex);
-  const trimM = mat(THREE, suitDef.accent);
-  const gloveM = mat(THREE, 0xe2e8f0);
-  const bootM = mat(THREE, 0xf8fafc);
-  const soleM = mat(THREE, 0x1e293b);
-  const darkM = mat(THREE, 0x1f2937);
-
-  // ---------- 軀幹（全包式無塵服 + 縫線拉鍊 + 領口 + 胸前識別證 + 腰掛對講機） ----------
-  const torsoGroup = new THREE.Group();
-  torsoGroup.position.y = 0.86;
-
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.5, 20, 16), suitM);
-  torso.scale.set(0.68 * bodyScaleX, 0.78, 0.48 * bodyScaleZ);
-  torsoGroup.add(torso);
-
-  // 無塵服中央縫線與拉鍊條
-  const zipper = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.72, 0.03), trimM);
-  zipper.position.set(0, 0, 0.21 * bodyScaleZ + 0.005);
-  torsoGroup.add(zipper);
-
-  // 立體無塵服領口
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * bodyScaleX, 0.28 * bodyScaleX, 0.12, 8), trimM);
-  collar.position.set(0, 0.4, 0);
-  torsoGroup.add(collar);
-
-  // 肩部無塵服縫線滾邊
-  [-1, 1].forEach(side => {
-    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.43 * bodyScaleZ), trimM);
-    seam.position.set(side * 0.28 * bodyScaleX, 0.36, 0);
-    torsoGroup.add(seam);
-  });
-
-  // 胸前識別證與掛繩
-  const lanyard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.02), basicMat(THREE, 0x2563eb));
-  lanyard.position.set(0.15 * bodyScaleX, 0.24, 0.215 * bodyScaleZ);
-  const badgeCard = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.19, 0.025), basicMat(THREE, 0xfef9c3));
-  badgeCard.position.set(0.15 * bodyScaleX, 0.1, 0.22 * bodyScaleZ);
-  const badgePhoto = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.01), basicMat(THREE, 0x38bdf8));
-  badgePhoto.position.set(0.15 * bodyScaleX, 0.12, 0.236 * bodyScaleZ);
-  torsoGroup.add(lanyard, badgeCard, badgePhoto);
-
-  // 腰帶與腰掛對講機
-  const waistBelt = new THREE.Mesh(new THREE.BoxGeometry(0.67 * bodyScaleX, 0.08, 0.45 * bodyScaleZ), darkM);
-  waistBelt.position.set(0, -0.26, 0);
-  const walkie = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.2, 0.09), darkM);
-  walkie.position.set(-0.36 * bodyScaleX, -0.24, 0.06);
-  const walkieAnt = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 5), darkM);
-  walkieAnt.position.set(-0.36 * bodyScaleX, -0.05, 0.06);
-  const walkieLed = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.02), basicMat(THREE, 0x22c55e));
-  walkieLed.position.set(-0.36 * bodyScaleX, -0.18, 0.11);
-  torsoGroup.add(waistBelt, walkie, walkieAnt, walkieLed);
-
-  // 榮哥劍龍專屬背鰭與尾巴露出無塵服
-  if (charDef.modelType === 'stegosaurus') {
-    const plateM = mat(THREE, charDef.earColor);
-    [0.18, -0.02, -0.22].forEach((py, i) => {
-      const plate = new THREE.Mesh(new THREE.OctahedronGeometry(0.11 - i * 0.01, 0), plateM);
-      plate.scale.set(0.4, 1.1, 1.1);
-      plate.position.set(0, py, -0.24 * bodyScaleZ);
-      torsoGroup.add(plate);
-    });
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.52, 6), mat(THREE, charDef.furColor));
-    tail.rotation.x = -Math.PI * 0.62;
-    tail.position.set(0, -0.28, -0.4);
-    torsoGroup.add(tail);
+  const T=THREE, root=new T.Group(),type=charDef.modelType;
+  root.scale.setScalar(.76);
+  const human=type==='snorlax_human', rhino=type==='rhino', dino=type==='stegosaurus', bull=type==='bulldog', sunny=type==='golden', tw=type==='dog_tw', patch=type==='snoopy_dog';
+  const suit=suitDef.hex,trim=suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
+  const cream='#fff1d6',ink='#382433',pink='#ff9d99',milk='#fffaf4';
+  const wide=human?1.23:rhino||bull?1.13:1;
+  function group(parent,x,y,z){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
+  const headGroup=group(root,0,1.39,0),torsoGroup=group(root,0,.66,0);
+  const palette=new Map();
+  function cloth(color){
+    if(palette.has(color))return palette.get(color);
+    const m=new T.MeshBasicMaterial({color,map:nap(T)});
+    m.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 pileN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pileN=normalize(normalMatrix*normal);');
+      shader.fragmentShader='varying vec3 pileN;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+        vec3 n=normalize(pileN);
+        float shade=dot(n,normalize(vec3(-.38,.65,.66)));
+        float rim=pow(1.-abs(n.z),3.);
+        float grain=texture2D(map,vUv).r;
+        diffuseColor.rgb*=mix(vec3(.62,.59,.66),vec3(1.12,1.08,1.),.5+shade*.5)*(.83+.29*grain);
+        diffuseColor.rgb+=rim*.125+max(0.,shade-.87)*.19;
+      `);
+    };
+    palette.set(color,m);return m;
   }
-
-  // ---------- 左右手臂（含防靜電手套） ----------
-  const makeArm = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (0.42 * bodyScaleX), 1.16, 0);
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.5, 0.18), suitM);
-    sleeve.position.y = -0.22;
-    const cuff = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.06, 0.19), trimM);
-    cuff.position.y = -0.46;
-    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), gloveM);
-    glove.position.y = -0.55;
-    pivot.add(sleeve, cuff, glove);
-    return pivot;
+  const ballGeo=new T.SphereGeometry(1,24,16),little=new T.SphereGeometry(1,12,10);
+  function ball(parent,col,x,y,z,a,b,c,angle=0,gloss=false){
+    const o=new T.Mesh(a>.19||b>.19?ballGeo:little,gloss?basicMat(T,col):cloth(col));
+    o.position.set(x,y,z);o.scale.set(a,b,c);o.rotation.z=angle;parent.add(o);return o;
+  }
+  function thread(parent,color,pts,r=.009){
+    const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
+    const o=new T.Mesh(new T.TubeGeometry(curve,16,r,6,false),basicMat(T,color));parent.add(o);return o;
+  }
+  const h=(...v)=>ball(headGroup,...v),body=(...v)=>ball(torsoGroup,...v);
+  body(suit,0,0,0,.354*wide,.412,.302);
+  body(trim,0,.266,0,.312*wide,.082,.283);
+  thread(torsoGroup,trim,[[0,.26,.231],[0,.08,.301],[0,-.1,.296],[0,-.30,.211]],.012);
+  body('#788693',0,.139,.302,.026,.043,.015);
+  const badge=new T.Mesh(new T.BoxGeometry(.134,.152,.021),basicMat(T,'#3d87a9'));
+  badge.position.set(.145,.04,.282);badge.rotation.z=-.12;torsoGroup.add(badge);
+  body(milk,.145,.06,.298,.043,.038,.01);
+  thread(torsoGroup,milk,[[.103,.002,.298],[.14,-.002,.298],[.179,-.006,.298]],.007);
+  function arm(side){
+    const a=group(root,side*.33*wide,.86,0);a.rotation.z=side*.27;
+    ball(a,suit,0,-.136,0,.137,.222,.153);
+    ball(a,trim,0,-.27,.018,.13,.053,.134);
+    ball(a,milk,0,-.344,.043,.131,.13,.139);
+    ball(a,milk,-side*.082,-.333,.126,.056,.068,.061);return a;
+  }
+  function leg(side){
+    const l=group(root,side*.173*wide,.389,0);
+    ball(l,suit,0,-.08,0,.154,.206,.161);
+    ball(l,trim,0,-.18,0,.155,.053,.17);
+    ball(l,trim,0,-.337,.056,.16,.052,.205);
+    ball(l,milk,0,-.266,.052,.168,.114,.213);return l;
+  }
+  const leftArm=arm(-1),rightArm=arm(1),leftLeg=leg(-1),rightLeg=leg(1);
+  h(suit,0,0,-.037,.54,.486,.454);
+  h(trim,0,-.022,.145,.501,.424,.336);
+  h(fur,0,-.025,.185,.48,.404,.344);
+  // Curved hood seam on the reverse.
+  thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
+  if(dino){
+    for(let i=0;i<4;i++)h(ear,0,.46-i*i*.05,-.015-i*.142,.089,.129,.115);
+    body(fur,0,-.215,-.38,.14,.12,.3);
+    for(let i=0;i<3;i++)body(ear,0,.1-i*.14,-.31-i*.059,.073,.109,.085);
+  }else if(human){
+    for(let i=-2;i<=2;i++)h(ear,i*.117,.274-Math.abs(i)*.021,.366-Math.abs(i)*.026,.106,.093,.075,.37);
+  }
+  for(const side of [-1,1]){
+    if(tw||rhino||bull){
+      h(ear,side*.363,.316,.045,.131,tw?.245:.152,.119,-side*.47);
+      h(pink,side*.363,.338,.134,.075,tw?.151:.088,.037,-side*.47);
+    }else if(!human&&!dino){
+      h(ear,side*.481,sunny?-.035:.042,.17,sunny?.166:.143,sunny?.325:.26,.149,side*.26);
+      if(sunny)h(ear,side*.524,-.195,.2,.14,.155,.137);
+    }
+    if(dino)h('#9bd091',side*.315,.189,.275,.047,.042,.028);
+    if(patch&&side<0)h('#464152',-.199,.017,.476,.129,.145,.046);
+    if(human){
+      thread(headGroup,ink,[[side*.119,.003,.525],[side*.192,-.021,.509],[side*.24,.003,.49]],.014);
+    }else{
+      const z=patch&&side<0?.522:.502;
+      h(ink,side*.191,.004,z,patch?.061:.047,patch?.075:.057,.031,0,true);
+      h('#fffafa',side*.191-.012,.023,z+.03,.013,.014,.006,0,true);
+      if(tw||bull)h(cream,side*.18,.119,.485,.056,.021,.016,side*.32);
+    }
+    h(pink,side*.284,-.093,.449,.072,.036,.019,0,true).rotation.y=side*.45;
+  }
+  if(human){
+    h('#ee9381',0,-.063,.529,.026,.019,.012);
+    h(ink,0,-.136,.52,.034,.042,.014);
+  }else if(dino||rhino){
+    h(dino?'#c5e8a2':'#bcc4d2',0,-.126,.507,.215,.121,.101);
+    for(const side of [-1,1])h(ink,side*.103,-.106,.598,.016,.019,.008);
+    if(rhino)h(cream,0,.001,.551,.061,.115,.065);
+    thread(headGroup,ink,[[-.062,-.154,.604],[0,-.18,.601],[.062,-.154,.604]]);
+  }else{
+    for(const side of [-1,1])h(cream,side*.056,-.114,.517,bull?.136:.107,bull?.11:.087,.079);
+    h(ink,0,-.071,.6,patch?.081:.057,.04,.035,0,true);
+    thread(headGroup,ink,[[-.077,-.131,.596],[-.045,-.148,.596],[0,-.12,.596],[.045,-.148,.596],[.077,-.131,.596]],.009);
+    if(sunny||bull)h('#ec7c85',0,-.166,.58,.032,.046,.013);
+    if(bull)for(const side of [-1,1])h(milk,side*.107,-.179,.567,.023,.034,.02);
+  }
+  const anchors={
+    head:group(headGroup,0,.45,0),face:group(headGroup,0,.003,.548),
+    chest:group(torsoGroup,-.14*wide,.059,.287),back:group(torsoGroup,0,0,-.296),
+    waist:group(torsoGroup,.308*wide,-.175,.147),hand:group(rightArm,0,-.351,.166)
   };
-  const leftArm = makeArm(-1);
-  const rightArm = makeArm(1);
-
-  // ---------- 左右腿（含高筒無塵長靴與 ESD 鞋底） ----------
-  const makeLeg = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * (0.17 * bodyScaleX), 0.52, 0);
-    const pant = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.24), suitM);
-    pant.position.y = -0.14;
-    const bootShaft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.26), bootM);
-    bootShaft.position.y = -0.36;
-    const bootTop = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 0.27), trimM);
-    bootTop.position.y = -0.25;
-    const sole = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.07, 0.34), soleM);
-    sole.position.set(0, -0.49, 0.04);
-    pivot.add(pant, bootShaft, bootTop, sole);
-    return pivot;
-  };
-  const leftLeg = makeLeg(-1);
-  const rightLeg = makeLeg(1);
-
-  // ---------- 頭部（無塵服頭套 + 各物種立體五官與眼鼻高光） ----------
-  const headGroup = buildCharacterHead(THREE, charDef, suitM, trimM);
-  headGroup.position.set(0, 1.54, 0);
-
-  // ---------- 配件掛載錨點 ----------
-  const anchors = {
-    head: new THREE.Group(),
-    face: new THREE.Group(),
-    chest: new THREE.Group(),
-    back: new THREE.Group(),
-    waist: new THREE.Group(),
-    hand: new THREE.Group()
-  };
-
-  anchors.head.position.set(0, 0.32, 0);
-  anchors.face.position.set(0, 0.04, 0.31);
-  headGroup.add(anchors.head, anchors.face);
-
-  anchors.chest.position.set(-0.14 * bodyScaleX, 0.14, 0.23 * bodyScaleZ);
-  anchors.back.position.set(0, 0.06, -0.24 * bodyScaleZ);
-  anchors.waist.position.set(0.36 * bodyScaleX, -0.24, 0.08);
-  torsoGroup.add(anchors.chest, anchors.back, anchors.waist);
-
-  anchors.hand.position.set(0, -0.58, 0.12);
-  rightArm.add(anchors.hand);
-
+  anchors.head.scale.setScalar(1.25);anchors.face.scale.setScalar(1.27);
   // 掛載已裝備配件
   Object.values(equippedAccs || {}).forEach(accId => {
     if (!accId) return;
@@ -197,7 +175,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     if (accMesh) anchors[accDef.slot].add(accMesh);
   });
 
-  root.add(torsoGroup, leftArm, rightArm, leftLeg, rightLeg, headGroup);
+
 
   root.userData = {
     charId: charDef.id,
@@ -209,214 +187,18 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   return root;
 }
 
-function buildCharacterHead(THREE, charDef, suitM, trimM) {
-  const g = new THREE.Group();
-  const furM = mat(THREE, charDef.furColor);
-  const earM = mat(THREE, charDef.earColor);
-  const eyeM = basicMat(THREE, 0x111827);
-  const shineM = basicMat(THREE, 0xffffff);
-  const noseM = mat(THREE, 0x1e1b18);
-
-  // 全包式無塵頭套外殼（正面露出可愛臉蛋）
-  const hoodBack = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), suitM);
-  hoodBack.scale.set(0.34, 0.32, 0.29);
-  hoodBack.position.set(0, 0.02, -0.05);
-  const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 24), trimM);
-  hoodRim.scale.set(1.0, 0.92, 0.48);
-  hoodRim.position.set(0, 0.02, 0.235);
-  g.add(hoodBack, hoodRim);
-
-  // 內層立體臉部
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 18), furM);
-  face.scale.set(0.28, 0.26, 0.16);
-  face.position.set(0, 0.0, 0.19);
-  g.add(face);
-  const blushMat = basicMat(THREE, 0xf2a2a0, { transparent: true, opacity: 0.72 });
-  [-1,1].forEach(side=>{ const cheek=new THREE.Mesh(new THREE.SphereGeometry(0.055,12,10),blushMat); cheek.scale.set(1.25,0.55,0.22); cheek.position.set(side*0.205,-0.075,0.365); g.add(cheek); });
-  const mouth = new THREE.Mesh(new THREE.TorusGeometry(0.045,0.009,6,12,Math.PI), basicMat(THREE,0x5b3b36));
-  mouth.position.set(0,-0.16,0.365); mouth.rotation.z=Math.PI; g.add(mouth);
-
-  // 眼睛與立體高光（依角色風格客製）
-  const isSleepy = charDef.modelType === 'snorlax_human';
-  const isBigEye = charDef.modelType === 'snoopy_dog';
-  const eyeSize = isBigEye ? 0.1 : 0.072;
-
-  [-0.14, 0.14].forEach(ex => {
-    if (isSleepy) {
-      // 這是卡比獸? 經典愛睏瞇瞇眼 + 微小高光
-      const slit = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.028, 0.03), eyeM);
-      slit.position.set(ex, 0.07, 0.305);
-      const gl = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.015, 0.01), shineM);
-      gl.position.set(ex + 0.03, 0.08, 0.322);
-      g.add(slit, gl);
-    } else {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.62, 12, 10), eyeM);
-      eye.scale.set(0.9, 1.12, 0.42);
-      eye.position.set(ex, 0.08, 0.305);
-      const shine = new THREE.Mesh(new THREE.SphereGeometry(eyeSize * 0.2, 8, 8), shineM);
-      shine.position.set(ex + eyeSize * 0.18, 0.105, 0.332);
-      g.add(eye, shine);
-    }
-  });
-
-  // 各物種特徵（吻部、耳朵、角、背鰭、鼻頭高光）
-  switch (charDef.modelType) {
-    case 'dog_basic': // 菜鳥犬
-    case 'dog_tw': {  // 阿黃（台灣土狗）
-      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), mat(THREE, 0xf3d5b5));
-      snout.scale.set(0.25, 0.16, 0.22);
-      snout.position.set(0, -0.07, 0.35);
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.07), noseM);
-      nose.position.set(0, -0.02, 0.46);
-      const noseGl = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 0.015), shineM);
-      noseGl.position.set(0.02, 0.005, 0.5);
-      g.add(snout, nose, noseGl);
-
-      // 立耳（阿黃偏高挺立耳、菜鳥犬稍圓萌）
-      const earH = charDef.modelType === 'dog_tw' ? 0.34 : 0.24;
-      [-0.22, 0.22].forEach(side => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.11, earH, 4), earM);
-        ear.position.set(side, 0.42, 0.04);
-        ear.rotation.z = side > 0 ? -0.22 : 0.22;
-        g.add(ear);
-      });
-      break;
-    }
-
-    case 'golden': { // 阿祐（黃金獵犬）
-      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.5, 16, 12), mat(THREE, 0xf7dca0));
-      snout.scale.set(0.26,0.17,0.24);
-      snout.position.set(0, -0.07, 0.36);
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.07), noseM);
-      nose.position.set(0, -0.02, 0.48);
-      const noseGl = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 0.015), shineM);
-      noseGl.position.set(0.02, 0.005, 0.52);
-      g.add(snout, nose, noseGl);
-
-      // 垂墜毛絨長耳
-      [-0.36, 0.36].forEach(side => {
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.38, 0.2), earM);
-        ear.position.set(side, 0.02, 0.05);
-        ear.rotation.z = side > 0 ? -0.18 : 0.18;
-        g.add(ear);
-      });
-      break;
-    }
-
-    case 'bulldog': { // 旺哥（鬥牛犬）
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.19, 0.2), mat(THREE, 0xd4b499));
-      jaw.position.set(0, -0.09, 0.33);
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.07, 0.06), noseM);
-      nose.position.set(0, -0.01, 0.43);
-      const noseGl = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.02, 0.01), shineM);
-      noseGl.position.set(0.02, 0.01, 0.465);
-      // 兩顆小虎牙 + 濃眉
-      [-0.1, 0.1].forEach(tx => {
-        const fang = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 4), shineM);
-        fang.position.set(tx, -0.11, 0.43);
-        const brow = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.035, 0.04), earM);
-        brow.position.set(tx * 1.4, 0.16, 0.31);
-        brow.rotation.z = tx > 0 ? 0.25 : -0.25;
-        g.add(fang, brow);
-      });
-      // 短折耳
-      [-0.33, 0.33].forEach(side => {
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.14), earM);
-        ear.position.set(side, 0.26, 0.06);
-        g.add(ear);
-      });
-      g.add(jaw, nose, noseGl);
-      break;
-    }
-
-    case 'stegosaurus': { // 榮哥（劍龍）
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.3), furM);
-      snout.position.set(0, -0.06, 0.38);
-      [-0.06, 0.06].forEach(nx => {
-        const nostril = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.02), noseM);
-        nostril.position.set(nx, 0.0, 0.53);
-        g.add(nostril);
-      });
-      // 頭頂劍龍琥珀骨板
-      [0.1, -0.1].forEach(pz => {
-        const crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), earM);
-        crest.scale.set(0.38, 1.15, 1.1);
-        crest.position.set(0, 0.38, pz);
-        g.add(crest);
-      });
-      g.add(snout);
-      break;
-    }
-
-    case 'snoopy_dog': { // 阿程（大眼吃素史努比風格犬）
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.32), furM);
-      snout.position.set(0, -0.05, 0.38);
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 7), noseM);
-      nose.position.set(0, 0.0, 0.55);
-      const noseGl = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.02), shineM);
-      noseGl.position.set(0.025, 0.025, 0.61);
-      // 黑色長垂耳
-      [-0.36, 0.36].forEach(side => {
-        const ear = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.4, 0.19), earM);
-        ear.position.set(side, -0.02, 0.06);
-        g.add(ear);
-      });
-      // 吃素小綠葉徽章
-      const leaf = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), mat(THREE, 0x22c55e));
-      leaf.scale.set(1.2, 0.5, 0.8);
-      leaf.position.set(0.18, 0.34, 0.14);
-      g.add(snout, nose, noseGl, leaf);
-      break;
-    }
-
-    case 'rhino': { // 阿嘟（犀牛）
-      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.28), furM);
-      snout.position.set(0, -0.06, 0.36);
-      // 大小雙犀牛角
-      const bigHorn = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.34, 6), earM);
-      bigHorn.rotation.x = 0.35;
-      bigHorn.position.set(0, 0.15, 0.46);
-      const smallHorn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 6), earM);
-      smallHorn.rotation.x = 0.25;
-      smallHorn.position.set(0, 0.16, 0.34);
-      [-0.31, 0.31].forEach(side => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 5), furM);
-        ear.position.set(side, 0.34, 0.04);
-        g.add(ear);
-      });
-      g.add(snout, bigHorn, smallHorn);
-      break;
-    }
-
-    case 'snorlax_human': { // 這是卡比獸?（圓滾滾愛睏人類）
-      // 紅潤臉頰 + 微笑嘴 + 深青色卡比獸風瀏海耳尖
-      [-0.19, 0.19].forEach(cx => {
-        const blush = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 0.02), basicMat(THREE, 0xfda4af));
-        blush.position.set(cx, -0.03, 0.305);
-        g.add(blush);
-      });
-      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.05), mat(THREE, 0xe8b291));
-      nose.position.set(0, 0.0, 0.31);
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.02), eyeM);
-      mouth.position.set(0, -0.1, 0.305);
-      // 頭頂深藍綠色尖耳造型
-      [-0.22, 0.22].forEach(side => {
-        const peak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.2, 4), earM);
-        peak.position.set(side, 0.39, 0.06);
-        g.add(peak);
-      });
-      g.add(nose, mouth);
-      break;
-    }
-
-    default:
-      break;
+let pile;
+function nap(T){
+  if(pile)return pile;
+  const c=document.createElement('canvas');c.width=384;c.height=192;
+  const ctx=c.getContext('2d');ctx.fillStyle='#999';ctx.fillRect(0,0,384,192);
+  let seed=15;const rnd=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+  for(let i=0;i<35000;i++){
+    ctx.strokeStyle=rnd()<.5?'#ffffff90':'#25140885';
+    const x=rnd()*384,y=rnd()*192;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+rnd()*2-1,y+1+rnd()*2);ctx.stroke();
   }
-
-  return g;
+  pile=new T.CanvasTexture(c);return pile;
 }
-
-/* ==================== 2. 23 款外觀配件獨立 3D 模型 ==================== */
 function buildAccessoryMesh(THREE, accId) {
   const g = new THREE.Group();
 

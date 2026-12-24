@@ -156,13 +156,13 @@ function notifyAchievements(list) {
 
 function triggerAchievement(achId) {
   const def = unlockAchievement(achId);
-  if (def) notifyAchievements([def]);
+  if(def){
+    if(def.hidden)showToast('已解鎖拍立得「'+def.name+'」 +'+def.reward+' 幣',2600);
+    else notifyAchievements([def]);
+  }
 }
 
 function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [] }) {
-  const easterModal = $('modal-easter');
-  const isDdEvent = badge === 'DD 攔截';
-  easterModal.classList.toggle('dd-event-active', isDdEvent);
   $('easter-badge').textContent = badge;
   $('easter-title').textContent = title;
   $('easter-body').innerHTML = bodyHtml;
@@ -177,7 +177,6 @@ function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [
     btn.addEventListener('click', () => {
       audio.playSfx('click');
       $('modal-easter').classList.add('hidden');
-      easterModal.classList.remove('dd-event-active');
       if (act.onClick) act.onClick();
     });
     actWrap.appendChild(btn);
@@ -185,7 +184,6 @@ function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [
 
   $('modal-easter').classList.remove('hidden');
 }
-
 
 function isAnyModalOpen() {
   return Array.from(document.querySelectorAll('.modal-backdrop'))
@@ -200,13 +198,45 @@ function refreshHomeUI() {
   $('home-coins').textContent = s.coins.toLocaleString();
   $('home-cs').textContent = s.csSupport;
   $('gacha-coins').textContent = s.coins.toLocaleString();
-  $('btn-mute').textContent = s.muted ? '🔇' : '🔊';
+  $('btn-mute').innerHTML = s.muted ? `<svg aria-hidden="true"
+  class="lucide lucide-volume-x"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+  <line x1="22" x2="16" y1="9" y2="15" />
+  <line x1="16" x2="22" y1="9" y2="15" />
+</svg> 音效與音樂：關` : `<svg aria-hidden="true"
+  class="lucide lucide-volume-2"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+  <path d="M16 9a5 5 0 0 1 0 6" />
+  <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+</svg> 音效與音樂：開`;
 
-  $('home-char-name').textContent = `${def.name}（${def.species}）`;
+  $('home-char-name').textContent=def.name;
+  $('profileTitle').textContent = `${def.name}（${def.species}）`;
   $('home-char-stars').textContent = renderStars(stars);
   $('home-char-skill').textContent = `【${def.skillName}】${skill.text}`;
 
-  $('btn-start').textContent = COPY.START_BTN;
+  $('tab-mode-std').setAttribute('aria-pressed',selectedMode==='standard');
+  $('tab-mode-endless').setAttribute('aria-pressed',selectedMode==='endless');
   $('tab-mode-std').classList.toggle('active', selectedMode === 'standard');
   $('tab-mode-endless').classList.toggle('active', selectedMode === 'endless');
 
@@ -457,7 +487,7 @@ function openAlarmMinigame(alarmId) {
 
   audio.playSfx('click');
   minigames.start({
-    gameId: alarm.gameId,
+    gameId: alarm.gameId, station:1+alarm.anchorIndex%2,
     difficulty: getDifficultyLevel(),
     skill: run.skill,
     onComplete: (res) => handleMinigameResult(alarm.id, res)
@@ -627,6 +657,7 @@ function handleEmoClick() {
   run.avl = 0;
 
   scene.triggerMachineExplosion();
+  $('screen-hud').classList.add('hidden');
   audio.playSfx('explosion');
   triggerAchievement('egg_emo_boom');
 
@@ -641,7 +672,7 @@ function handleEmoClick() {
         onClick: () => finishRun({ cleared: false, failReason: '拍下 EMO 放棄治療' })
       }]
     });
-  }, 650);
+  }, 1500);
 }
 
 function handleHudQuitClick() {
@@ -650,8 +681,6 @@ function handleHudQuitClick() {
   run.paused = true;
   triggerAchievement('egg_dd_teach');
   audio.playSfx('alarm');
-  // DD 特殊登場：先以警示燈閃爍，再讓長官從機台旁切入畫面。
-  scene.triggerMachineAlarm?.();
 
   showEasterModal({
     badge: 'DD 攔截',
@@ -678,6 +707,95 @@ function handleHudQuitClick() {
 }
 
 /* ==================== 8. 底部 6 顆圓點道具使用 ==================== */
+const itemArt=[`<svg aria-hidden="true"
+  class="lucide lucide-headset"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z" />
+  <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-banknote"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="20" height="12" x="2" y="6" rx="2" />
+  <circle cx="12" cy="12" r="2" />
+  <path d="M6 12h.01M18 12h.01" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-utensils"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+  <path d="M7 2v20" />
+  <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-heart"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-trophy"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+  <path d="M4 22h16" />
+  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-wrench"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+</svg>`];
 function renderItemBar() {
   const bar = $('item-bar');
   if (!bar || !run) return;
@@ -685,13 +803,13 @@ function renderItemBar() {
 
   const isUrgent = run.avl < 45 || run.alarms.length >= 3;
 
-  HELPER_ITEMS.forEach(item => {
+  HELPER_ITEMS.forEach((item,index) => {
     const count = run.items[item.id] || 0;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `item-dot${count > 0 ? ' has-stock' : ''}${count > 0 && isUrgent ? ' urgent' : ''}`;
     btn.innerHTML = `
-      <span class="item-icon">${item.icon}</span>
+      <span class="item-icon">${itemArt[index]}</span>
       <span class="item-label">${item.shortLabel}</span>
       <span class="item-count">${count}</span>
     `;
@@ -871,6 +989,93 @@ function initDistractionSwipe() {
 
 function showDistraction() {
   const pick = pickRandom(DISTRACTION_CALLERS);
+  const index=DISTRACTION_CALLERS.indexOf(pick);
+  $('callerPic').innerHTML=[`<svg aria-hidden="true"
+  class="lucide lucide-hard-hat"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M10 10V5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5" />
+  <path d="M14 6a6 6 0 0 1 6 6v3" />
+  <path d="M4 15v-3a6 6 0 0 1 6-6" />
+  <rect x="2" y="15" width="20" height="4" rx="1" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-calendar-clock"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5" />
+  <path d="M16 2v4" />
+  <path d="M8 2v4" />
+  <path d="M3 10h5" />
+  <path d="M17.5 17.5 16 16.3V14" />
+  <circle cx="16" cy="16" r="6" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-briefcase-business"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M12 12h.01" />
+  <path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+  <path d="M22 13a18.15 18.15 0 0 1-20 0" />
+  <rect width="20" height="14" x="2" y="6" rx="2" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-clipboard-check"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+  <path d="m9 14 2 2 4-4" />
+</svg>`,`<svg aria-hidden="true"
+  class="lucide lucide-radio-tower"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9" />
+  <path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5" />
+  <circle cx="12" cy="9" r="2" />
+  <path d="M16.2 4.8c2 2 2.26 5.11.8 7.47" />
+  <path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1" />
+  <path d="M9.5 18h5" />
+  <path d="m8 22 4-11 4 11" />
+</svg>`][index];
+  $('distraction-card').style.setProperty('--caller',['#ffaf4c','#86c9ee','#f98075','#c3a4f0','#79d9bd'][index]);
   $('dist-caller').textContent = pick.caller;
   $('dist-msg').textContent = pick.msg;
   const card = $('distraction-card');
@@ -896,11 +1101,31 @@ function renderAlarmDock() {
   const dock = $('alarm-dock');
   if (!dock || !run) return;
   dock.innerHTML = '';
+  const rows=[0,0];
   run.alarms.forEach(a => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'alarm-chip';
-    btn.textContent = `🚨 ${a.alarmLabel}`;
+    const side=a.anchorIndex%2;
+    btn.style.gridColumn=String(side+1);
+    btn.style.gridRow=String(++rows[side]);
+    btn.innerHTML=`<svg aria-hidden="true"
+  class="lucide lucide-triangle-alert"
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="2.4"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" />
+</svg> <span>${a.alarmLabel}</span>`;
+    btn.dataset.machine='0'+(side+1);
     btn.addEventListener('click', () => openAlarmMinigame(a.id));
     dock.appendChild(btn);
   });
@@ -911,9 +1136,16 @@ function updateHudUI() {
   $('hud-timer').textContent = run.mode === 'standard'
     ? formatClock(run.timeLeft)
     : formatClock(run.elapsed);
-  $('hud-score').textContent = Math.floor(run.score).toLocaleString();
+  const val=Math.floor(run.score).toLocaleString(),score=$('hud-score');
+  if(score.textContent!==val){
+    score.textContent=val;
+    if(score.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)score.animate([{transform:'scale(1.16)',color:'#ffcc48'},{transform:'scale(1)'}],{duration:260});
+  }
   $('hud-combo').textContent = run.sportsBuffTimer > 0 ? `${run.combo} (×2)` : String(run.combo);
-  $('hud-alarm-count').textContent = `Alarm: ${run.alarms.length}`;
+  $('hud-alarm-count').textContent = run.alarms.length ? run.alarms.length+' 個警報' : '運轉正常';
+  $('screen-hud').classList.toggle('warning',run.avl<35);
+  $('hud-alarm-count').classList.toggle('ok',!run.alarms.length);
+  $('screen-hud').classList.toggle('streak',run.combo>=5);
   $('avl-val').textContent = `${Math.ceil(run.avl)}%`;
   $('avl-bar-fill').style.width = `${Math.max(0, Math.min(100, run.avl))}%`;
   $('combo-decay-fill').style.width = `${Math.max(0, Math.min(100, run.comboDecay * 100))}%`;
@@ -1037,7 +1269,7 @@ function openGachaModal() {
   refreshGachaView();
   $('gacha-results').classList.add('hidden');
   $('gacha-stage').classList.remove('hidden');
-  $('gacha-stage').innerHTML = '<div class="gacha-machine"><div class="gacha-machine-top">YELLOW CAPSULE</div><div class="gacha-globe"><span class="capsule-ball">●</span><span class="capsule-ball alt">●</span><span class="capsule-ball third">●</span></div><div class="gacha-machine-slot">CAPSULE OUT</div><div class="gacha-machine-caption">✨ 投入扭蛋幣，轉出今日好運 ✨</div></div>';
+  $('gacha-stage').innerHTML = '<div class="gacha-capsule-idle">選擇抽取次數</div>';
   $('modal-gacha').classList.remove('hidden');
 }
 
@@ -1096,6 +1328,7 @@ function rollSingleItem(poolId) {
 
 function executeGachaPull(count) {
   if (gachaBusy) return;
+  const poolAtPull=activeGachaPool;
   const cost = count === 5 ? GAME_RULES.GACHA_FIVE_COST : GAME_RULES.GACHA_SINGLE_COST;
   if (!spendCoins(cost)) {
     audio.playSfx('fail');
@@ -1111,10 +1344,10 @@ function executeGachaPull(count) {
   const resultsEl = $('gacha-results');
   resultsEl.classList.add('hidden');
   stage.classList.remove('hidden');
-  stage.innerHTML = `<div class="gacha-machine is-spinning"><div class="gacha-machine-top">YELLOW CAPSULE</div><div class="gacha-globe"><span class="capsule-ball">●</span><span class="capsule-ball alt">●</span><span class="capsule-ball third">●</span><span class="capsule-ball fourth">●</span></div><div class="gacha-machine-knob">↻</div><div class="gacha-machine-slot">CAPSULE OUT</div><div class="gacha-machine-caption">🎰 扭蛋機運轉中（${count === 5 ? '五連抽' : '單抽'}）</div></div>`;
+  stage.innerHTML = `<div style="font-size:18px;">扭蛋轉動中（${count === 5 ? '五連抽 85 折' : '單抽'}）…</div>`;
 
   setTimeout(() => {
-    const pulls = Array.from({ length: count }, () => rollSingleItem(activeGachaPool));
+    const pulls = Array.from({ length: count }, () => rollSingleItem(poolAtPull));
     const hasRare = pulls.some(p => p.rare);
     audio.playSfx(hasRare ? 'gacha_rare' : 'success');
 
@@ -1132,7 +1365,7 @@ function executeGachaPull(count) {
     notifyAchievements(newlyUnlocked);
     refreshHomeUI();
     gachaBusy = false;
-  }, 1850);
+  }, 560);
 }
 
 /* ==================== 12. 成就、手冊、更新日誌與離職彩蛋 ==================== */
@@ -1162,6 +1395,11 @@ function renderAchievementsModal() {
       </div>
       <div class="ach-reward">${isUnlocked ? '已領取' : `+${a.reward} 🪙`}</div>
     `;
+    if(a.hidden&&isUnlocked){
+      const b=document.createElement('button');b.className='eggPic';b.textContent='拍立得';
+      b.onclick=()=>studio.open({egg:a.id,mode:selectedMode});
+      row.lastElementChild.replaceWith(b);
+    }
     list.appendChild(row);
   });
 }
@@ -1193,7 +1431,7 @@ function renderGuideModal() {
 
 function openChangelogModal() {
   const list = $('changelog-list');
-  list.innerHTML = CHANGELOG_V2.map(sec => `
+  list.innerHTML = `<div class="changelog-card"><h3>黃光攝影棚 · V5.2</h3>穿上喜歡的裝備，和黃光一號拍攝 3D 合照。彩蛋相簿共 10 張，夢境裡還有兩件學長遺失的物品。</div>` + CHANGELOG_V2.map(sec => `
     <div class="changelog-card">
       <h3>${sec.title}</h3>
       <ul style="padding-left:18px;margin:4px 0;">
@@ -1233,11 +1471,23 @@ function triggerResignEasterEgg() {
 
 /* ==================== 13. 事件綁定與初始化入口 ==================== */
 function bindUIEvents() {
+  $('goNight').onclick=()=>{
+    if(run||dream.active)return;
+    resetHomeIdle();$('modal-tools').classList.add('hidden');$('screen-home').classList.add('hidden');dream.enter();
+  };
+  for(const id of ['settings','more']) $(id).onclick=()=>$('modal-tools').classList.remove('hidden');
+  $('home-char-card').onclick=()=>$('modal-profile').classList.remove('hidden');
+  $('change').onclick=()=>{$('modal-profile').classList.add('hidden');wardrobe.open()};
+  for(const id of ['btn-resign','btn-changelog','btn-save-io']) $(id).addEventListener('click',()=>$('modal-tools').classList.add('hidden'));
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape')for(const id of ['modal-profile','modal-tools'])$(id).classList.add('hidden');
+  });
   // 通用彈窗關閉按鈕
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-close');
       audio.playSfx('click');
+      if(targetId==='modal-studio'&&!$('modal-ach').classList.contains('hidden'))renderAchievementsModal();
       if (targetId === 'modal-wardrobe') {
         wardrobe.close();
       } else {
@@ -1415,9 +1665,9 @@ function bootstrap() {
     }
   });
 
-  studio = new StudioController({
-    onExport: (unlocked) => {
-      showToast('📸 已匯出 PNG 紀念照！');
+  studio = new StudioController({view:scene,
+    onExport: (unlocked,msg) => {
+      showToast(msg);
       notifyAchievements(unlocked);
     }
   });

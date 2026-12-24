@@ -1,3 +1,4 @@
+import {solid} from './night.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 夢境小房間自由探索模式
    觸發：主畫面發呆 10 秒睡著進入；互動：踢翻物件/吃漢堡/敲凹機台/坐椅/EMO 驚醒
@@ -43,6 +44,25 @@ export class DreamController {
   }
 
   _bindEvents() {
+    const v=this.scene, pad=document.getElementById('lookPad'),btn=document.getElementById('pov');
+    const toggle=()=>{
+      if(!this.active||!v.night||this.wakingUp)return;
+      v.first=!v.first;this.screenEl.classList.toggle('first',v.first);
+      btn.querySelector('span').textContent=v.first?'第三人稱':'第一人稱';
+      btn.setAttribute('aria-pressed',String(v.first));
+    };
+    btn.onclick=toggle;
+    let prev;
+    pad.onpointerdown=e=>{if(!this.active||!v.night||prev)return;pad.setPointerCapture(e.pointerId);prev=e};
+    pad.onpointermove=e=>{
+      if(!prev||e.pointerId!==prev.pointerId)return;
+      v.heading+=(e.clientX-prev.clientX)*.008;
+      if(v.first)v.pitch=Math.min(.93,Math.max(-1.23,v.pitch-(e.clientY-prev.clientY)*.006));
+      prev=e;
+    };
+    pad.onlostpointercapture=pad.onpointercancel=()=>{prev=null};
+    this.resetLook=()=>{prev=null;this.screenEl.classList.remove('first');btn.querySelector('span').textContent='第一人稱';btn.setAttribute('aria-pressed','false')};
+
     this._onJoyDown = (e) => {
       if (!this.active || this.wakingUp) return;
       e.preventDefault();
@@ -68,10 +88,12 @@ export class DreamController {
 
     this._onKeyDown = (e) => {
       if (!this.active || this.wakingUp) return;
+      if(e.key.toLowerCase()==='v'){if(!e.repeat)toggle();return}
+      if(['q','e'].includes(e.key.toLowerCase()))this.keys.add(e.key.toLowerCase());
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'].includes(e.key)) {
         this.keys.add(e.key.toLowerCase());
       } else if (e.key === ' ' || e.key === 'Enter') {
-        this._handleActionClick();
+        e.preventDefault();if(!e.repeat)this._handleActionClick();
       }
     };
 
@@ -132,12 +154,12 @@ export class DreamController {
     if (this.joyKnobEl) this.joyKnobEl.style.transform = 'translate(0px, 0px)';
 
     if (this.scene) {
-      this.scene.setMode('dream');
+      this.resetLook();this.scene.setMode('dream');
       this.scene.setDreamPlayer(this.x, this.z, this.yaw, false, false);
     }
 
     audio.playTrack('dream');
-    this.onSpeech('zzZ… 這裡是夢裡的無塵室？好像可以亂踢東西！');
+    this.onSpeech('夢裡不用寫報告，盡量砸！');
 
     this.lastTs = performance.now();
     this._loop(this.lastTs);
@@ -158,6 +180,8 @@ export class DreamController {
       this._wakeTimer = null;
     }
     this._clearBurgers();
+    if(this.scene)this.scene.resetMachineExplosion();
+    document.getElementById('char-speech-bubble')?.classList.add('hidden');
     if (this.screenEl) this.screenEl.classList.add('hidden');
     if (this.emoFxEl) this.emoFxEl.classList.add('hidden');
     if (this.scene) {
@@ -182,6 +206,16 @@ export class DreamController {
     if (this.keys.has('arrowup') || this.keys.has('w')) iz -= 1;
     if (this.keys.has('arrowdown') || this.keys.has('s')) iz += 1;
 
+    const v=this.scene;
+    if(v.night){
+      v.heading+=(Number(this.keys.has('e'))-Number(this.keys.has('q')))*dt*2.4;
+      const c=Math.cos(v.heading),s=Math.sin(v.heading);
+      [ix,iz]=[c*ix-s*iz,s*ix+c*iz];
+      const count=String(v.hits).padStart(2,'0');
+      const meter=document.getElementById('smashCount');
+      if(meter.textContent!==count)meter.textContent=count;
+    }
+    document.getElementById('pov').hidden=!v.night;
     const mag = Math.hypot(ix, iz);
     let moving = false;
 
@@ -190,11 +224,17 @@ export class DreamController {
       const nz = iz / Math.max(1, mag);
       const speed = 3.2;
       this.sitting = false;
+      if(v.night){
+        const x=this.x+nx*speed*dt,z=this.z+nz*speed*dt;
+        if(!solid(x,this.z))this.x=x;
+        if(!solid(this.x,z))this.z=z;
+      }else{
       this.x = Math.max(ROOM_BOUNDS.minX, Math.min(ROOM_BOUNDS.maxX, this.x + nx * speed * dt));
       this.z = Math.max(ROOM_BOUNDS.minZ, Math.min(ROOM_BOUNDS.maxZ, this.z + nz * speed * dt));
       // 避開主機台本體碰撞箱
       if (this.z < -1.15 && Math.abs(this.x) < 2.45) {
         this.z = -1.15;
+      }
       }
       this.yaw = Math.atan2(nx, nz);
       moving = true;
@@ -232,13 +272,22 @@ export class DreamController {
     if (!best && this.scene) {
       const props = this.scene.getDreamProps();
       for (const p of props) {
+        if(p.broken||p.air||p.taken)continue;
+        if(p.find&&!this.sitting&&Math.hypot(this.x-p.x,this.z-p.z)<1.08){
+          best={kind:'find',data:p,btnLabel:p.type==='report'?'撿起檢討書':'撿起手電筒'};break;
+        }
+        if(p.find)continue;
         const radius = (p.type === 'machine' || p.type === 'emo') ? 1.85 : 1.55;
         const d = Math.hypot(p.x - this.x, p.z - this.z);
-        if (d < radius && d < bestDist) {
-          bestDist = d;
+        const aim=((p.x-this.x)*Math.sin(this.scene.heading||0)-(p.z-this.z)*Math.cos(this.scene.heading||0))/Math.max(.01,d);
+        if(this.sitting&&p.type!=='chair')continue;
+        if(!this.sitting&&this.scene.first&&aim<.45&&d>.32)continue;
+        const score=d-(this.scene.first?aim*.65:0)+(p.type==='emo'?.36:0);
+        if (d < radius && score < bestDist) {
+          bestDist = score;
           let btnLabel = `互動：${p.label}`;
-          if (p.type === 'foup') btnLabel = '🦵 踢飛晶圓盒';
-          else if (p.type === 'pod') btnLabel = '🦵 踢飛光罩盒';
+          if (p.type === 'foup') btnLabel = '砸飛晶圓盒';
+          else if (p.type === 'pod') btnLabel = '砸飛光罩盒';
           else if (p.type === 'box') btnLabel = '💥 踢翻物料箱';
           else if (p.type === 'chair') btnLabel = this.sitting ? '🧍 起身離開' : '🪑 坐下休息';
           else if (p.type === 'machine') btnLabel = `🔨 敲凹${MACHINE_NAME}`;
@@ -251,7 +300,7 @@ export class DreamController {
     this.nearbyTarget = best;
     if (this.actionBtn) {
       if (best) {
-        this.actionBtn.textContent = best.btnLabel;
+        if(this.actionBtn.textContent!==best.btnLabel)this.actionBtn.textContent=best.btnLabel;
         this.actionBtn.classList.remove('hidden');
       } else {
         this.actionBtn.classList.add('hidden');
@@ -261,8 +310,15 @@ export class DreamController {
 
   _handleActionClick() {
     if (!this.active || this.wakingUp || !this.nearbyTarget) return;
-    const { kind, data } = this.nearbyTarget;
+    const { kind, data } = this.nearbyTarget;this.nearbyTarget=null;
 
+    if(kind==='find'){
+      data.taken=true;data.mesh.visible=data.ring.visible=false;
+      this.scene.spawnSparks(data.x,.52,data.z,16,0xffee77);
+      this.onUnlockAchievement(data.id);audio.playSfx('success');
+      this.onSpeech(data.type==='report'?'「檢討原因：弄丟檢討書。」':'找到啦！學長說他找了三個班。');
+      this._scanNearby();return;
+    }
     if (kind === 'burger') {
       this._eatBurger(data);
       return;
@@ -278,11 +334,11 @@ export class DreamController {
       audio.playSfx('click');
       if (this.sitting) {
         this.x = data.x;
-        this.z = data.z + 0.05;
+        this.z = data.z;
         this.yaw = 0;
         this.onSpeech('坐無塵椅偷懶一下…真希望不用起來值班。');
       } else {
-        this.z = data.z + 0.55;
+        this.z = data.z - 0.55;
         this.onSpeech('伸個懶腰，繼續逛逛！');
       }
       return;
@@ -296,8 +352,8 @@ export class DreamController {
     }
 
     // 踢飛晶圓盒 / 光罩盒 / 物料箱
-    const dx = data.x - this.x;
-    const dz = data.z - this.z;
+    const dx = this.scene.first?Math.sin(this.scene.heading):data.x - this.x;
+    const dz = this.scene.first?-Math.cos(this.scene.heading):data.z - this.z;
     const len = Math.hypot(dx, dz) || 1;
     const res = this.scene ? this.scene.kickDreamProp(data.id, dx / len, dz / len) : null;
     audio.playSfx('kick');
@@ -306,9 +362,9 @@ export class DreamController {
       this._spawnBurger(data.x, data.z);
       this.onSpeech('哇！物料箱撞翻掉出一個熱騰騰的漢堡！');
     } else if (data.type === 'foup') {
-      this.onSpeech('踢飛晶圓盒！反正是在做夢，不會破片啦！');
+      this.onSpeech('砸碎晶圓盒！');
     } else if (data.type === 'pod') {
-      this.onSpeech('光罩盒飛走啦！這輩子沒這麼爽過！');
+      this.onSpeech('光罩盒飛走啦！');
     } else {
       this.onSpeech('碰！箱子已經空了，踢起來還是很紓壓！');
     }
@@ -321,10 +377,10 @@ export class DreamController {
 
     if (THREE && this.scene && !this.scene.use2D && this.scene.scene) {
       const g = new THREE.Group();
-      const bunM = new THREE.MeshLambertMaterial({ color: 0xe6a145, flatShading: true });
-      const meatM = new THREE.MeshLambertMaterial({ color: 0x6b2f13, flatShading: true });
-      const lettuceM = new THREE.MeshLambertMaterial({ color: 0x22c55e, flatShading: true });
-      const cheeseM = new THREE.MeshLambertMaterial({ color: 0xfacc15, flatShading: true });
+      const bunM = new THREE.MeshLambertMaterial({ color: 0xe6a145 });
+      const meatM = new THREE.MeshLambertMaterial({ color: 0x6b2f13 });
+      const lettuceM = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+      const cheeseM = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
 
       const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.08, 10), bunM);
       const meat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 10), meatM);
@@ -368,7 +424,10 @@ export class DreamController {
     if (!this.active || this.wakingUp) return;
     this.wakingUp = true;
     audio.playSfx('emo');
-    if (this.scene) this.scene.setEmoFlash(true);
+    if (this.scene){
+      this.scene.triggerMachineExplosion();
+      audio.playSfx('explosion');
+    }
     if (this.emoFxEl) {
       this.emoFxEl.querySelector('.dream-emo-text').textContent = COPY.DREAM_WAKE;
       this.emoFxEl.classList.remove('hidden');

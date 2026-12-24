@@ -1,3 +1,4 @@
+import {loadBay, markers} from './bay.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — PS1 3D 黃光無塵室場景、OHT 天車、物件池＋2D 備援
    全面去識別化：主機台統稱「黃光一號」，絕不含任何真實廠商或型號字樣
@@ -5,13 +6,12 @@
 import { MACHINE_NAME } from './config.js';
 
 const ALARM_ANCHORS = [
-  // Alarm 固定在機台前側的模組面板與訊號塔附近（世界座標）
-  { x: -2.15, y: 2.75, z: -1.28 },
-  { x:  0.00, y: 3.35, z: -1.24 },
-  { x:  2.15, y: 2.75, z: -1.28 },
-  { x: -1.75, y: 1.35, z: -1.05 },
-  { x:  1.75, y: 1.35, z: -1.05 },
-  { x:  0.00, y: 2.05, z: -1.02 }
+  { x: -1.8, y: 2.3, z: -2.1 },
+  { x:  0.0, y: 2.7, z: -1.9 },
+  { x:  1.9, y: 2.2, z: -2.0 },
+  { x: -1.4, y: 1.5, z: -1.4 },
+  { x:  1.4, y: 1.5, z: -1.4 },
+  { x:  0.0, y: 1.6, z: -1.3 }
 ];
 
 const ALARM_COLORS = [0xff4d4f, 0xff9f1c, 0xfacc15, 0xa855f7, 0x38bdf8];
@@ -95,33 +95,34 @@ export class CleanroomScene {
     try {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: true, // 保留復古低多邊形輪廓，但讓角色與小物件邊緣更細緻
+        antialias: false, // 懷舊 PS1 質感 + 手機 60fps 省資源
         powerPreference: 'high-performance',
         preserveDrawingBuffer: true
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      if (this.renderer.outputColorSpace !== undefined) this.renderer.outputColorSpace = THREE.SRGBColorSpace || this.renderer.outputColorSpace;
-      if (this.renderer.toneMapping !== undefined) { this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.08; }
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth<760 ? 1.5 : 1.75));
       this.renderer.setClearColor(0x231908, 1);
 
       this.scene = new THREE.Scene();
       this.scene.fog = new THREE.FogExp2(0x281c08, 0.042);
 
       this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60);
-      this.camera.position.set(0, 4.25, 9.1);
-      this.camera.lookAt(0, 1.45, -1.45);
+      this.camera.position.set(0, 3.2, 6.4);
+      this.camera.lookAt(0, 1.3, -1.2);
 
       this.raycaster = new THREE.Raycaster();
       this.pointerNdc = new THREE.Vector2();
 
       this._buildLights(THREE);
+      const beforeRoom = this.scene.children.length;
       this._buildRoom(THREE);
       this._buildYellowLightOne(THREE);
       this._buildTrackCoating(THREE);
       this._buildProps(THREE);
+      this.classic = this.scene.children.slice(beforeRoom);
       this._buildOHT(THREE);
       this._initParticlePools(THREE);
       this._buildSleepSprite(THREE);
+      loadBay(this,THREE);
     } catch (err) {
       console.warn('[CleanroomScene] WebGL 初始化失敗，切換至 Canvas 2D 備援:', err);
       this._enable2DFallback();
@@ -152,14 +153,14 @@ export class CleanroomScene {
 
   _buildLights(THREE) {
     // 黃光無塵室標誌性暖琥珀光線
-    this.ambientLight = new THREE.AmbientLight(0xffe6b2, 0.92);
+    this.ambientLight = new THREE.AmbientLight(0xffd275, 0.72);
     this.scene.add(this.ambientLight);
 
-    this.mainDirLight = new THREE.DirectionalLight(0xffd98a, 1.05);
+    this.mainDirLight = new THREE.DirectionalLight(0xffca4b, 0.9);
     this.mainDirLight.position.set(4, 9, 6);
     this.scene.add(this.mainDirLight);
 
-    this.fillLight = new THREE.PointLight(0xffc45c, 0.55, 22);
+    this.fillLight = new THREE.PointLight(0xffb703, 0.75, 18);
     this.fillLight.position.set(0, 4.2, 1.5);
     this.scene.add(this.fillLight);
 
@@ -172,12 +173,12 @@ export class CleanroomScene {
   _buildRoom(THREE) {
     // 高架沖孔地板貼圖
     const floorTex = makeCanvasTexture(THREE, 128, 128, (ctx, w, h) => {
-      ctx.fillStyle = '#7d786b';
+      ctx.fillStyle = '#4a3a18';
       ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#514f49';
+      ctx.strokeStyle = '#2d220d';
       ctx.lineWidth = 4;
       ctx.strokeRect(2, 2, w - 4, h - 4);
-      ctx.fillStyle = '#5c5a53';
+      ctx.fillStyle = '#2a1e0a';
       for (let y = 14; y < h - 8; y += 16) {
         for (let x = 14; x < w - 8; x += 16) {
           ctx.fillRect(x, y, 5, 5);
@@ -195,7 +196,7 @@ export class CleanroomScene {
     this.scene.add(floor);
 
     // 後牆與側牆
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0xc9c7bd, flatShading: false });
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x3b2d12 });
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 0.3), wallMat);
     backWall.position.set(0, 3.1, -4.6);
     this.scene.add(backWall);
@@ -209,66 +210,22 @@ export class CleanroomScene {
     this.scene.add(rightWall);
 
     // 天花板黃光燈條
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd77a });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd15c });
     [-3.2, 0, 3.2].forEach(z => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.12, 0.28), lampMat);
       strip.position.set(0, 5.5, z);
       this.scene.add(strip);
     });
 
-    // --- 真實黃光區環境細節：模組牆板、天花板 FFU、回風格柵、地面標線 ---
-    const panelMat = new THREE.MeshLambertMaterial({ color: 0xe4e2d9 });
-    const seamMat = new THREE.MeshBasicMaterial({ color: 0x85857d });
-    const darkMetal = new THREE.MeshLambertMaterial({ color: 0x525b60 });
-    const ceilingMat = new THREE.MeshLambertMaterial({ color: 0xb8b9b3 });
-    // 後牆分段板與垂直接縫
-    for (let x=-6.8; x<=6.81; x+=1.7) {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.025, 5.7, 0.025), seamMat);
-      seam.position.set(x, 3.0, -4.42); this.scene.add(seam);
-      const wallPanel = new THREE.Mesh(new THREE.BoxGeometry(1.62, 5.55, 0.035), panelMat);
-      wallPanel.position.set(x+0.82, 3.0, -4.40); this.scene.add(wallPanel);
-    }
-    // 天花板濾網格與 FFU 面板（視覺化，不代表實際風量配置）
-    for (let x=-5.8; x<=5.81; x+=2.9) {
-      for (let z=-3.4; z<=2.61; z+=2.6) {
-        const ffu = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 1.9), ceilingMat);
-        ffu.position.set(x, 5.25, z); this.scene.add(ffu);
-        const grille = new THREE.Mesh(new THREE.PlaneGeometry(1.95, 1.58), new THREE.MeshLambertMaterial({ color: 0xd7d8d2, wireframe: true }));
-        grille.rotation.x = -Math.PI/2; grille.position.set(x, 5.17, z); this.scene.add(grille);
-      }
-    }
-    // 牆面回風格柵
-    for (let y=0.55; y<2.5; y+=0.22) {
-      const vent = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.035, 0.045), darkMetal);
-      vent.position.set(6.98, y, -3.7); this.scene.add(vent);
-    }
-    // 地板模組接縫與黃黑安全標線
-    const lineMat = new THREE.MeshBasicMaterial({ color: 0xd6a52b });
-    for (let x=-6.5; x<=6.51; x+=1.3) {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.006, 12.2), seamMat);
-      seam.position.set(x, 0.012, 0.2); this.scene.add(seam);
-    }
-    const safetyLine = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 10.5), lineMat);
-    safetyLine.position.set(5.9, 0.02, 0.0); this.scene.add(safetyLine);
-    const safetyLine2 = safetyLine.clone(); safetyLine2.position.x = 2.55; this.scene.add(safetyLine2);
-    // 牆上設備區域標牌
-    const zoneTex = makeCanvasTexture(THREE, 256, 64, (ctx,w,h)=>{
-      ctx.fillStyle='#30383a'; ctx.fillRect(0,0,w,h); ctx.fillStyle='#f4d27a';
-      ctx.font='bold 23px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.fillText('LITHOGRAPHY BAY  /  YELLOW LIGHT',w/2,h/2);
-    });
-    const zoneSign = new THREE.Mesh(new THREE.PlaneGeometry(3.3,0.72), new THREE.MeshBasicMaterial({map:zoneTex}));
-    zoneSign.position.set(-2.8,3.75,-4.39); this.scene.add(zoneSign);
-
     // 牆上紅色 EMO 按鈕座（供夢境互動）
     const emoGroup = new THREE.Group();
     const emoBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.45, 0.55, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0xfacc15, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
     );
     const emoBtn = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.14, 0.14, 10),
-      new THREE.MeshLambertMaterial({ color: 0xef4444, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xef4444 })
     );
     emoBtn.rotation.x = Math.PI / 2;
     emoBtn.position.z = 0.12;
@@ -291,11 +248,10 @@ export class CleanroomScene {
     // 剖面主機台「黃光一號」（完全去識別化）
     this.machineGroup = new THREE.Group();
     this.machineGroup.position.set(0, 0, -2.5);
-    this.machineGroup.scale.set(1.12, 1.0, 1.0);
 
-    const chassisMat = new THREE.MeshLambertMaterial({ color: 0xd6d3c9, flatShading: true });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x33302b, flatShading: true });
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xca8a04, flatShading: true });
+    const chassisMat = new THREE.MeshLambertMaterial({ color: 0xd6d3c9 });
+    const darkMat = new THREE.MeshLambertMaterial({ color: 0x33302b });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xca8a04 });
 
     // 主外框（左柱、右柱、底座、頂蓋形成正面剖面窗口）
     const base = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.7, 2.2), darkMat);
@@ -312,13 +268,13 @@ export class CleanroomScene {
     // 剖面內部結構：曝光鏡筒 + 晶圓載台 + 黃橘雷射光柱
     const lensCol = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.58, 1.35, 10),
-      new THREE.MeshLambertMaterial({ color: 0x94a3b8, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
     );
     lensCol.position.set(0, 2.55, 0.05);
 
     this.waferStage = new THREE.Mesh(
       new THREE.CylinderGeometry(0.65, 0.72, 0.22, 12),
-      new THREE.MeshLambertMaterial({ color: 0x38bdf8, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
     );
     this.waferStage.position.set(0, 1.05, 0.15);
 
@@ -346,10 +302,10 @@ export class CleanroomScene {
       ctx.font = 'bold 28px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('EUV  /  LITHOGRAPHY', w / 2, h / 2 - 6);
+      ctx.fillText(MACHINE_NAME, w / 2, h / 2 - 6);
       ctx.fillStyle = '#93c5fd';
       ctx.font = 'bold 12px monospace';
-      ctx.fillText('LITHOGRAPHY SYSTEM  /  BAY 01', w / 2, h - 13);
+      ctx.fillText('LITHO UNIT 01 // READY', w / 2, h - 13);
     });
     const signBoard = new THREE.Mesh(
       new THREE.PlaneGeometry(2.8, 0.65),
@@ -368,45 +324,6 @@ export class CleanroomScene {
     // 正面 Load Port（供 OHT 投放晶圓盒）
     this.loadPort = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.9, 0.72), trimMat);
     this.loadPort.position.set(-1.85, 0.45, 1.32);
-
-    // EUV scanner 外觀細節：封閉式服務模組、檢修門、通風百葉、線纜槽
-    const whitePanel = new THREE.MeshLambertMaterial({ color: 0xe8e8e3 });
-    const panelEdge = new THREE.MeshLambertMaterial({ color: 0x7d8588 });
-    const screenMat = new THREE.MeshBasicMaterial({ color: 0x163b4b });
-    const serviceModules = [
-      {x:-2.65,y:1.45,z:-0.15,w:0.72,h:1.75,d:1.55},
-      {x: 2.65,y:1.45,z:-0.15,w:0.72,h:1.75,d:1.55},
-      {x:-1.1,y:1.05,z:-1.28,w:1.05,h:1.35,d:0.55},
-      {x: 1.15,y:1.05,z:-1.28,w:1.05,h:1.35,d:0.55}
-    ];
-    serviceModules.forEach(m=>{
-      const cabinet = new THREE.Mesh(new THREE.BoxGeometry(m.w,m.h,m.d),whitePanel);
-      cabinet.position.set(m.x,m.y,m.z); this.machineGroup.add(cabinet); this.machineParts?.push(cabinet);
-      const door = new THREE.Mesh(new THREE.BoxGeometry(m.w*0.78,m.h*0.72,0.025),panelEdge);
-      door.position.set(m.x,m.y,m.z+m.d/2+0.018); this.machineGroup.add(door);
-      const status = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.09,0.035),screenMat);
-      status.position.set(m.x+m.w*0.24,m.y+m.h*0.28,m.z+m.d/2+0.04); this.machineGroup.add(status);
-      for(let i=0;i<5;i++){
-        const vent = new THREE.Mesh(new THREE.BoxGeometry(m.w*0.52,0.018,0.025),panelEdge);
-        vent.position.set(m.x,m.y-0.32+i*0.09,m.z+m.d/2+0.04); this.machineGroup.add(vent);
-      }
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.22,0.045),darkMat);
-      handle.position.set(m.x+m.w*0.32,m.y,m.z+m.d/2+0.05); this.machineGroup.add(handle);
-    });
-    // 前端雙 FOUP load port 平台與防撞邊
-    [-1.8,-0.55,0.7].forEach((x,i)=>{
-      const lp = new THREE.Mesh(new THREE.BoxGeometry(0.82,0.13,0.62),panelEdge);
-      lp.position.set(x,0.78,1.36); this.machineGroup.add(lp);
-      const lip = new THREE.Mesh(new THREE.BoxGeometry(0.76,0.035,0.06),trimMat);
-      lip.position.set(x,0.88,1.66); this.machineGroup.add(lip);
-    });
-    // 模組間連接管線與線纜橋架
-    const cableTray = new THREE.Mesh(new THREE.BoxGeometry(4.8,0.12,0.22),panelEdge);
-    cableTray.position.set(0,2.85,-0.95); this.machineGroup.add(cableTray);
-    for(let i=0;i<7;i++){
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,1.1,8),darkMat);
-      cable.rotation.z=Math.PI/2; cable.position.set(-1.5+i*0.5,2.7,-0.92); this.machineGroup.add(cable);
-    }
 
     this.machineParts = [base, leftCol, rightCol, backPanel, topCap, lensCol, this.waferStage, innerBeam, glass, signBoard, pole, this.towerGreen, this.towerRed, this.loadPort];
     this.machineParts.forEach(p => {
@@ -434,7 +351,7 @@ export class CleanroomScene {
     const trackGroup = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 2.2, 1.3),
-      new THREE.MeshLambertMaterial({ color: 0xcbd5e1, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
     );
     body.position.y = 1.1;
 
@@ -464,7 +381,7 @@ export class CleanroomScene {
 
   _buildProps(THREE) {
     // 1. 無塵桌與可坐的無塵椅（左側）
-    const deskMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8, flatShading: true });
+    const deskMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.85), deskMat);
     deskTop.position.set(-4.6, 0.85, 0.2);
     const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.75), deskMat);
@@ -478,7 +395,7 @@ export class CleanroomScene {
 
     // 無塵椅
     const chairGroup = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.09, 8), new THREE.MeshLambertMaterial({ color: 0x1d4ed8, flatShading: true }));
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.09, 8), new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
     seat.position.y = 0.52;
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6), deskMat);
     stem.position.y = 0.25;
@@ -499,18 +416,18 @@ export class CleanroomScene {
     // 2. 鐵櫃與工具箱（左後方）
     const cabinet = new THREE.Mesh(
       new THREE.BoxGeometry(1.1, 2.3, 0.75),
-      new THREE.MeshLambertMaterial({ color: 0x64748b, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0x64748b })
     );
     cabinet.position.set(-4.9, 1.15, -2.6);
     const toolbox = new THREE.Mesh(
       new THREE.BoxGeometry(0.6, 0.35, 0.35),
-      new THREE.MeshLambertMaterial({ color: 0xdc2626, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xdc2626 })
     );
     toolbox.position.set(-3.7, 0.18, -2.3);
     this.scene.add(cabinet, toolbox);
 
     // 3. 紅龍圍成的暫存區（右側偏前）
-    const postMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0, flatShading: true });
+    const postMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
     const beltMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const postCoords = [[2.8, 1.2], [4.5, 1.2], [4.5, 2.6], [2.8, 2.6]];
     postCoords.forEach(([px, pz]) => {
@@ -563,7 +480,7 @@ export class CleanroomScene {
     });
 
     // 5. 地上物料箱（夢境可踢翻掉出漢堡）
-    const boxMat = new THREE.MeshLambertMaterial({ color: 0xb45309, flatShading: true });
+    const boxMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
     [
       { id: 'box_1', x: -2.9, z: 1.85 },
       { id: 'box_2', x:  3.6, z: 1.9 }
@@ -586,77 +503,13 @@ export class CleanroomScene {
         hasFood: true
       });
     });
-
-    // --- 工作現場細節：暫存架、無塵桌工具、維修推車、耗材與紀錄板 ---
-    const stainless = new THREE.MeshLambertMaterial({ color: 0xb9c1c2 });
-    const rubber = new THREE.MeshLambertMaterial({ color: 0x30383b });
-    const yellow = new THREE.MeshLambertMaterial({ color: 0xe5b83f });
-    const blue = new THREE.MeshLambertMaterial({ color: 0x456b83 });
-    // FOUP 暫存架：多層架體與定位格
-    const rack = new THREE.Group();
-    for(let level=0; level<3; level++){
-      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.65,0.075,0.62),stainless);
-      shelf.position.set(0,0.38+level*0.62,0); rack.add(shelf);
-      for(let slot=0;slot<3;slot++){
-        const divider = new THREE.Mesh(new THREE.BoxGeometry(0.035,0.48,0.58),stainless);
-        divider.position.set(-0.53+slot*0.53,0.62+level*0.62,0); rack.add(divider);
-      }
-    }
-    [-0.78,0.78].forEach(x=>{ const post=new THREE.Mesh(new THREE.BoxGeometry(0.07,2.25,0.08),stainless); post.position.set(x,1.13,0); rack.add(post); });
-    rack.position.set(5.45,0,-1.55); this.scene.add(rack);
-    // 架上 FOUP 三個，分別呈現暫存狀態
-    [0,1,2].forEach(i=>{
-      const f=this._makeFoupMesh(THREE, i===1?0xc9d4d7:0xe1e5e3, i===1?0xf0bd45:0x6aa8bf);
-      f.scale.set(0.72,0.72,0.72); f.position.set(4.95+i*0.5,0.82,-1.55); this.scene.add(f);
-    });
-    // 無塵桌面小工具：ESD 工具墊、鑷子、六角扳手、無塵布、螺絲盒
-    const toolMat = new THREE.MeshLambertMaterial({ color: 0x65747b });
-    const matPad = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.018,0.42),blue);
-    matPad.position.set(-4.55,0.915,0.23); this.scene.add(matPad);
-    for(let i=0;i<3;i++){
-      const driver = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.42,8),toolMat);
-      driver.rotation.z=Math.PI/2; driver.position.set(-4.72+i*0.2,0.96,0.15); this.scene.add(driver);
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.045,0.13,8),yellow);
-      grip.rotation.z=Math.PI/2; grip.position.set(-4.94+i*0.2,0.96,0.15); this.scene.add(grip);
-    }
-    // 鑷子與折疊無塵布
-    const tweezer = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.018,0.025),stainless);
-    tweezer.position.set(-4.25,0.96,0.43); tweezer.rotation.y=0.22; this.scene.add(tweezer);
-    const wipe = new THREE.Mesh(new THREE.BoxGeometry(0.28,0.035,0.24),new THREE.MeshLambertMaterial({color:0xf1eee2}));
-    wipe.position.set(-4.95,0.94,0.43); this.scene.add(wipe);
-    // 分格零件盒與標籤
-    const partsBox = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.12,0.22),rubber);
-    partsBox.position.set(-4.15,0.96,-0.05); this.scene.add(partsBox);
-    for(let i=0;i<4;i++){const slot=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.08,0.19),stainless);slot.position.set(-4.28+i*0.085,1.02,-0.05);this.scene.add(slot);}
-    // 維修推車：雙層托盤、把手、腳輪、收納盒
-    const cart = new THREE.Group();
-    [0.38,0.92].forEach(y=>{const tray=new THREE.Mesh(new THREE.BoxGeometry(0.82,0.07,0.52),stainless);tray.position.y=y;cart.add(tray);});
-    [-0.34,0.34].forEach(x=>{const post=new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.9,8),toolMat);post.position.set(x,0.66,-0.2);cart.add(post);});
-    const handle=new THREE.Mesh(new THREE.BoxGeometry(0.78,0.045,0.045),rubber);handle.position.set(0,1.08,-0.2);cart.add(handle);
-    [-0.3,0.3].forEach(x=>[-0.18,0.18].forEach(z=>{const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,0.045,10),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x,0.09,z);cart.add(wheel);}));
-    const tote=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.25,0.34),blue);tote.position.set(0,0.55,0);cart.add(tote);
-    cart.position.set(-2.9,0,2.65); this.scene.add(cart);
-    // 牆邊耗材櫃、無塵布補充包與廢棄物分類桶
-    const supplyCab=new THREE.Mesh(new THREE.BoxGeometry(0.72,1.45,0.48),stainless);
-    supplyCab.position.set(6.65,0.73,2.9); this.scene.add(supplyCab);
-    for(let i=0;i<4;i++){const drawer=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.025,0.025),darkMetal);drawer.position.set(6.65,0.35+i*0.3,3.15);this.scene.add(drawer);}
-    const bin=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.24,0.58,12),blue);bin.position.set(5.8,0.29,3.1);this.scene.add(bin);
-    const binLid=new THREE.Mesh(new THREE.CylinderGeometry(0.23,0.23,0.055,12),rubber);binLid.position.set(5.8,0.6,3.1);this.scene.add(binLid);
-    // 值班交接板與小型狀態螢幕
-    const board=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.68,0.07),rubber);board.position.set(-6.9,1.85,-3.9);this.scene.add(board);
-    const boardFace=new THREE.Mesh(new THREE.PlaneGeometry(0.82,0.54),new THREE.MeshBasicMaterial({color:0xd7d4c5}));boardFace.position.set(-6.9,1.85,-3.855);this.scene.add(boardFace);
-    for(let i=0;i<4;i++){const note=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.055,0.008),new THREE.MeshBasicMaterial({color:i%2?0xe5c86c:0x9bb6c0}));note.position.set(-7.12+(i%2)*0.42,1.98-Math.floor(i/2)*0.2,-3.845);this.scene.add(note);}
-    // 電纜盤與地面備品小箱，呈現有人維護過的工作現場
-    const cableCoil=new THREE.Mesh(new THREE.TorusGeometry(0.18,0.035,6,16),rubber);cableCoil.rotation.x=Math.PI/2;cableCoil.position.set(-1.9,0.08,2.9);this.scene.add(cableCoil);
-    const spareBox=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.34,0.38),new THREE.MeshLambertMaterial({color:0x9b8b70}));spareBox.position.set(1.9,0.17,3.05);this.scene.add(spareBox);
-    const spareLabel=new THREE.Mesh(new THREE.PlaneGeometry(0.22,0.1),new THREE.MeshBasicMaterial({color:0xf0e6c8}));spareLabel.position.set(1.9,0.22,3.245);this.scene.add(spareLabel);
   }
 
   _makeFoupMesh(THREE, bodyColor, windowColor) {
     const g = new THREE.Group();
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.5, 0.46, 0.46),
-      new THREE.MeshLambertMaterial({ color: bodyColor, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: bodyColor })
     );
     const win = new THREE.Mesh(
       new THREE.PlaneGeometry(0.32, 0.3),
@@ -674,7 +527,7 @@ export class CleanroomScene {
 
   _buildOHT(THREE) {
     // 上方 OHT 天車軌道
-    const railMat = new THREE.MeshLambertMaterial({ color: 0x475569, flatShading: true });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
     const railL = new THREE.Mesh(new THREE.BoxGeometry(15, 0.14, 0.14), railMat);
     railL.position.set(0, 4.95, -1.05);
     const railR = railL.clone();
@@ -687,7 +540,7 @@ export class CleanroomScene {
 
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.42, 0.72),
-      new THREE.MeshLambertMaterial({ color: 0xf8fafc, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
     );
     const stripe = new THREE.Mesh(
       new THREE.BoxGeometry(1.17, 0.1, 0.74),
@@ -726,7 +579,7 @@ export class CleanroomScene {
     // 煙霧物件池（重用 48 顆低面數球體，避免反覆 GC）
     const smokeGeo = new THREE.IcosahedronGeometry(0.24, 0);
     for (let i = 0; i < 48; i++) {
-      const mat = new THREE.MeshLambertMaterial({ color: 0xff4d4f, transparent: true, opacity: 0.75, flatShading: true });
+      const mat = new THREE.MeshLambertMaterial({ color: 0xff4d4f, transparent: true, opacity: 0.75 });
       const mesh = new THREE.Mesh(smokeGeo, mat);
       mesh.visible = false;
       this.scene.add(mesh);
@@ -775,6 +628,11 @@ export class CleanroomScene {
 
   setMode(mode) {
     this.mode = mode;
+    if(this.night){
+      if(mode==='dream')this.night.reset();
+      else {this.first=false;if(this.charGroup)this.charGroup.visible=true;}
+    }
+    if(this.syncBay)this.syncBay();
     if (mode === 'home') {
       this.charPos = { x: 0, z: 1.35, yaw: 0 };
       this.sleeping = false;
@@ -814,10 +672,11 @@ export class CleanroomScene {
   }
 
   getDreamProps() {
-    return this.dreamProps;
+    return this.night&&this.mode==='dream'?this.night.props:this.dreamProps;
   }
 
   kickDreamProp(propId, dirX, dirZ) {
+    if(this.night&&this.mode==='dream')return this.night.hit(this.night.props.find(o=>o.id===propId),dirX,dirZ);
     const p = this.dreamProps.find(i => i.id === propId);
     if (!p) return null;
     p.vx = dirX * 5.2 + (Math.random() - 0.5) * 1.4;
@@ -840,11 +699,14 @@ export class CleanroomScene {
     const THREE = window.THREE;
     const dent = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.24, 0),
-      new THREE.MeshLambertMaterial({ color: 0x334155, flatShading: true })
+      new THREE.MeshLambertMaterial({ color: 0x334155 })
     );
     dent.scale.set(1.2, 0.8, 0.35);
     dent.position.set((Math.random() - 0.5) * 3.6, 1.0 + Math.random() * 1.8, 1.05);
-    this.machineGroup.add(dent);
+    if(this.night&&this.mode==='dream'){
+      dent.position.set(this.charPos.x,1+Math.random(),-1.26);
+      this.night.world.add(dent)
+    }else this.machineGroup.add(dent);
     this.machineDents.push(dent);
     this.spawnSparks(dent.position.x, dent.position.y, -1.3, 14, 0xff9f1c);
   }
@@ -869,7 +731,7 @@ export class CleanroomScene {
       }
     });
     if (!this.use2D && this.machineGroup) {
-      this.machineDents.forEach(d => this.machineGroup.remove(d));
+      this.machineDents.forEach(d => {if(d.parent)d.parent.remove(d);d.geometry.dispose();d.material.dispose()});
     }
     this.machineDents = [];
   }
@@ -897,13 +759,13 @@ export class CleanroomScene {
     // 建立新 Alarm 浮動三角警標
     this.activeAlarms.forEach(a => {
       if (this._alarmMeshes.has(a.id)) return;
-      const pt = ALARM_ANCHORS[a.anchorIndex % ALARM_ANCHORS.length];
+      const pt = (this.inBay ? markers : ALARM_ANCHORS)[a.anchorIndex % ALARM_ANCHORS.length];
       const cone = new THREE.Mesh(
         new THREE.ConeGeometry(0.28, 0.55, 6),
         new THREE.MeshBasicMaterial({ color: a.color })
       );
       cone.rotation.x = Math.PI;
-      cone.position.set(pt.x, pt.y + 0.28, pt.z);
+      cone.position.set(pt.x, pt.y + 0.55, pt.z + 0.4);
       cone.userData.alarmId = a.id;
       this.scene.add(cone);
       this._alarmMeshes.set(a.id, cone);
@@ -947,10 +809,22 @@ export class CleanroomScene {
   }
 
   triggerMachineExplosion() {
+    if(this.exploded)return;
+    this.blastStart=performance.now();
     this.exploded = true;
     this.setEmoFlash(true);
     if (this.use2D) return;
 
+    const T=window.THREE;
+    this.blastGroup=new T.Group();this.scene.add(this.blastGroup);
+    const geo=new T.IcosahedronGeometry(1,1);
+    const colors=[0xfff4a5,0xffc338,0xff632a,0x613937,0x3f353a].map(color=>new T.MeshBasicMaterial({color}));
+    for(let i=0;i<86;i++){
+      const o=new T.Mesh(geo,colors[i%5]);this.blastGroup.add(o);
+      const t=i*2.4;const chip=i>=46;
+      o.userData={x:(i%2?1:-1)*1.1,z:-1.39,dx:Math.sin(t)*(chip?5:2.15),dy:chip?2+Math.random()*4:.5+Math.random()*3,dz:Math.cos(t)*1.6+1.7,chip};
+      o.scale.setScalar(.01);
+    }
     this._explosionPieces = this.machineParts.map(part => ({
       mesh: part,
       origPos: part.position.clone(),
@@ -971,12 +845,19 @@ export class CleanroomScene {
   resetMachineExplosion() {
     if (!this.exploded) return;
     this.exploded = false;
+    if(this.blastGroup){
+      this.scene.remove(this.blastGroup);
+      this.blastGroup.children[0].geometry.dispose();
+      new Set(this.blastGroup.children.map(o=>o.material)).forEach(m=>m.dispose());
+      this.blastGroup=null;
+    }
     this.setEmoFlash(false);
     this._explosionPieces.forEach(item => {
       item.mesh.position.copy(item.origPos);
       item.mesh.rotation.copy(item.origRot);
     });
     this._explosionPieces = [];
+    if(this.syncBay)this.syncBay();
   }
 
   /* ==================== 主更新迴圈 ==================== */
@@ -997,12 +878,12 @@ export class CleanroomScene {
 
     this._updateCamera(dt);
     this._updateEffects(dt);
-    this.renderer.render(this.scene, this.camera);
+    if (!document.hidden) this.renderer.render(this.scene, this.camera);
   }
 
   _updateOHT(dt) {
     const o = this.ohtState;
-    const dropX = -1.85; // 對應黃光一號 Load Port
+    const dropX = this.inBay ? 1.558 : -1.85; // 對應黃光一號 Load Port
 
     if (o.phase === 'cruise') {
       o.x += o.dir * 2.1 * dt;
@@ -1067,7 +948,7 @@ export class CleanroomScene {
     } else if (this.mode === 'play') {
       if (this.activeAlarms.length > 0) {
         // 有 Alarm 時快步衝往第一個 Alarm
-        const pt = ALARM_ANCHORS[this.activeAlarms[0].anchorIndex % ALARM_ANCHORS.length];
+        const pt = (this.inBay ? markers : ALARM_ANCHORS)[this.activeAlarms[0].anchorIndex % ALARM_ANCHORS.length];
         this.patrolTarget.x = pt.x * 0.95;
         this.patrolTarget.z = -0.4;
       } else if (this.patrolWait <= 0) {
@@ -1099,7 +980,7 @@ export class CleanroomScene {
     }
 
     if (!this.use2D && this.charGroup) {
-      const bob = walking ? Math.abs(Math.sin(this.time * 12)) * 0.12 : Math.sin(this.time * 2.6) * 0.03;
+      const bob = walking ? Math.abs(Math.sin(this.time * 12)) * 0.085 : Math.sin(this.time * 2.6) * 0.03;
       const sitOffset = this.mode === 'dream' && this._dreamSitting ? -0.25 : 0;
       this.charGroup.position.set(this.charPos.x, Math.max(0, bob + sitOffset), this.charPos.z);
       this.charGroup.rotation.y = this.charPos.yaw;
@@ -1112,7 +993,10 @@ export class CleanroomScene {
         if (refs.rightLeg) refs.rightLeg.rotation.x = -swing;
         if (refs.leftArm) refs.leftArm.rotation.x = waving ? -1.4 + Math.sin(this.time * 14) * 0.45 : -swing * 0.7;
         if (refs.rightArm) refs.rightArm.rotation.x = waving ? -1.6 + Math.cos(this.time * 14) * 0.45 : swing * 0.7;
-        if (refs.head) refs.head.rotation.x = this.sleeping ? 0.35 : 0;
+        if (refs.head) {
+          refs.head.rotation.x = this.sleeping ? 0.35 : this.mode==='home' ? -.19 : -.07;
+          refs.head.rotation.z = Math.sin(this.time*(walking?10:2.2))*(walking ? .06:.035);
+        }
       }
 
       if (this.sleepSprite) {
@@ -1120,7 +1004,7 @@ export class CleanroomScene {
         if (this.sleeping) {
           this.sleepSprite.position.set(
             this.charPos.x + 0.5,
-            2.15 + Math.sin(this.time * 3) * 0.12,
+            1.78 + Math.sin(this.time * 3) * 0.12,
             this.charPos.z
           );
         }
@@ -1129,6 +1013,7 @@ export class CleanroomScene {
   }
 
   _updateDreamProps(dt) {
+    if(this.mode==="dream"&&this.night)return this.night.tick(dt);
     this.dreamProps.forEach(p => {
       if (p.vx || p.vz || p.vy) {
         p.x = Math.max(-5.8, Math.min(5.8, p.x + p.vx * dt));
@@ -1156,6 +1041,31 @@ export class CleanroomScene {
   }
 
   _updateCamera(dt) {
+    const night=this.mode==='dream'&&this.night;
+    const cam=this.camera, fov=night?(this.first?(cam.aspect<.8?90:74):(cam.aspect<.8?81:62)):48;
+    if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
+    if(this.charGroup)this.charGroup.visible=!(night&&this.first);
+    if(this.exploded && night){
+      cam.position.set(0,2.07,4.35);cam.lookAt(0,1.45,-1.48);return;
+    }
+    if(night){
+      const {x,z}=this.charPos,s=Math.sin(this.heading),c=Math.cos(this.heading);
+      const shake=this.shock*.23*Math.sin(this.time*95);
+      if(this.first){
+        const y=(this._dreamSitting?.72:1.06)+shake+(this._dreamMoving?.025*Math.sin(this.time*12):0);
+        cam.position.set(x,y,z);cam.lookAt(x+s,y+Math.tan(this.pitch),z-c);
+      }else{
+        let d=3.25;
+        if(s>0)d=Math.min(d,(x+6.63)/s);
+        if(s<0)d=Math.min(d,(6.63-x)/-s);
+        if(c>0)d=Math.min(d,(4.64-z)/c);
+        if(c<0)d=Math.min(d,(z+1.05)/-c);
+        d=Math.max(.05,d);
+        cam.position.set(x-s*d,(cam.aspect<.8?3.3:2.86)+shake,z+c*d);
+        cam.lookAt(x+s*.57,.55,z-c*.57);
+      }
+      return;
+    }
     const lerp = Math.min(1, dt * 5.5);
     let tx = 0, ty = 3.0, tz = 6.2;
     let lx = 0, ly = 1.35, lz = -1.0;
@@ -1163,25 +1073,25 @@ export class CleanroomScene {
     if (this.mode === 'home') {
       // 開局正前方走道展示角色，中央保留 >50% 開闊視野
       tx = Math.sin(this.time * 0.25) * 0.35;
-      ty = 3.15;
-      tz = 7.15;
+      ty = 2.45;
+      tz = 5.4;
       lx = 0;
-      ly = 1.4;
-      lz = -1.1;
+      ly = 1.25;
+      lz = -0.8;
     } else if (this.mode === 'wardrobe') {
       tx = 0;
-      ty = 1.85;
-      tz = 4.15;
+      ty = 1.42;
+      tz = 6.4;
       lx = 0;
-      ly = 1.05;
+      ly = -.29;
       lz = 1.4;
     } else if (this.mode === 'play') {
       tx = 0;
-      ty = 4.55;
-      tz = 9.2;
+      ty = 3.85;
+      tz = 6.6;
       lx = 0;
-      ly = 1.45;
-      lz = -1.45;
+      ly = 1.3;
+      lz = -1.3;
     } else if (this.mode === 'dream') {
       tx = this.charPos.x * 0.75;
       ty = 3.9;
@@ -1191,6 +1101,13 @@ export class CleanroomScene {
       lz = this.charPos.z - 0.6;
     }
 
+    if(this.inBay){
+      const portrait=Math.max(0,1/this.camera.aspect-1);
+      ty=(this.mode==='home'?3.65:4.55)+portrait*.62;
+      tz=(this.mode==='home'?7.15:8.45)+portrait*3.05;
+      ly=1.4; lz=-.55;
+      if(this.mode==='home' && this.camera.aspect<1.25 && innerHeight<750) ly=1.18;
+    }
     this.camera.position.x += (tx - this.camera.position.x) * lerp;
     this.camera.position.y += (ty - this.camera.position.y) * lerp;
     this.camera.position.z += (tz - this.camera.position.z) * lerp;
@@ -1198,6 +1115,7 @@ export class CleanroomScene {
   }
 
   _updateEffects(dt) {
+    if(this.updateBay)this.updateBay();
     // 晶圓載台緩慢旋轉
     if (this.waferStage) this.waferStage.rotation.y += dt * 1.4;
 
@@ -1211,25 +1129,37 @@ export class CleanroomScene {
 
     // EMO 全場紅燈閃爍
     if (this.emoFlash && this.emoLight) {
-      this.emoLight.intensity = Math.sin(this.time * 18) > 0 ? 3.2 : 0.4;
+      this.emoLight.intensity = this.exploded?Math.max(.2,3.5-(performance.now()-this.blastStart)/312):1.1;
     }
 
     // Alarm 彩色煙霧持續冒出 + 警標上下浮動
     this.activeAlarms.forEach(a => {
-      const pt = ALARM_ANCHORS[a.anchorIndex % ALARM_ANCHORS.length];
+      const pt = (this.inBay ? markers : ALARM_ANCHORS)[a.anchorIndex % ALARM_ANCHORS.length];
       if (Math.random() < dt * 7.5) {
         this.spawnSmoke(pt.x, pt.y, pt.z, a.color);
       }
       const cone = this._alarmMeshes.get(a.id);
       if (cone) {
+        cone.visible=!this.inBay;
+        cone.position.x=pt.x * (this.inBay ? Math.min(1, .46 + this.camera.aspect * .68) : 1); cone.position.z=pt.z+0.4;
         cone.rotation.y += dt * 3.5;
-        cone.position.y = pt.y + 0.28 + Math.sin(this.time * 6) * 0.10;
+        cone.position.y = pt.y + 0.55 + Math.sin(this.time * 6) * 0.14;
       }
     });
 
     // 機台 3D 爆炸飛散
     if (this.exploded) {
+      const t=Math.max(0,(performance.now()-this.blastStart)/1000);
+      this.blastGroup.children.forEach((o,i)=>{
+        const a=o.userData;
+        const r=a.chip?.082:Math.max(0,Math.sin(Math.min(1,t/(.64+(i%5)*.13))*Math.PI))*.58;
+        o.visible=t<1.42&&r>.001;
+        o.position.set(a.x+a.dx*t,Math.max(.08,.96+a.dy*t-(a.chip?5.5:.55)*t*t),a.z+a.dz*t);
+        o.scale.set(r,a.chip?r*.5:r,a.chip?r*2:r);
+        o.rotation.set(i+t*6,i+t*4,t*4);
+      });
       this._explosionPieces.forEach(item => {
+        if(t>1.5)return;
         item.vy -= 9.8 * dt;
         item.mesh.position.x += item.vx * dt;
         item.mesh.position.y = Math.max(0.2, item.mesh.position.y + item.vy * dt);
@@ -1416,6 +1346,7 @@ export class CleanroomScene {
   }
 
   dispose() {
+    this.disposed=true;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this._onResize);
     if (this.canvas) this.canvas.removeEventListener('pointerdown', this._onPointerDown);

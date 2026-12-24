@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v2.0.0';
+export const APP_VERSION = 'v5.2.0';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -372,14 +372,14 @@ export const MINIGAMES = [
   { id: 'swap_cable',       name: '交換線澄清訊號',    alarmLabel: '訊號線異常',      time: 5.0 }
 ];
 
-/* ==================== 20 項分級成就（隱藏成就皆附小提示） ==================== */
+/* ==================== 22 項分級成就（隱藏成就皆附小提示） ==================== */
 export const ACHIEVEMENTS = [
   // 入門級 (30~50 幣)
   { id: 'play_1',    name: '初次刷卡進場',   tier: '入門', reward: 30,  hidden: false, desc: '累計完成或挑戰 1 場值班' },
   { id: 'play_5',    name: '漸入佳境',       tier: '入門', reward: 40,  hidden: false, desc: '累計遊玩 5 場值班' },
   { id: 'first_win', name: '第一次成功下哨', tier: '入門', reward: 50,  hidden: false, desc: '在標準模式撐完 1:30 成功下哨' },
   { id: 'tap_char',  name: '職場黑雞湯',     tier: '入門', reward: 30,  hidden: false, desc: '在主畫面點擊角色聽黑雞湯 5 次' },
-  { id: 'photo_1',   name: '值班紀念照',     tier: '入門', reward: 40,  hidden: false, desc: '進入合照攝影棚並匯出 1 張 PNG' },
+  { id: 'photo_1',   name: '值班紀念照',     tier: '入門', reward: 40,  hidden: false, desc: '複製、分享或儲存 1 張照片' },
 
   // 進階級 (80~120 幣)
   { id: 'play_10',   name: '老練值班員',     tier: '進階', reward: 80,  hidden: false, desc: '累計遊玩 10 場值班' },
@@ -398,6 +398,8 @@ export const ACHIEVEMENTS = [
   { id: 'egg_emo_boom',  name: '一鍵 EMO 放棄治療',tier: '彩蛋', reward: 180, hidden: true, desc: '在局內按下紅色 EMO 鈕引爆黃光一號',       hint: '小提示：局內右側有顆顯眼的紅黃大按鈕，千萬別手癢…' },
   { id: 'egg_shatter',   name: '晶圓破片現場',     tier: '彩蛋', reward: 170, hidden: true, desc: '在晶圓對準關卡把晶圓拖出紅色邊界破片',     hint: '小提示：調整晶圓時如果不小心拖太遠撞到紅線會怎樣？' },
   { id: 'egg_damage',    name: '光罩 Damage Mode', tier: '彩蛋', reward: 180, hidden: true, desc: '清光罩時誤點空白處超過 2 次觸發 LONG DOWN', hint: '小提示：清光罩要瞄準污點，亂點乾淨的地方三次會出大事…' },
+  { id:'egg_report',name:'學長的檢討書',tier:'彩蛋',reward:160,hidden:true,desc:'在夢境找回學長的檢討書',hint:'夢裡左側的檢查桌旁，好像有張退件單。' },
+  { id:'egg_light',name:'學長遺失的手電筒',tier:'彩蛋',reward:160,hidden:true,desc:'在夢境找到學長遺失的手電筒',hint:'夢境右側晶圓盒架旁，地上有道光。' },
   { id: 'egg_dream_eat', name: '無塵室漢堡夢',     tier: '彩蛋', reward: 200, hidden: true, desc: '在夢境小房間翻物料箱吃掉漢堡，再按 EMO 驚醒', hint: '小提示：在主畫面什麼都不做發呆 10 秒，醒來前先去翻翻箱子…' }
 ];
 
@@ -416,10 +418,7 @@ export const STUDIO_POSES = [
   { id: 'victory', label: '比耶' },
   { id: 'tired',   label: '眼神死' },
   { id: 'repair',  label: '修機中' },
-  { id: 'cheer',   label: '下哨歡呼' },
-  { id: 'heart',   label: '愛心比心' },
-  { id: 'dab',     label: '帥氣尬舞' },
-  { id: 'team',    label: '機台旁耍帥' }
+  { id: 'cheer',   label: '下哨歡呼' }
 ];
 
 /* ==================== v2.0.0 更新日誌 ==================== */
@@ -428,5 +427,5 @@ export const CHANGELOG_V2 = [
   { title: '🕹️ 雙模式與夢境小房間', items: ['新增「無盡模式」獨立紀錄最高分與撐班時間。', '主畫面發呆 10 秒角色自動睡著進入「夢境小房間」：虛擬搖桿移動、踢翻箱子吃漢堡、敲凹機台、按 EMO 驚醒。'] },
   { title: '🐶 8 位 3D 角色與 23 款配件', items: ['新增阿祐、阿程、阿嘟、這是卡比獸?，全角色升級立體五官與無塵服細節，支援重複抽角升星（最高 5★）。', '新增 23 款科技業／Fab 外觀配件與 360° 換裝轉盤。'] },
   { title: '🔧 15 款防縮放小遊戲與空中 OHT', items: ['擴充至 15 款全隨機小遊戲（全面取消同點連點防縮放），並加入空中 OHT 天車自動投放晶圓盒演出。', '干擾彈窗改純左右滑動消除，6 顆幫手道具統一常駐主畫面底部。'] },
-  { title: '🎰 雙池扭蛋、成就、攝影棚與三軌音效', items: ['新增雙池扭蛋＋五連抽 85 折（425 幣）、20 項分級成就、隨機下班休息插畫、5 姿勢合照攝影棚與三軌 Web Audio 配樂。', '全面去識別化（統稱「黃光一號」、「原廠 CS 支援」）。'] }
+  { title: '🎰 雙池扭蛋、成就、攝影棚與三軌音效', items: ['新增雙池扭蛋＋五連抽 85 折（425 幣）、22 項分級成就、隨機下班休息插畫、5 姿勢合照攝影棚與三軌 Web Audio 配樂。', '全面去識別化（統稱「黃光一號」、「原廠 CS 支援」）。'] }
 ];

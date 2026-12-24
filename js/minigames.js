@@ -50,7 +50,7 @@ export class MinigameManager {
    * 啟動一款小遊戲
    * @param {{ gameId: string, difficulty?: number, skill?: object, onComplete: Function }} opts
    */
-  start({ gameId, difficulty = 1, skill = {}, onComplete }) {
+  start({ gameId, station=1, difficulty = 1, skill = {}, onComplete }) {
     this.forceAbort();
 
     const def = MINIGAMES.find(m => m.id === gameId) || MINIGAMES[0];
@@ -63,6 +63,11 @@ export class MinigameManager {
     this.totalTime = Math.max(3.5, baseTime + extraSec);
     this.remainingTime = this.totalTime;
 
+    const icons=['<svg aria-hidden="true" class="lucide lucide-fan" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z" /> <path d="M12 12v.01" /> </svg>','<svg aria-hidden="true" class="lucide lucide-audio-lines" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-move" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-disc-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="M6 12c0-1.7.7-3.2 1.8-4.2" /> <circle cx="12" cy="12" r="2" /> <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" /> </svg>','<svg aria-hidden="true" class="lucide lucide-waypoints" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="4.5" r="2.5" /> <path d="m10.2 6.3-3.9 3.9" /> <circle cx="4.5" cy="12" r="2.5" /> <path d="M7 12h10" /> <circle cx="19.5" cy="12" r="2.5" /> <path d="m13.8 17.7 3.9-3.9" /> <circle cx="12" cy="19.5" r="2.5" /> </svg>','<svg aria-hidden="true" class="lucide lucide-scan-line" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M7 12h10" /> </svg>','<svg aria-hidden="true" class="lucide lucide-sliders-horizontal" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <line x1="21" x2="14" y1="4" y2="4" /> <line x1="10" x2="3" y1="4" y2="4" /> <line x1="21" x2="12" y1="12" y2="12" /> <line x1="8" x2="3" y1="12" y2="12" /> <line x1="21" x2="16" y1="20" y2="20" /> <line x1="12" x2="3" y1="20" y2="20" /> <line x1="14" x2="14" y1="2" y2="6" /> <line x1="8" x2="8" y1="10" y2="14" /> <line x1="16" x2="16" y1="18" y2="22" /> </svg>','<svg aria-hidden="true" class="lucide lucide-sparkles" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /> <path d="M20 3v4" /> <path d="M22 5h-4" /> <path d="M4 17v2" /> <path d="M5 18H3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-crosshair" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /> </svg>','<svg aria-hidden="true" class="lucide lucide-droplets" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" /> <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /> </svg>','<svg aria-hidden="true" class="lucide lucide-focus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="3" /> <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> </svg>','<svg aria-hidden="true" class="lucide lucide-chart-line" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="m19 9-5 5-4-4-3 3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-circle-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="m9 12 2 2 4-4" /> </svg>','<svg aria-hidden="true" class="lucide lucide-search-code" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="m13 13.5 2-2.5-2-2.5" /> <path d="m21 21-4.3-4.3" /> <path d="M9 8.5 7 11l2 2.5" /> <circle cx="11" cy="11" r="8" /> </svg>','<svg aria-hidden="true" class="lucide lucide-cable" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1" /> <path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" /> <path d="M21 21v-2h-4" /> <path d="M3 5h4V3" /> <path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3" /> </svg>'];
+    this.modal.dataset.kind=def.id;
+    document.getElementById('taskIcon').innerHTML=icons[MINIGAMES.indexOf(def)];
+    document.getElementById('station').textContent='機台 0'+station+'   /   異常排除';
+    document.getElementById('taskFeedback').hidden=true;
     this.titleEl.textContent = def.name;
     this.descEl.textContent = '';
     this.stageEl.innerHTML = '';
@@ -93,6 +98,7 @@ export class MinigameManager {
       penalize: (sec = 0.6) => {
         this.remainingTime = Math.max(0.05, this.remainingTime - sec);
         audio.playSfx('fail');
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.stageEl.animate([{translate:'-5px'},{translate:'5px'},{translate:'-3px'},{translate:'0px'}],190);
         this.stageEl.style.borderColor = '#ef4444';
         this._setTimeout(() => {
           if (this.stageEl) this.stageEl.style.borderColor = '';
@@ -104,6 +110,11 @@ export class MinigameManager {
 
     const builder = BUILDERS[def.id] || BUILDERS.dry_pump;
     builder(ctx);
+    const fit=()=>{
+      const box=this.modal.firstElementChild;box.style.zoom=1;
+      box.style.zoom=Math.min(1,(innerHeight-20)/box.offsetHeight,(innerWidth-12)/box.offsetWidth);
+    };
+    fit();window.addEventListener('resize',fit);ctx.addCleanup(()=>window.removeEventListener('resize',fit));
 
     this.lastTs = performance.now();
     const tick = (ts) => {
@@ -129,6 +140,7 @@ export class MinigameManager {
     }
     if (this.timerFillEl) {
       const pct = Math.max(0, Math.min(100, (this.remainingTime / this.totalTime) * 100));
+      this.modal.classList.toggle('urgent',pct<30);
       this.timerFillEl.style.width = `${pct}%`;
     }
   }
@@ -145,6 +157,10 @@ export class MinigameManager {
     const cb = this.onComplete;
     const remain = this.remainingTime;
     this._teardown();
+    const el=document.getElementById('taskFeedback');
+    clearTimeout(this.feedbackTimer);el.hidden=false;el.className=result.success?'pass':'miss';
+    el.textContent=result.success?'✦  ✓ 排除成功  ✦':'✕  '+result.reason;
+    this.feedbackTimer=setTimeout(()=>el.hidden=true,900);
     cb({ ...result, remainingTime: remain });
   }
 
@@ -186,14 +202,14 @@ const BUILDERS = {
   dry_pump(ctx) {
     ctx.setDesc('依序點選 1 → 2 → 3 → 4 完成 Dry Pump 排氣清壓');
     const arena = document.createElement('div');
-    arena.style.cssText = 'position:relative;width:100%;height:220px;background:#1e1608;border-radius:8px;';
+    arena.style.cssText = 'position:relative;width:100%;height:220px;background:transparent;border-radius:8px;';
     ctx.stage.appendChild(arena);
 
     const quadrants = shuffle([
-      { x: [10, 34], y: [10, 34] },
-      { x: [56, 80], y: [10, 34] },
-      { x: [10, 34], y: [56, 78] },
-      { x: [56, 80], y: [56, 78] }
+      { x: [15, 35], y: [17, 33] },
+      { x: [65, 85], y: [17, 33] },
+      { x: [15, 35], y: [66, 82] },
+      { x: [65, 85], y: [66, 82] }
     ]);
 
     let nextStep = 1;
@@ -208,11 +224,11 @@ const BUILDERS = {
         left:${randInt(q.x[0], q.x[1])}%;
         top:${randInt(q.y[0], q.y[1])}%;
         width:64px;height:64px;border-radius:50%;
-        border:3px solid #fde047;background:#3a280a;color:#fff;
+        border:2px solid #241e23;background:#ffd363;color:#272630;
         font-weight:900;font-size:16px;display:flex;flex-direction:column;
         align-items:center;justify-content:center;cursor:pointer;touch-action:none;
       `;
-      btn.innerHTML = `<span>${i}</span><small style="font-size:10px;color:#fde68a;">${labels[i - 1]}</small>`;
+      btn.innerHTML = `<span>${i}</span><small style="font-size:12px;color:inherit;">${labels[i - 1]}</small>`;
 
       btn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -246,7 +262,7 @@ const BUILDERS = {
     readout.style.cssText = 'font-size:24px;font-family:monospace;font-weight:900;color:#ffd24c;text-align:center;';
 
     const meterWrap = document.createElement('div');
-    meterWrap.style.cssText = 'position:relative;width:100%;height:26px;background:#261b08;border:2px solid #735514;border-radius:999px;overflow:hidden;';
+    meterWrap.style.cssText = 'position:relative;width:100%;height:26px;background:#261b08;border:2px solid #585969;border-radius:999px;overflow:hidden;';
 
     const zone = document.createElement('div');
     const zoneLeft = ((target - tol + 14) / 28) * 100;
@@ -323,7 +339,7 @@ const BUILDERS = {
     const canvas = document.createElement('canvas');
     canvas.width = 240;
     canvas.height = 135;
-    canvas.style.cssText = 'background:#0f172a;border:2px solid #735514;border-radius:8px;width:240px;height:135px;';
+    canvas.style.cssText = 'background:#0f172a;border:2px solid #585969;border-radius:8px;width:240px;height:135px;';
     const g = canvas.getContext('2d');
 
     const mkSlider = (label, val) => {
@@ -448,14 +464,14 @@ const BUILDERS = {
       });
 
       w.btns.forEach((b, idx) => {
-        b.style.background = idx === w.curIdx ? (isClean ? '#0284c7' : '#b45309') : '#1c1507';
-        b.style.color = idx === w.curIdx ? '#fff' : '#c9b47c';
+        b.style.background = idx === w.curIdx ? (isClean ? '#0284c7' : '#a74914') : '#272936';
+        b.style.color = idx === w.curIdx ? '#fff' : '#fff1d0';
       });
     };
 
     wafers.forEach((w, idx) => {
       const card = document.createElement('div');
-      card.style.cssText = 'background:#1b1407;border:1px solid #735514;border-radius:8px;padding:5px;display:flex;flex-direction:column;align-items:center;gap:4px;';
+      card.style.cssText = 'background:#393b48;border:1px solid #585969;border-radius:8px;padding:5px;display:flex;flex-direction:column;align-items:center;gap:4px;';
       const c = document.createElement('canvas');
       c.width = 72;
       c.height = 72;
@@ -467,7 +483,7 @@ const BUILDERS = {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = label;
-        b.style.cssText = 'padding:4px 0;font-size:10px;font-weight:800;border:1px solid #735514;border-radius:4px;cursor:pointer;';
+        b.style.cssText = 'padding:4px 0;font-size:10px;font-weight:800;border:1px solid #585969;border-radius:4px;cursor:pointer;';
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           w.curIdx = oi;
@@ -513,7 +529,7 @@ const BUILDERS = {
     const canvas = document.createElement('canvas');
     canvas.width = 300;
     canvas.height = 140;
-    canvas.style.cssText = 'width:100%;max-width:300px;height:140px;background:#0b1120;border:2px solid #735514;border-radius:8px;';
+    canvas.style.cssText = 'width:100%;max-width:300px;height:140px;background:#0b1120;border:2px solid #585969;border-radius:8px;';
     const g = canvas.getContext('2d');
 
     const controls = document.createElement('div');
@@ -591,7 +607,7 @@ const BUILDERS = {
     const btnGroups = [];
     for (let mi = 0; mi < 3; mi++) {
       const col = document.createElement('div');
-      col.style.cssText = 'background:#1b1407;border:1px solid #735514;border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:4px;';
+      col.style.cssText = 'background:#393b48;border:1px solid #585969;border-radius:8px;padding:5px;display:flex;flex-direction:column;gap:4px;';
       const lbl = document.createElement('div');
       lbl.textContent = `反射鏡 M${mi + 1}`;
       lbl.style.cssText = 'font-size:11px;font-weight:800;text-align:center;color:#fde68a;';
@@ -602,7 +618,7 @@ const BUILDERS = {
         const b = document.createElement('button');
         b.type = 'button';
         b.textContent = al;
-        b.style.cssText = 'padding:5px 0;font-size:11px;font-weight:800;border:1px solid #735514;border-radius:5px;cursor:pointer;';
+        b.style.cssText = 'padding:5px 0;font-size:11px;font-weight:800;border:1px solid #585969;border-radius:5px;cursor:pointer;';
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault();
           states[mi] = ai;
@@ -624,8 +640,8 @@ const BUILDERS = {
       btnGroups.forEach((grp, mi) => {
         grp.forEach((b, ai) => {
           const active = states[mi] === ai;
-          b.style.background = active ? '#d97706' : '#140e04';
-          b.style.color = active ? '#1c1202' : '#c9b47c';
+          b.style.background = active ? '#ffc957' : '#282837';
+          b.style.color = active ? '#1c1202' : '#fff1d0';
         });
       });
     };
@@ -653,12 +669,12 @@ const BUILDERS = {
       const slot = document.createElement('button');
       slot.type = 'button';
       slot.style.cssText = `
-        height:74px;border-radius:8px;border:2px solid ${isGray ? '#94a3b8' : '#3d2f12'};
-        background:${isGray ? '#475569' : '#151006'};color:${isGray ? '#e2e8f0' : '#574623'};
+        height:74px;border-radius:8px;border:2px solid ${isGray ? '#94a3b8' : '#48485a'};
+        background:${isGray ? '#777d92' : '#242633'};color:${isGray ? '#e2e8f0' : '#a1a1b4'};
         font-size:11px;font-weight:800;display:flex;flex-direction:column;
         align-items:center;justify-content:center;gap:4px;cursor:pointer;touch-action:none;
       `;
-      slot.innerHTML = `<span>#${i + 1}</span><span>${isGray ? '⬜ 反灰' : '空槽'}</span>`;
+      slot.innerHTML = `<span>#${i + 1}</span><span>${isGray ? '反灰' : '空槽'}</span>`;
 
       slot.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -666,7 +682,7 @@ const BUILDERS = {
         slot.dataset.scanned = '1';
         slot.style.background = '#15803d';
         slot.style.borderColor = '#86efac';
-        slot.innerHTML = `<span>#${i + 1}</span><span>✅ OK</span>`;
+        slot.innerHTML = `<span>#${i + 1}</span><span>✓ OK</span>`;
         audio.playSfx('click');
         remaining--;
         if (remaining <= 0) ctx.pass('RBI 光罩掃描完成');
@@ -848,8 +864,8 @@ const BUILDERS = {
     const onMove = (e) => {
       if (!dragging || (ptrId !== null && e.pointerId !== ptrId)) return;
       const rect = box.getBoundingClientRect();
-      wx = e.clientX - rect.left;
-      wy = e.clientY - rect.top;
+      wx = (e.clientX - rect.left)*size/rect.width;
+      wy = (e.clientY - rect.top)*size/rect.height;
       syncPos();
 
       const d = Math.hypot(wx - center, wy - center);
@@ -978,7 +994,7 @@ const BUILDERS = {
     const canvas = document.createElement('canvas');
     canvas.width = 300;
     canvas.height = 120;
-    canvas.style.cssText = 'width:100%;max-width:300px;height:120px;background:#090d16;border:2px solid #735514;border-radius:8px;';
+    canvas.style.cssText = 'width:100%;max-width:300px;height:120px;background:#090d16;border:2px solid #585969;border-radius:8px;';
     const g = canvas.getContext('2d');
 
     const lockBtn = document.createElement('button');
@@ -1049,7 +1065,7 @@ const BUILDERS = {
   fdc_check(ctx) {
     ctx.setDesc('點除所有超出紅虛線（UCL / LCL）的異常紅點！');
 
-    const w = 310, h = 180;
+    const w = Math.min(310,Math.floor(innerWidth*.94)-(innerWidth<=380?48:72)), h = 180;
     const uclY = 48, lclY = 132;
     const totalPts = 8;
     const badCount = Math.min(4, 2 + Math.floor(ctx.difficulty / 2));
@@ -1065,7 +1081,7 @@ const BUILDERS = {
     });
 
     const wrap = document.createElement('div');
-    wrap.style.cssText = `position:relative;width:${w}px;height:${h}px;background:#0f172a;border:2px solid #735514;border-radius:8px;touch-action:none;`;
+    wrap.style.cssText = `position:relative;width:${w}px;height:${h}px;background:#0f172a;border:2px solid #585969;border-radius:8px;touch-action:none;`;
 
     // 畫折線與上下管制線
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1185,8 +1201,8 @@ const BUILDERS = {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.style.cssText = `
-        padding:12px 6px;border-radius:8px;border:2px solid #735514;
-        background:#141a24;color:#e2e8f0;font-family:monospace;
+        padding:12px 6px;border-radius:8px;border:2px solid #585969;
+        background:#3a3d50;color:#e2e8f0;font-family:monospace;
         font-size:16px;font-weight:900;letter-spacing:1px;cursor:pointer;touch-action:none;
       `;
       btn.textContent = word;
@@ -1229,7 +1245,7 @@ const BUILDERS = {
     const waveCanvas = document.createElement('canvas');
     waveCanvas.width = 280;
     waveCanvas.height = 46;
-    waveCanvas.style.cssText = 'width:100%;max-width:280px;height:46px;background:#090d16;border:1px solid #735514;border-radius:6px;';
+    waveCanvas.style.cssText = 'width:100%;max-width:280px;height:46px;background:#090d16;border:1px solid #585969;border-radius:6px;';
     const wg = waveCanvas.getContext('2d');
 
     const drawWave = () => {
@@ -1251,7 +1267,7 @@ const BUILDERS = {
     board.style.cssText = 'position:relative;width:100%;max-width:290px;height:165px;display:flex;justify-content:space-between;align-items:center;';
 
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('viewBox', '0 0 290 165');
+    svg.setAttribute('preserveAspectRatio','none');
     svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
 
     const leftCol = document.createElement('div');
@@ -1263,14 +1279,14 @@ const BUILDERS = {
     const rightBtns = new Map();
 
     const redrawLines = () => {
-      svg.innerHTML = '';
+      svg.setAttribute('viewBox','0 0 '+board.clientWidth+' 165');svg.innerHTML = '';
       matched.forEach(cid => {
         const li = leftOrder.findIndex(c => c.id === cid);
         const ri = rightOrder.findIndex(c => c.id === cid);
         const color = palette.find(c => c.id === cid).hex;
         const y1 = 28 + li * 54;
         const y2 = 28 + ri * 54;
-        svg.innerHTML += `<line x1="76" y1="${y1}" x2="214" y2="${y2}" stroke="${color}" stroke-width="5" stroke-linecap="round" />`;
+        svg.innerHTML += `<line x1="76" y1="${y1}" x2="${board.clientWidth-76}" y2="${y2}" stroke="${color}" stroke-width="5" stroke-linecap="round" />`;
       });
     };
 
@@ -1278,7 +1294,7 @@ const BUILDERS = {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = c.label;
-      b.style.cssText = `width:76px;height:40px;border-radius:8px;border:3px solid ${c.hex};background:#1e170a;color:${c.hex};font-weight:900;cursor:pointer;touch-action:none;`;
+      b.style.cssText = `width:76px;height:40px;border-radius:8px;border:3px solid ${c.hex};background:#232332;color:${c.hex};font-weight:900;cursor:pointer;touch-action:none;`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         if (matched.has(c.id)) return;
@@ -1296,7 +1312,7 @@ const BUILDERS = {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = c.label;
-      b.style.cssText = `width:76px;height:40px;border-radius:8px;border:3px solid ${c.hex};background:#1e170a;color:${c.hex};font-weight:900;cursor:pointer;touch-action:none;`;
+      b.style.cssText = `width:76px;height:40px;border-radius:8px;border:3px solid ${c.hex};background:#232332;color:${c.hex};font-weight:900;cursor:pointer;touch-action:none;`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         if (!selectedLeft || matched.has(c.id)) return;
