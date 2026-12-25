@@ -1682,3 +1682,9 @@ html[lang=en] .modal-head h2,html[lang=en] .hud-skill-pill,html[lang=en] .alarm-
 
 /* v0.64 hotfix: unlock audio on ordinary taps, never cover the FAB bulletin or controls. */
 #audio-unlock-bar{display:none!important;pointer-events:none!important}
+
+/* Independent audio sliders */
+.audio-volume-panel{padding:10px 12px;background:#fff8e7;border:2px solid var(--edge);border-radius:13px;display:grid;gap:4px;color:var(--ink)}
+.audio-volume-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:700}
+.audio-volume-panel output{font-variant-numeric:tabular-nums;color:#765633}
+.audio-volume-panel input[type=range]{width:100%;min-width:0;height:36px;margin:0;accent-color:#c78714;touch-action:pan-y;font-size:16px;cursor:pointer}
