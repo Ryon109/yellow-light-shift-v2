@@ -74,6 +74,9 @@ class AudioManager {
 
     window.addEventListener('pointerdown', this._boundUnlock, { passive: true });
     window.addEventListener('keydown', this._boundUnlock, { passive: true });
+    // iOS may require the completed touch/click gesture to resume Web Audio.
+    window.addEventListener('pointerup', this._boundUnlock, { passive: true, capture: true });
+    window.addEventListener('click', this._boundUnlock, { passive: true, capture: true });
     if (this._unlockBar) {
       this._unlockBar.addEventListener('click', this._boundUnlock);
     }
@@ -108,6 +111,7 @@ class AudioManager {
   }
 
   _handleFirstGesture() {
+    if (this.unlocked && this.ctx?.state === 'running') return;
     if (!this._ensureContext()) return;
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().then(() => {
@@ -419,6 +423,8 @@ class AudioManager {
     this.stopTrack();
     window.removeEventListener('pointerdown', this._boundUnlock);
     window.removeEventListener('keydown', this._boundUnlock);
+    window.removeEventListener('pointerup', this._boundUnlock, true);
+    window.removeEventListener('click', this._boundUnlock, true);
     if (this._unlockBar) {
       this._unlockBar.removeEventListener('click', this._boundUnlock);
     }
