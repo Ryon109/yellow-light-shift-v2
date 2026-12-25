@@ -74,6 +74,9 @@ class AudioManager {
     this._themeGain = null;
     this._themeFailed = false;
     this._themePending = false;
+    this._fadeTimer = null;
+    this._transitionId = 0;
+    this._trackBus = null;
     this._boundUnlock = this._handleFirstGesture.bind(this);
   }
 
@@ -113,7 +116,10 @@ class AudioManager {
       this.sfxGain.gain.value = this.effectsVolume / 100;
       this.masterGain.gain.value = this.muted ? 0 : 1;
 
-      this.bgmGain.connect(this.masterGain);
+      this._trackBus = this.ctx.createGain();
+      this._trackBus.gain.value = 1;
+      this.bgmGain.connect(this._trackBus);
+      this._trackBus.connect(this.masterGain);
       this.sfxGain.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
 
@@ -124,7 +130,7 @@ class AudioManager {
     }
   }
 
-  _usesTheme() { return !this._themeFailed && (this.currentTrack === 'lobby' || this.currentTrack === 'game'); }
+  _usesTheme() { return !this._themeFailed && this.currentTrack === 'lobby'; }
 
   setVolumes(music, effects) {
     const clamp = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
@@ -143,9 +149,11 @@ class AudioManager {
       try { this._themeSource.stop(); this._themeSource.disconnect(); } catch (_) {}
       this._themeSource = null;
     }
+    if (this._themeFade) { try { this._themeFade.disconnect(); } catch (_) {} this._themeFade = null; }
   }
 
   _syncTheme() {
+    if (this._fadeTimer) return;
     if (!this._usesTheme() || this.muted) { this._stopTheme(); return; }
     if (!this._ensureContext() || this.ctx.state !== 'running') return;
     if (this._themeSource) return;
@@ -153,7 +161,12 @@ class AudioManager {
       const source = this.ctx.createBufferSource();
       source.buffer = this._themeBuffer;
       source.loop = true;
-      source.connect(this._themeGain);
+      const fade = this.ctx.createGain();
+      fade.gain.setValueAtTime(0, this.ctx.currentTime);
+      fade.gain.linearRampToValueAtTime(1, this.ctx.currentTime + .4);
+      source.connect(fade);
+      fade.connect(this._themeGain);
+      this._themeFade = fade;
       source.start();
       this._themeSource = source;
       if (this._timerId) { clearInterval(this._timerId); this._timerId = null; }
@@ -176,7 +189,7 @@ class AudioManager {
         this.unlocked = this.ctx.state === 'running';
         this._updateUnlockBanner();
         if (this._usesTheme()) this._syncTheme();
-        else if (this.currentTrack && !this._timerId) this._startSequencer();
+        else if (this.currentTrack && !this._timerId && !this._fadeTimer) this._startSequencer();
       }).catch(() => {});
     } else {
       this.unlocked = true;
@@ -206,18 +219,41 @@ class AudioManager {
 
   playTrack(trackName) {
     if (!TRACKS[trackName]) return;
-    if (this.currentTrack === trackName && (this._timerId || this._usesTheme())) { this._syncTheme(); return; }
-    if (this._usesTheme() && (trackName === 'lobby' || trackName === 'game')) {
-      this.currentTrack = trackName;
-      this._syncTheme();
-      return;
-    }
+    if (this.currentTrack === trackName && (this._timerId || this._usesTheme() || this._fadeTimer)) { if (!this._fadeTimer) this._syncTheme(); return; }
+    const id = ++this._transitionId;
+    clearTimeout(this._fadeTimer);
+    this._fadeTimer = null;
+    const previous = this.currentTrack;
     this.currentTrack = trackName;
     this._stepIndex = 0;
     this.tempoScale = 1.0;
     this._ensureContext();
     this._updateUnlockBanner();
-    this._startSequencer();
+    if (this._timerId) { clearInterval(this._timerId); this._timerId = null; }
+    const fadeOut = gain => {
+      if (!gain || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      gain.cancelScheduledValues(t);
+      gain.setValueAtTime(gain.value, t);
+      gain.linearRampToValueAtTime(0, t + .4);
+    };
+    const begin = () => {
+      if (id !== this._transitionId) return;
+      this._fadeTimer = null;
+      this._stopTheme();
+      if (this._trackBus && this.ctx) {
+        const t = this.ctx.currentTime;
+        this._trackBus.gain.cancelScheduledValues(t);
+        this._trackBus.gain.setValueAtTime(0, t);
+        this._trackBus.gain.linearRampToValueAtTime(1, t + .4);
+      }
+      this._startSequencer();
+    };
+    if (previous && this.ctx && this.ctx.state === 'running') {
+      fadeOut(this._trackBus && this._trackBus.gain);
+      fadeOut(this._themeFade && this._themeFade.gain);
+      this._fadeTimer = setTimeout(begin, 400);
+    } else begin();
   }
 
   setGameTempo(scale = 1.0) {
@@ -485,6 +521,9 @@ class AudioManager {
   }
 
   dispose() {
+    ++this._transitionId;
+    clearTimeout(this._fadeTimer);
+    this._fadeTimer = null;
     this.currentTrack = null;
     this.stopTrack();
     window.removeEventListener('pointerdown', this._boundUnlock);
