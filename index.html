@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>黃光值班大作戰 v0.64</title>
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=064vol" />
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
 </head>
@@ -311,7 +311,7 @@
   </section>
   <div class="modal-backdrop hidden" id="modal-tools"><div class="modal-box options">
    <div class="modal-head"><h2>值班設定</h2><button class="modal-close-btn" data-close="modal-tools">✕</button></div>
-   <button id="goNight" type="button"><svg aria-hidden="true" class="lucide lucide-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /> </svg> 進入夢境</button><button id="btn-mute"></button><button id="btn-save-io"><svg aria-hidden="true"
+   <button id="goNight" type="button"><svg aria-hidden="true" class="lucide lucide-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /> </svg> 進入夢境</button><button id="btn-mute"></button><div class="audio-volume-panel"><label for="music-volume"><span>背景音樂音量</span><output id="music-volume-value">16%</output></label><input id="music-volume" aria-label="背景音樂音量" type="range" min="0" max="100" step="1" value="16"><label for="effects-volume"><span>遊戲音效音量</span><output id="effects-volume-value">42%</output></label><input id="effects-volume" aria-label="遊戲音效音量" type="range" min="0" max="100" step="1" value="42"></div><button id="btn-save-io"><svg aria-hidden="true"
   class="lucide lucide-save"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -793,6 +793,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/main.js?v=064vol"></script>
 </body>
 </html>
