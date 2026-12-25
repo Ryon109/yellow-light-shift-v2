@@ -1,3 +1,4 @@
+import {initLanguage, tr} from './i18n.js';
 import {playShiftIntro} from './intro.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 主控制器（雙模式、妥善率、滑動干擾、道具、扭蛋、成就）
@@ -59,15 +60,11 @@ function initZoomBlockers() {
     if (e.touches && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
 
-  let lastTouchEnd = 0;
-  document.addEventListener('touchend', (e) => {
-    const now = Date.now();
-    const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
-    if (now - lastTouchEnd <= 300 && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
-      e.preventDefault();
-    }
-    lastTouchEnd = now;
-  }, { passive: false });
+  // CSS touch-action handles double-tap zoom without swallowing gameplay taps.
+  // Only suppress the native zoom gesture; preserve single-finger scroll and input.
+  document.addEventListener('dblclick', (e) => {
+    if (!e.target.closest?.('input,textarea,select,[contenteditable]')) e.preventDefault();
+  }, {passive:false});
 
   window.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) e.preventDefault();
@@ -1682,6 +1679,7 @@ function bindUIEvents() {
 }
 
 function bootstrap() {
+  initLanguage();
   initZoomBlockers();
   const save = loadSave();
   audio.init({ muted: save.muted });
