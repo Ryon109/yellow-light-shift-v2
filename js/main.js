@@ -1,3 +1,5 @@
+import {initLanguage, tr} from './i18n.js';
+import {playShiftIntro} from './intro.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 主控制器（雙模式、妥善率、滑動干擾、道具、扭蛋、成就）
    ===================================================================== */
@@ -58,15 +60,11 @@ function initZoomBlockers() {
     if (e.touches && e.touches.length > 1) e.preventDefault();
   }, { passive: false });
 
-  let lastTouchEnd = 0;
-  document.addEventListener('touchend', (e) => {
-    const now = Date.now();
-    const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : '';
-    if (now - lastTouchEnd <= 300 && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'BUTTON') {
-      e.preventDefault();
-    }
-    lastTouchEnd = now;
-  }, { passive: false });
+  // CSS touch-action handles double-tap zoom without swallowing gameplay taps.
+  // Only suppress the native zoom gesture; preserve single-finger scroll and input.
+  document.addEventListener('dblclick', (e) => {
+    if (!e.target.closest?.('input,textarea,select,[contenteditable]')) e.preventDefault();
+  }, {passive:false});
 
   window.addEventListener('wheel', (e) => {
     if (e.ctrlKey || e.metaKey) e.preventDefault();
@@ -306,6 +304,12 @@ function startIdleMonitor() {
 }
 
 /* ==================== 6. 雙模式核心值班對局 ==================== */
+let introRunning=false;
+function beginShift(mode){
+ if(introRunning)return;
+ introRunning=true;resetHomeIdle();$('screen-home').classList.add('hidden');$('modal-result').classList.add('hidden');
+ playShiftIntro(scene,getSave(),()=>{introRunning=false;startGame(mode);});
+}
 function startGame(mode = selectedMode, saved=null) {
   resetHomeIdle();
   minigames.forceAbort();
@@ -1282,7 +1286,7 @@ function finishRun({ cleared, failReason = '' }) {
   };
   $('btn-res-retry').onclick = () => {
     audio.playSfx('click');
-    startGame(finishedRun.mode);
+    beginShift(finishedRun.mode);
   };
   $('btn-res-home').onclick = () => {
     audio.playSfx('click');
@@ -1560,7 +1564,7 @@ function bindUIEvents() {
   $('btn-start').addEventListener('click', () => {
     audio.playSfx('click');
     if(getSave().shift&&!confirm('開始新的一班會取代目前暫存。確定開新局？'))return;
-    startGame(selectedMode);
+    beginShift(selectedMode);
   });
   $('btn-wardrobe').addEventListener('click', () => {
     audio.playSfx('click');
@@ -1675,6 +1679,7 @@ function bindUIEvents() {
 }
 
 function bootstrap() {
+  initLanguage();
   initZoomBlockers();
   const save = loadSave();
   audio.init({ muted: save.muted });

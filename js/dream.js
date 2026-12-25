@@ -1,3 +1,4 @@
+import {tr} from './i18n.js';
 import {solid} from './night.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 夢境小房間自由探索模式
@@ -322,7 +323,7 @@ export class DreamController {
     this.nearbyTarget = best;
     if (this.actionBtn) {
       if (best) {
-        if(this.actionBtn.textContent!==best.btnLabel)this.actionBtn.textContent=best.btnLabel;
+        if(this.actionBtn.textContent!==tr(best.btnLabel))this.actionBtn.textContent=best.btnLabel;
         this.actionBtn.classList.remove('hidden');
       } else {
         this.actionBtn.classList.add('hidden');
