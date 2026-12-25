@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>黃光值班大作戰 v0.63</title>
+  <title>黃光值班大作戰 v0.64</title>
   <link rel="stylesheet" href="./css/style.css" />
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
 </head>
 <body>
-<div id="boot6"><div><b>黃光值班大作戰　/　v0.63</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
+<div id="boot6"><div><b>黃光值班大作戰　/　v0.64</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -95,6 +95,7 @@
   <circle cx="12" cy="12" r="3" />
 </svg></button></div>
     </header>
+    <div id="fab-marquee" aria-label="黃光區公告"><span class="marquee-tag">FAB NEWS</span><div class="marquee-window"><span id="fab-marquee-text"></span></div></div>
     <button id="home-char-card" aria-label="角色能力"><svg aria-hidden="true"
   class="lucide lucide-paw-print"
   xmlns="http://www.w3.org/2000/svg"
@@ -326,6 +327,8 @@
   <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
   <path d="M7 3v4a1 1 0 0 0 1 1h7" />
 </svg> 存檔備份與繼承</button>
+   <button id="btn-diary">📓 值班日記</button>
+   <button id="btn-marquee">📢 跑馬燈：開</button>
    <button id="btn-changelog"><svg aria-hidden="true"
   class="lucide lucide-notebook-text"
   xmlns="http://www.w3.org/2000/svg"
