@@ -574,7 +574,8 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
 import {shoot} from './booth.js';
 const $=id=>document.getElementById(id);
 const caption={
- report:'檢討原因：學長把檢討書弄丟了。',light:'照了半天，原來就在腳邊。',resign:'離職單退件，明天照常打卡。',longdown:'再按一次，直接放長假。',mae_angry:'電話那頭的學長，已經站在我旁邊。',dd_teach:'說好要下班，結果多上一堂課。',emo_boom:'我只按了一下。',shatter:'一片進去，七片出來。',damage:'光罩很乾淨，只是不能用了。',dream_eat:'這一口，醒來就沒了。'
+ ipa:'一塊無塵布，扛不住整瓶 IPA。',screw:'螺絲滑牙，黃光一號也下班了。',cert:'全數通過，今天起獨立值班！',
+ gate:'忘了刷卡，直接被送回現實。',corner:'咖啡還是熱的，學長剛走。',claw:'目的地選廠外，謝謝。',report:'檢討原因：學長把檢討書弄丟了。',light:'照了半天，原來就在腳邊。',resign:'離職單退件，明天照常打卡。',longdown:'再按一次，直接放長假。',mae_angry:'電話那頭的學長，已經站在我旁邊。',dd_teach:'說好要下班，結果多上一堂課。',emo_boom:'我只按了一下。',shatter:'一片進去，七片出來。',damage:'光罩很乾淨，只是不能用了。',dream_eat:'這一口，醒來就沒了。'
 };
 export class StudioController {
   constructor({ onExport, view } = {}) {

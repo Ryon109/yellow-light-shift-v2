@@ -37,7 +37,7 @@ export function relic(type){
 function pose(actor,id){
  const {leftArm:l,rightArm:r,leftLeg:a,rightLeg:b,head:h}=actor.userData.animRefs;
  const angles={
- salute:[-.35,2.49,-.11],victory:[-1.08,2.13,.22],tired:[-.07,.08,-.35],
+ cert:[-.8,.85,.12],ipa:[-1.03,2,-.21],screw:[-1,1.8,.22],salute:[-.35,2.49,-.11],victory:[-1.08,2.13,.22],tired:[-.07,.08,-.35],
  repair:[-1.1,.68,.09],cheer:[-2.19,2.19,.11],resign:[-.36,1.01,.13],
  longdown:[-2.5,2.5,-.2],mae_angry:[-1.6,2.45,-.16],dd_teach:[-.2,.18,-.12],
  emo_boom:[-1.38,1.65,-.27],shatter:[-.91,.93,-.16],damage:[-1.44,1.05,.21],
@@ -61,6 +61,25 @@ function shadow(scene,x,z,w,d){
 function item(scene,id,x,y,z){
  const g=new T.Group();scene.add(g);g.position.set(x,y,z);
  switch(id){
+ case 'gate':
+  box(g,ink,0,0,0,.58,.82,.12);label(g,'DENIED',.51,.19,0,.16,.067,'#a02115','#fff');
+  box(g,yellow,0,-.18,.1,.32,.19,.04);break;
+ case 'corner':
+  disc(g,0xaf582a,0,0,0,.18,.39);disc(g,0xffefcb,0,.2,0,.2,.06);label(g,'BREAK',.28,.11,0,0,.19);break;
+ case 'claw':break;
+ case 'ipa':
+  disc(g,0xe6f6ff,0,0,0,.15,.42);disc(g,0x328ad1,0,.23,0,.11,.06);
+  box(g,0xffffff,0,.34,0,.039,.18,.039);box(g,0xffffff,.076,.43,0,.19,.039,.04);
+  label(g,'IPA',.23,.11,0,0,.16);g.rotation.z=.4;break;
+ case 'cert':
+  box(g,yellow,0,0,0,.64,.46,.04);box(g,0xfff7dc,0,0,.026,.58,.4,.018);
+  label(g,'合格',.45,.25,0,0,.041,'#fff7dc','#13715a');
+  disc(g,red,.21,-.16,.057,.067,.02).rotation.x=Math.PI/2;break;
+ case 'screw':
+  disc(g,0xbbc6d1,0,0,0,.084,.67);
+  for(let i=0;i<8;i++)disc(g,ink,0,i*.064-.29,0,.108,.025);
+  mesh(g,new T.CylinderGeometry(.195,.195,.16,6),ink,0,.344,0);g.rotation.z=-.6;break;
+
  case 'report':case 'resign':case 'light':
   g.add(relic(id));g.rotation.z=id==='light'?.85:.12;break;
  case 'dream_eat':
@@ -125,8 +144,16 @@ export function shoot(view,look,id,target){
   const o=box(scene,[red,0x39acbf,yellow,0xfffbdd][i%4],Math.sin(i*1.8)*1.42,.5+(i*13%45)*.045,.4,.067,.036,.022);o.rotation.z=i
  }
  if(id==='longdown')label(scene,'LONG DOWN',1.21,.32,-.68,1.6,.01,'#b53223','#fff7d3');
+ if(id==='claw'){
+  hero.position.y+=.21;box(scene,ink,.47,2.42,.42,.08,1.32,.09);
+  box(scene,yellow,.47,1.86,.42,1.18,.14,.19);
+  for(const d of [-1,1])box(scene,ink,.47+d*.56,1.58,.42,.09,.55,.19);
+  label(scene,'OHT',.42,.16,.47,1.86,.53)
+ }
  if(id==='tired')label(scene,'Z z z',.51,.19,-.32,1.6,.51);
- const center=['dream_eat','report','shatter','damage'].includes(id);
+ if(id==='screw')label(scene,'SYSTEM HALT',1.21,.32,-.68,1.6,.01,'#000080','#ffffff');
+ if(id==='ipa')label(scene,'ISEP HL',.98,.32,-.68,1.6,.01,'#b53223','#fff7d3');
+ const center=['cert','dream_eat','report','shatter','damage'].includes(id);
  item(scene,id,center?.39:id==='mae_angry'?.86:-.07,id==='repair'?.91:id==='light'?1.04:id==='mae_angry'?1.13:['shatter','damage'].includes(id)?.53:.65,center?.94:.79);
  renderer.render(scene,cam);
  target.drawImage(renderer.domElement,0,0);

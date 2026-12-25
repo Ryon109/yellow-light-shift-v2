@@ -1,3 +1,4 @@
+import {shower} from './air.js';
 import {installNight} from './night.js';
 // Left and right machine signals alternate as alarms arrive.
 export const markers = [-1.05,1.38,-2.52,2.68,-1.9,1.95].map((x,i)=>({
@@ -33,18 +34,22 @@ export function loadBay(view,T) {
     }
     const foot=shadow(0,0,1.09,.73);
     for(const [x,z,w,d] of [[-2,-2.72,8.1,4.25],[3.55,-2.72,8.1,4.25],[-3.74,-.48,1.3,.9],[1.87,-.48,1.3,.9],[3.68,.46,2,1.35],[6.08,-.02,2.1,1.6],[-4.25,.85,1.3,1.3],[-5.92,-1.85,3.4,2.8]])shadow(x,z,w,d);
-    installNight(view,T,room);
+    installNight(view,T,room);shower(view,T);
     view.syncBay=()=>{
       const dreaming=view.mode==='dream';view.night.world.visible=dreaming;const enabled=dreaming||view.mode==='home'||view.mode==='play';
+      const display=find('Perforated_floor_technical_display');if(display)display.visible=!dreaming;
+      view.booth.visible=view.mode==='wardrobe';
+      view.ohtGroup.visible=!view.booth.visible;
+      view.claws.forEach(c=>c.visible=dreaming);
       if(view.exploded||view.inBay===enabled)return;
       view.inBay=room.visible=enabled;
-      view.classic.forEach(o=>o.visible=!enabled);
+      view.classic.forEach(o=>o.visible=false);
       view.ambientLight.intensity=enabled ? .33:.72;
       view.mainDirLight.intensity=enabled ? .54:.9;
       view.fillLight.intensity=enabled ? .26:.75;
       view.machineParts=enabled?pieces:oldParts;
       view.scene.fog=enabled?fog:originalFog;
-      view.canvas.dataset.room=enabled?'bay':'classic';
+      view.canvas.dataset.room=enabled?'bay':'air-shower';
     };
     view.updateBay=()=>{
       if(!view.inBay)return;
@@ -61,5 +66,5 @@ export function loadBay(view,T) {
       });
     };
     view.syncBay();
-  },undefined,err=>{view.studioFailed=true;view.studioNotify?.();console.warn('無塵室載入失敗，保留原場景。',err)});
+  },e=>{view.bayLoad=e.total?28+60*e.loaded/e.total:45},err=>{view.studioFailed=true;view.studioNotify?.();console.warn('無塵室載入失敗，保留原場景。',err)});
 }

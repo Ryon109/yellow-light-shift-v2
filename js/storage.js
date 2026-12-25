@@ -7,7 +7,7 @@ import {
   MIGRATION_COMPENSATION_COINS,
   CHARACTERS,
   SUIT_COLORS,
-  ACHIEVEMENTS
+  MINIGAMES, evaluateGrade, ACHIEVEMENTS
 } from './config.js';
 
 const SAVE_KEY = 'yls_save_v2';
@@ -25,7 +25,7 @@ export const safeStorage = {
     const str = String(val);
     _memStore[key] = str;
     try {
-      window.localStorage.setItem(key, str);
+      window.localStorage.setItem(key, str);return true;
     } catch (_) { /* 沙盒環境僅寫入記憶體 */ }
   },
   removeItem(key) {
@@ -50,6 +50,7 @@ export function createDefaultSave() {
     unlockedChars: { rookie: 1 }, // charId -> stars (1..5)
     unlockedSuits: ['suit_white'],
     unlockedAccs: [],
+    training: [], shift:null,
     achievements: {}, // achId -> timestamp
     stats: {
       plays: 0,
@@ -104,6 +105,9 @@ function sanitizeSave(parsed) {
 
   if (!merged.unlockedChars[merged.selectedChar]) merged.selectedChar = 'rookie';
   if (!merged.unlockedSuits.includes(merged.selectedSuit)) merged.selectedSuit = 'suit_white';
+  merged.training=MINIGAMES.filter(m=>Array.isArray(parsed.training)&&parsed.training.includes(m.id)).map(m=>m.id);
+  if(!merged.shift||!Array.isArray(merged.shift.alarms)||!merged.shift.items||!['standard','endless'].includes(merged.shift.mode)||!merged.unlockedChars[merged.shift.charId]||!Number.isFinite(merged.shift.elapsed))merged.shift=null;
+  if(merged.stats.bestStdGrade!=='I')merged.stats.bestStdGrade=evaluateGrade(merged.stats.bestStdScore,true).grade;
   return merged;
 }
 
@@ -128,7 +132,7 @@ export function getSave() {
 
 export function persistSave() {
   if (!_save) return;
-  safeStorage.setItem(SAVE_KEY, JSON.stringify(_save));
+  return !!safeStorage.setItem(SAVE_KEY, JSON.stringify(_save));
 }
 
 export function claimMigrationBonus() {
@@ -237,8 +241,8 @@ export function checkProgressAchievements() {
   check(s.stats.plays >= 10, 'play_10');
   check(s.stats.plays >= 20, 'play_20');
   check(s.stats.clears >= 1, 'first_win');
-  check(s.stats.bestStdScore >= 8000, 'grade_s');
-  check(s.stats.bestStdScore >= 16000, 'grade_o');
+  check(s.stats.bestClearedScore >= 12000, 'grade_s');
+  check(s.stats.bestClearedScore >= 60000, 'grade_o');
   check(s.stats.maxCombo >= 12, 'combo_12');
   check(s.stats.bestEndlessTime >= 120, 'endless_2m');
   check(s.unlockedAccs.length >= 10, 'col_10');

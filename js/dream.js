@@ -137,7 +137,7 @@ export class DreamController {
 
   enter() {
     if (this.active) return;
-    this.active = true;
+    this.active = true;this.cornerSeen=false;this.nearbyTarget=null;
     this.wakingUp = false;
     this.x = 0;
     this.z = 1.4;
@@ -252,7 +252,28 @@ export class DreamController {
       }
     });
 
+    if(v.night&&!this.sitting){
+      if(!this.cornerSeen&&Math.hypot(this.x-2.68,this.z+.6)<.54){
+        this.cornerSeen=true;this.onSpeech('這是學長偷懶會躲的地方');this.onUnlockAchievement('egg_corner')
+      }
+      const o=v.ohtState;
+      if(!o.tried&&(o.phase==='drop'||o.phase==='lower'&&o.cableLen>2.07)&&Math.hypot(this.x-o.x,this.z-1.93)<.59){
+        o.tried=true;
+        if(Math.random()<.45){
+          v.caught=true;o.phase='raise';o.cableLen=2.59;
+          this.x=o.x;this.z=1.93;v.setDreamPlayer(this.x,this.z,0,false,false);
+          this.wakeEvent('egg_claw','可以把我夾出FAB嗎');return
+        }
+        this.onSpeech('差一點就下班了……再等下一趟！')
+      }
+    }
     this._scanNearby();
+  }
+
+  wakeEvent(id,message){
+    this.wakingUp=true;this.scene.first=false;this.actionBtn.classList.add('hidden');
+    this.onSpeech(message);audio.playSfx('emo');
+    this._wakeTimer=setTimeout(()=>{this.exit();this.onExit();this.onUnlockAchievement(id)},1650)
   }
 
   _scanNearby() {
@@ -297,6 +318,7 @@ export class DreamController {
       }
     }
 
+    if(this.scene.night&&!this.sitting&&Math.hypot(this.x+6.72,this.z-1.79)<1.17)best={kind:'gate',btnLabel:'開啟管制門'};
     this.nearbyTarget = best;
     if (this.actionBtn) {
       if (best) {
@@ -312,6 +334,7 @@ export class DreamController {
     if (!this.active || this.wakingUp || !this.nearbyTarget) return;
     const { kind, data } = this.nearbyTarget;this.nearbyTarget=null;
 
+    if(kind==='gate'){this.scene.gateOpening=true;this.wakeEvent('egg_gate','門禁違規！請回去重新刷卡。');return}
     if(kind==='find'){
       data.taken=true;data.mesh.visible=data.ring.visible=false;
       this.scene.spawnSparks(data.x,.52,data.z,16,0xffee77);
@@ -333,9 +356,9 @@ export class DreamController {
       this.sitting = !this.sitting;
       audio.playSfx('click');
       if (this.sitting) {
-        this.x = data.x;
+        this.x = data.x-.022;
         this.z = data.z;
-        this.yaw = 0;
+        this.yaw = data.x>0?-2.38:2.38;this.scene.setDreamPlayer(this.x,this.z,this.yaw,false,true);
         this.onSpeech('坐無塵椅偷懶一下…真希望不用起來值班。');
       } else {
         this.z = data.z - 0.55;

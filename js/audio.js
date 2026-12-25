@@ -382,6 +382,10 @@ class AudioManager {
         this._sweep(160, 110, now, 0.18, 'sawtooth', 0.3);
         this._noiseBurst(now, 0.16, 950, 0.28, this.sfxGain);
         break;
+      case 'purr':
+        this._sweep(680,940,now,.1,'sine',.18);
+        this._sweep(940,510,now+.1,.21,'triangle',.14);
+        break;
       case 'yawn':
         // 愛睏哈欠滑音
         this._sweep(360, 210, now, 0.42, 'sine', 0.28);

@@ -1,3 +1,4 @@
+import {tasks} from './skills.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 15 款全隨機防縮放小遊戲引擎（無局內道具列）
    ===================================================================== */
@@ -50,7 +51,7 @@ export class MinigameManager {
    * 啟動一款小遊戲
    * @param {{ gameId: string, difficulty?: number, skill?: object, onComplete: Function }} opts
    */
-  start({ gameId, station=1, difficulty = 1, skill = {}, onComplete }) {
+  start({ gameId,practice=false,protect=false, station=1, difficulty = 1, skill = {}, onComplete }) {
     this.forceAbort();
 
     const def = MINIGAMES.find(m => m.id === gameId) || MINIGAMES[0];
@@ -63,10 +64,12 @@ export class MinigameManager {
     this.totalTime = Math.max(3.5, baseTime + extraSec);
     this.remainingTime = this.totalTime;
 
-    const icons=['<svg aria-hidden="true" class="lucide lucide-fan" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M10.827 16.379a6.082 6.082 0 0 1-8.618-7.002l5.412 1.45a6.082 6.082 0 0 1 7.002-8.618l-1.45 5.412a6.082 6.082 0 0 1 8.618 7.002l-5.412-1.45a6.082 6.082 0 0 1-7.002 8.618l1.45-5.412Z" /> <path d="M12 12v.01" /> </svg>','<svg aria-hidden="true" class="lucide lucide-audio-lines" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-move" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 2v20" /> <path d="m15 19-3 3-3-3" /> <path d="m19 9 3 3-3 3" /> <path d="M2 12h20" /> <path d="m5 9-3 3 3 3" /> <path d="m9 5 3-3 3 3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-disc-3" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="M6 12c0-1.7.7-3.2 1.8-4.2" /> <circle cx="12" cy="12" r="2" /> <path d="M18 12c0 1.7-.7 3.2-1.8 4.2" /> </svg>','<svg aria-hidden="true" class="lucide lucide-waypoints" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="4.5" r="2.5" /> <path d="m10.2 6.3-3.9 3.9" /> <circle cx="4.5" cy="12" r="2.5" /> <path d="M7 12h10" /> <circle cx="19.5" cy="12" r="2.5" /> <path d="m13.8 17.7 3.9-3.9" /> <circle cx="12" cy="19.5" r="2.5" /> </svg>','<svg aria-hidden="true" class="lucide lucide-scan-line" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M7 12h10" /> </svg>','<svg aria-hidden="true" class="lucide lucide-sliders-horizontal" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <line x1="21" x2="14" y1="4" y2="4" /> <line x1="10" x2="3" y1="4" y2="4" /> <line x1="21" x2="12" y1="12" y2="12" /> <line x1="8" x2="3" y1="12" y2="12" /> <line x1="21" x2="16" y1="20" y2="20" /> <line x1="12" x2="3" y1="20" y2="20" /> <line x1="14" x2="14" y1="2" y2="6" /> <line x1="8" x2="8" y1="10" y2="14" /> <line x1="16" x2="16" y1="18" y2="22" /> </svg>','<svg aria-hidden="true" class="lucide lucide-sparkles" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" /> <path d="M20 3v4" /> <path d="M22 5h-4" /> <path d="M4 17v2" /> <path d="M5 18H3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-crosshair" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <line x1="22" x2="18" y1="12" y2="12" /> <line x1="6" x2="2" y1="12" y2="12" /> <line x1="12" x2="12" y1="6" y2="2" /> <line x1="12" x2="12" y1="22" y2="18" /> </svg>','<svg aria-hidden="true" class="lucide lucide-droplets" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" /> <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97" /> </svg>','<svg aria-hidden="true" class="lucide lucide-focus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="3" /> <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> </svg>','<svg aria-hidden="true" class="lucide lucide-chart-line" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="m19 9-5 5-4-4-3 3" /> </svg>','<svg aria-hidden="true" class="lucide lucide-circle-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="m9 12 2 2 4-4" /> </svg>','<svg aria-hidden="true" class="lucide lucide-search-code" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="m13 13.5 2-2.5-2-2.5" /> <path d="m21 21-4.3-4.3" /> <path d="M9 8.5 7 11l2 2.5" /> <circle cx="11" cy="11" r="8" /> </svg>','<svg aria-hidden="true" class="lucide lucide-cable" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1" /> <path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9" /> <path d="M21 21v-2h-4" /> <path d="M3 5h4V3" /> <path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3" /> </svg>'];
+    this.practice=practice;this.protect=protect;
+    this.modal.classList.toggle('practice',practice);
     this.modal.dataset.kind=def.id;
-    document.getElementById('taskIcon').innerHTML=icons[MINIGAMES.indexOf(def)];
-    document.getElementById('station').textContent='機台 0'+station+'   /   異常排除';
+    this.modal.firstElementChild.style.zoom=1;
+    document.getElementById('taskIcon').textContent=String(MINIGAMES.indexOf(def)+1).padStart(2,'0');
+    document.getElementById('station').textContent=practice?'新人認證': '機台 0'+station+'   /   異常排除';
     document.getElementById('taskFeedback').hidden=true;
     this.titleEl.textContent = def.name;
     this.descEl.textContent = '';
@@ -79,12 +82,14 @@ export class MinigameManager {
     const isAutoId = Array.isArray(skill.autoPassIds) && skill.autoPassIds.includes(def.id);
     const isRandAuto = (Number(skill.randomAutoPassRate) || 0) > 0 && Math.random() < skill.randomAutoPassRate;
 
-    if (isAutoId || isRandAuto) {
-      this.descEl.textContent = '偵測到超速阿程被動發動！';
+    if (!practice&&(isAutoId || isRandAuto)) {
+      const name=skill.autoName||'超速阿程';
+      this.descEl.textContent = name+'發動！';
+      this.achengFxEl.textContent = '⚡ '+name+' · 自動通過';
       this.achengFxEl.classList.remove('hidden');
       audio.playSfx('acheng');
       this._setTimeout(() => {
-        this._finish({ success: true, autoPassed: true, reason: '超速阿程秒解' });
+        this._finish({ success: true, autoPassed: true, reason: name+'秒解' });
       }, 560);
       return;
     }
@@ -96,7 +101,7 @@ export class MinigameManager {
       addCleanup: (fn) => { this.cleanups.push(fn); },
       setTimeout: (fn, ms) => this._setTimeout(fn, ms),
       penalize: (sec = 0.6) => {
-        this.remainingTime = Math.max(0.05, this.remainingTime - sec);
+        if(!practice)this.remainingTime = Math.max(0.05, this.remainingTime - sec);
         audio.playSfx('fail');
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.stageEl.animate([{translate:'-5px'},{translate:'5px'},{translate:'-3px'},{translate:'0px'}],190);
         this.stageEl.style.borderColor = '#ef4444';
@@ -108,7 +113,7 @@ export class MinigameManager {
       fail: (reason = '操作失誤', eggType = null) => this._finish({ success: false, reason, eggType })
     };
 
-    const builder = BUILDERS[def.id] || BUILDERS.dry_pump;
+    const builder = tasks[def.id] || BUILDERS[def.id] || BUILDERS.dry_pump;
     builder(ctx);
     const fit=()=>{
       const box=this.modal.firstElementChild;box.style.zoom=1;
@@ -116,6 +121,7 @@ export class MinigameManager {
     };
     fit();window.addEventListener('resize',fit);ctx.addCleanup(()=>window.removeEventListener('resize',fit));
 
+    if(practice)return;
     this.lastTs = performance.now();
     const tick = (ts) => {
       if (!this.active || this.finished) return;
@@ -135,6 +141,7 @@ export class MinigameManager {
   }
 
   _renderTimer() {
+    if(this.practice){this.timerTextEl.textContent='練習';this.modal.classList.remove('urgent');return}
     if (this.timerTextEl) {
       this.timerTextEl.textContent = `${Math.max(0, this.remainingTime).toFixed(1)}s`;
     }
@@ -157,9 +164,11 @@ export class MinigameManager {
     const cb = this.onComplete;
     const remain = this.remainingTime;
     this._teardown();
+    if(this.practice){cb({success:result.success,reason:result.success?'通過':'請重新練習，注意操作範圍與提示。'});return}
+    if(this.protect&&!result.success){cb({...result,remainingTime:remain});return}
     const el=document.getElementById('taskFeedback');
     clearTimeout(this.feedbackTimer);el.hidden=false;el.className=result.success?'pass':'miss';
-    el.textContent=result.success?'✦  ✓ 排除成功  ✦':'✕  '+result.reason;
+    el.textContent=result.success?'✓ 排除成功':'✕  '+result.reason;
     this.feedbackTimer=setTimeout(()=>el.hidden=true,900);
     cb({ ...result, remainingTime: remain });
   }

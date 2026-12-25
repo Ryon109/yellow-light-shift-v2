@@ -1,7 +1,8 @@
+import {fixtures} from './air.js';
 import {relic} from './booth.js';
 import {getSave} from './storage.js';
 // Dream-only geometry. The observation windows are flat, opaque wall panels.
-const obstacles=[[-6.8,-5.0,-1,.1],[-4.25,-3.25,-1,.1],[1.4,2.34,-1,.1],[3,4.35,-.12,1.01],[-4.78,-3.76,.31,1.37],[5.18,6.99,-1,.76],[-6.55,-4.18,3.28,5],[3.77,7,3.45,5],[5.6,7,2.25,3.45]];
+const obstacles=[[-6.8,-5.0,-1,.1],[-4.25,-3.25,-1,.1],[1.4,2.34,-1,.1],[3,4.35,-.12,1.01],[-4.78,-3.76,.31,1.37],[5.18,6.99,-1,.76],[-6.55,-4.18,3.28,5],[3.77,7,3.45,5],[5.99,7,2.25,3.45]];
 export function solid(x,z,r=.22){
  return x< -6.84+r||x>6.84-r||z<-.98+r||z>4.87-r||obstacles.some(([l,h,a,b])=>x>l-r&&x<h+r&&z>a-r&&z<b+r);
 }
@@ -98,6 +99,7 @@ export function installNight(v,T,room){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();return geo;
  }
  const cool=mat.clone();cool.emissive.setHex(0x001c50);const templates={foup:model('foup'),pod:model('pod'),box:model('box')};
+ const fixturesTick=fixtures(v,T,world);
  const props=[],cases=[];
  function add(x,z,type){
   const mesh=new T.Mesh(templates[type],type==="pod"?cool:mat);world.add(mesh);
@@ -108,12 +110,12 @@ export function installNight(v,T,room){
  for(const [i,z] of [.37,1.57,2.64,4.09].entries()){
   for(let j=0;j<12;j++){
    const x=-6.05+j*1.09+(i%2)*.24;
-   if(solid(x,z,.37)||Math.hypot(x,z-1.4)<.82||Math.hypot(x-4.5,z-3)<1.05||Math.hypot(x+5.4,z-2.93)<1||Math.abs(x)<.65&&z>3)continue;
+   if(Math.hypot(x+1.65,z-1.93)<.83||Math.hypot(x+6.65,z-1.79)<.89||solid(x,z,.37)||Math.hypot(x,z-1.4)<.82||Math.hypot(x-4.5,z-3)<1.05||Math.hypot(x+5.4,z-2.93)<1||Math.abs(x)<.65&&z>3)continue;
    add(x,z,(i+j)%2?'pod':'foup');
   }
  }
  add(-.85,3.33,'box');add(2.55,3.34,'box');
- for(const [type,x,z] of [['machine',-2,-1],['machine',3.5,-1],['chair',4.5,2.98],['chair',-5.4,2.93],['emo',-.5,-1]])props.push({type,x,z});
+ for(const [type,x,z] of [['machine',-2,-1],['machine',3.5,-1],['chair',4.5,2.98],['chair',5.65,2.98],['chair',-5.4,2.93],['emo',-.5,-1]])props.push({type,x,z});
  const finds=[];
  for(const [type,x,z] of [['report',-4.56,2.98],['light',5.97,1.18]]){
   const mesh=relic(type);
@@ -142,6 +144,8 @@ export function installNight(v,T,room){
   }
  }
  v.night={world,props,reset(){
+   v.gateOpening=v.caught=false;
+   Object.assign(v.ohtState,{x:-6,dir:1,phase:'cruise',pauseTimer:0,cableLen:0,tried:false});fixturesTick(0);
    finds.forEach(p=>{p.taken=Boolean(getSave().achievements[p.id]);p.mesh.visible=p.ring.visible=!p.taken});
    cases.forEach(restore);debris.forEach(o=>o.visible=false);v.first=false;v.heading=.46;v.pitch=-.39;v.hits=0;v.shock=0},
  hit(p,dx,dz){
@@ -150,7 +154,7 @@ export function installNight(v,T,room){
   v.shock=.13;v.hits++;v.spawnSparks(p.x,.45,p.z,9,0xffcf48);
   return {droppedFood:food};
  },
- tick(dt){
+ tick(dt){fixturesTick(dt);
   for(const p of finds)if(!p.taken){
    p.mesh.position.set(p.x,.46+.056*Math.sin(v.time*3),p.z);
    p.mesh.rotation.set(-.25,.55*Math.sin(v.time*1.6),p.type==='light'?.72:-.11);

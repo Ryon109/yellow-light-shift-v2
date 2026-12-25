@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v5.2.0';
+export const APP_VERSION = 'v0.62';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -38,9 +38,9 @@ export const COPY = {
 };
 
 export const GRADES = [
-  { grade: 'O',  min: 16000, label: '頂天考績！黃光守護神' },
-  { grade: 'S+', min: 12000, label: '紅人等級，分紅可期' },
-  { grade: 'S',  min: 8000,  label: '穩健下哨，標準表現' },
+  { grade: 'O',  min: 60000, label: '頂天考績！黃光守護神' },
+  { grade: 'S+', min: 30000, label: '紅人等級，分紅可期' },
+  { grade: 'S',  min: 12000,  label: '穩健下哨，標準表現' },
   { grade: 'S-', min: 4000,  label: '勉強撐過，明天繼續' },
   { grade: 'I',  min: 0,     label: '考績亮紅燈，需再檢討' }
 ];
@@ -184,7 +184,7 @@ export const CHARACTERS = [
     voiceType: 'bark_high',
     skillName: '超速阿程',
     getSkillStats(stars = 1) {
-      const randomPassPct = (stars - 1) * 5;
+      const randomPassPct = (stars - 1) * 4;
       const extra = randomPassPct > 0 ? `；其他關卡 ${randomPassPct}% 機率秒過` : '';
       return {
         autoPassIds: ['ovl_adjust', 'filter_wafer'],
@@ -248,6 +248,42 @@ export const CHARACTERS = [
       '好想睡覺喔...對啊對啊。',
       '沒事啦，重開治百病。'
     ]
+  },
+  {
+    id:'atu', name:'凸槌阿塗', species:'資深值班員',modelType:'veteran',furColor:'#efbd96',earColor:'#726567',
+    defaultUnlocked:false,voiceType:'yawn',skillName:'年資很深而已',
+    getSkillStats(){return {text:'沒有特殊能力，年資很深而已。'}},
+    quotes:['阿塗在這裡的時候，這台還沒搬進來咧。','阿塗記得是按這顆……欸，等一下！','問阿塗喔？阿塗年資很深而已啦。','阿塗剛剛有存檔……有吧？','阿塗沒有凸槌，是它換位置了。']
+  },
+  {
+    id:'dakoa',name:'大摳仔',species:'資深值班員',modelType:'dispatcher',furColor:'#efb289',earColor:'#3b3034',
+    defaultUnlocked:false,voiceType:'yawn',skillName:'這個叫 MAE 做',
+    getSkillStats(){return {startMae:1,text:'開場自帶 1 個 Call MAE。'}},
+    quotes:['這個叫 MAE 做就好。','MAE 喔？順路過來一下，對，還是我。','不是我不修，是 MAE 比較熟。','這個我知道怎麼處理。電話拿來。','你先不要動，我剛剛有叫 MAE 了。']
+  },
+  {
+    id:'ada',name:'雷包新人阿達',species:'馬爾濟斯',modelType:'maltese',furColor:'#fffaf2',earColor:'#efe4d7',
+    defaultUnlocked:false,voiceType:'bark_high',skillName:'新人光環',
+    getSkillStats(){return {shield:1,text:'每班抵銷首次小關卡失敗，不加分。'}},
+    quotes:['學長，我可以再問最後一個問題嗎？','那個……我好像按到兩次。','我有記在筆記本！筆記本呢？','剛剛那個紅燈，本來就有嗎？','學長你先不要下班好不好？']
+  },
+  {
+    id:'alin',name:'阿霖',species:'草帽貓',modelType:'tabby',furColor:'#f3b267',earColor:'#ba6739',
+    defaultUnlocked:false,voiceType:'purr',skillName:'巨集大師',
+    getSkillStats(){return {autoPassIds:['mail','test_setting'],autoName:'巨集大師',text:'寄出支援信、TEST 設定自動通過。'}},
+    quotes:['慢慢來，我陪你看一次。','這封信我幫你寄好了，喝口水吧。','TEST 我寫好巨集了，你下次也可以用。','沒事，第一次大家都會緊張。','你先去吃飯，剩下的我來。']
+  },
+  {
+    id:'ahan',name:'背鍋俠阿翰',species:'柴犬',modelType:'shiba',furColor:'#d47a38',earColor:'#9a481d',
+    defaultUnlocked:false,voiceType:'bark',skillName:'齁阿翰你很誇張ㄝ',
+    getSkillStats(){return {startHeal:2,text:'開場自帶 2 個補血道具。'}},
+    quotes:['齁阿翰你很誇張ㄝ！好啦好啦，我扛！','鍋給我，你去刷餐。','沒事，這班還救得回來！','我肩膀很寬，這點小事交給我。','再一鍋？可以啊，剛好湊一組。']
+  },
+  {
+    id:'yige',name:'義哥',species:'臘腸狗',modelType:'dachshund',furColor:'#8c492d',earColor:'#4e2b25',
+    defaultUnlocked:false,voiceType:'bark_low',skillName:'義哥口頭禪',
+    getSkillStats(){return {text:'沒有特殊能力，齁。'}},
+    quotes:['我跟你講齁，這台要有耐心。','齁，才剛坐下就叫。','你齁，交接要講清楚啦。','這個齁，我昨天就有說了齁。','齁，下班一起去吃麵啦！']
   }
 ];
 
@@ -289,8 +325,14 @@ export const ACCESSORIES = [
   { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑️' },
   { id: 'acc_stool',        name: '折疊小板凳',         slot: 'back',  icon: '🪑' },
   { id: 'acc_tablet_arm',   name: '無塵平板臂夾',       slot: 'hand',  icon: '📟' },
-  { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡' }
-];
+  { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡' },
+ ...[
+ ['bear','奶茶熊吊飾','waist','🐻','N'],['coffee','早班咖啡','hand','☕','N'],['kit','急修手提箱','hand','🧰','N'],
+ ['sprout','新芽小帽','head','🌱','R'],['round','金框圓眼鏡','face','👓','R'],['flower','櫻花胸針','chest','🌸','R'],
+ ['bunny','草莓兔耳帽','head','🐰','SR'],['rocket','雙推進背包','back','🚀','SR'],['crown','金晶皇冠','head','👑','SR'],
+ ['halo','星河光環','head','✨','UR'],['wings','極光羽翼','back','🪽','UR'],['orbit','星軌晶圓','hand','🪐','UR']
+ ].map(([key,name,slot,icon,tier])=>({id:'acc_'+key,name,slot,icon,tier}))
+].map((a,i)=>({...a,tier:a.tier||(a.required||i===19?'SR':[3,4,6,9,10,15,17].includes(i)?'R':'N')})).sort((a,b)=>['UR','SR','R','N'].indexOf(a.tier)-['UR','SR','R','N'].indexOf(b.tier));
 
 export const SLOT_LABELS = {
   head: '頭部',
@@ -355,6 +397,13 @@ export const HELPER_ITEMS = [
 
 /* ==================== 15 款防縮放隨機關卡清單 ==================== */
 export const MINIGAMES = [
+  {id:'ipa',name:'擠 IPA',alarmLabel:'IPA 定量',time:7},
+  {id:'screw',name:'鎖螺絲',alarmLabel:'螺絲鬆動',time:8},
+  {id:'defect',name:'找出 DEFECT',alarmLabel:'晶圓異物',time:7},
+  {id:'chamber',name:'清潔 Chamber',alarmLabel:'腔體髒污',time:8},
+  {id:'mail',name:'寄出支援信',alarmLabel:'待寄信件',time:8},
+  {id:'lamps',name:'比較燈號異常',alarmLabel:'板卡警示',time:5},
+  {id:'leak',name:'找出測漏點',alarmLabel:'管路漏氣',time:6},
   { id: 'dry_pump',         name: 'Dry Pump 排氣',     alarmLabel: 'Dry Pump 異常',   time: 5.0 },
   { id: 'amp_tune',         name: '換 AMP 放大器',     alarmLabel: 'AMP 漂移',        time: 5.0 },
   { id: 'ovl_adjust',       name: 'OVL 調整',          alarmLabel: 'OVL 向量偏移',    time: 5.0 },
@@ -369,11 +418,16 @@ export const MINIGAMES = [
   { id: 'fdc_check',        name: 'FDC 點檢',          alarmLabel: 'FDC Chart 跑掉',  time: 5.0 },
   { id: 'clean_control_25', name: '25 選 5 乾淨控片',  alarmLabel: '需要測機控片',    time: 7.0 },
   { id: 'find_error_code',  name: '異常文字搜尋',      alarmLabel: '尋找 Error Code', time: 5.0 },
-  { id: 'swap_cable',       name: '交換線澄清訊號',    alarmLabel: '訊號線異常',      time: 5.0 }
+  { id: 'swap_cable',       name: '交換線澄清訊號',    alarmLabel: '訊號線異常',      time: 5.0 },
+  {id:'power',name:'Power Cycle',alarmLabel:'電源重啟',time:7},
+  {id:'hold',name:'Hold 住 Issue Lot',alarmLabel:'異常批次',time:10},
+  {id:'zone',name:'圍暫存區',alarmLabel:'物料未隔離',time:9},
+  {id:'brake',name:'維持好 6S',alarmLabel:'工具箱滑動',time:7}
 ];
 
 /* ==================== 22 項分級成就（隱藏成就皆附小提示） ==================== */
 export const ACHIEVEMENTS = [
+ {id:'rookie_all',name:'完成所有新人任務',tier:'入門',reward:200,desc:'完成新人認證的全部 26 關。'},
   // 入門級 (30~50 幣)
   { id: 'play_1',    name: '初次刷卡進場',   tier: '入門', reward: 30,  hidden: false, desc: '累計完成或挑戰 1 場值班' },
   { id: 'play_5',    name: '漸入佳境',       tier: '入門', reward: 40,  hidden: false, desc: '累計遊玩 5 場值班' },
@@ -384,8 +438,8 @@ export const ACHIEVEMENTS = [
   // 進階級 (80~120 幣)
   { id: 'play_10',   name: '老練值班員',     tier: '進階', reward: 80,  hidden: false, desc: '累計遊玩 10 場值班' },
   { id: 'play_20',   name: '黃光常駐戰神',   tier: '進階', reward: 120, hidden: false, desc: '累計遊玩 20 場值班' },
-  { id: 'grade_s',   name: '穩拿考績 S',     tier: '進階', reward: 80,  hidden: false, desc: '標準模式取得考績 S 以上（≥ 8,000 分）' },
-  { id: 'grade_o',   name: '傳說考績 O',     tier: '進階', reward: 120, hidden: false, desc: '標準模式取得考績 O（≥ 16,000 分）' },
+  { id: 'grade_s',   name: '穩拿考績 S',     tier: '進階', reward: 80,  hidden: false, desc: '標準模式取得考績 S 以上（≥ 12,000 分）' },
+  { id: 'grade_o',   name: '傳說考績 O',     tier: '進階', reward: 120, hidden: false, desc: '標準模式取得考績 O（≥ 60,000 分）' },
   { id: 'combo_12',  name: '行雲流水',       tier: '進階', reward: 100, hidden: false, desc: '單局達成 12 連擊 Combo' },
   { id: 'endless_2m',name: '無盡超時加班',   tier: '進階', reward: 100, hidden: false, desc: '無盡模式撐滿 120 秒（2 分鐘）' },
   { id: 'col_10',    name: '裝備控',         tier: '進階', reward: 100, hidden: false, desc: '累計解鎖 10 種以上外觀配件' },
@@ -400,7 +454,13 @@ export const ACHIEVEMENTS = [
   { id: 'egg_damage',    name: '光罩 Damage Mode', tier: '彩蛋', reward: 180, hidden: true, desc: '清光罩時誤點空白處超過 2 次觸發 LONG DOWN', hint: '小提示：清光罩要瞄準污點，亂點乾淨的地方三次會出大事…' },
   { id:'egg_report',name:'學長的檢討書',tier:'彩蛋',reward:160,hidden:true,desc:'在夢境找回學長的檢討書',hint:'夢裡左側的檢查桌旁，好像有張退件單。' },
   { id:'egg_light',name:'學長遺失的手電筒',tier:'彩蛋',reward:160,hidden:true,desc:'在夢境找到學長遺失的手電筒',hint:'夢境右側晶圓盒架旁，地上有道光。' },
-  { id: 'egg_dream_eat', name: '無塵室漢堡夢',     tier: '彩蛋', reward: 200, hidden: true, desc: '在夢境小房間翻物料箱吃掉漢堡，再按 EMO 驚醒', hint: '小提示：在主畫面什麼都不做發呆 10 秒，醒來前先去翻翻箱子…' }
+  { id: 'egg_dream_eat', name: '無塵室漢堡夢',     tier: '彩蛋', reward: 200, hidden: true, desc: '在夢境小房間翻物料箱吃掉漢堡，再按 EMO 驚醒', hint: '小提示：在主畫面什麼都不做發呆 10 秒，醒來前先去翻翻箱子…' },
+ {id:'egg_ipa',name:'ISEP HL 空氣逸散超標',tier:'彩蛋',hidden:true,reward:160,desc:'值班時 IPA 擠太多。',hint:'無塵布真的能吸這麼多嗎？'},
+ {id:'egg_screw',name:'大力出奇蹟',tier:'彩蛋',hidden:true,reward:160,desc:'螺絲滑牙，機台當機。',hint:'綠區之後，再多轉一點？'},
+ {id:'egg_gate',name:'門禁違規',tier:'彩蛋',hidden:true,reward:160,desc:'開啟管制門，直接被送出夢境。',hint:'夢境左牆有一道刷卡門。'},
+ {id:'egg_corner',name:'這是學長偷懶會躲的地方',tier:'彩蛋',hidden:true,reward:160,desc:'找到機台旁的隱密角落。',hint:'夢裡二號機的右側，有人留了杯咖啡。'},
+ {id:'egg_claw',name:'可以把我夾出FAB嗎',tier:'彩蛋',hidden:true,reward:200,desc:'被 OHT 夾出夢境。',hint:'等天車下降時站在發亮的圓圈裡，多試幾次。'},
+ {id:'egg_cert',name:'值班認證通過',tier:'彩蛋',hidden:true,reward:180,desc:'完成全部新人任務，領取值班證。',hint:'新人訓練手冊還有空格嗎？'}
 ];
 
 /* ==================== 干擾彈窗名單 ==================== */

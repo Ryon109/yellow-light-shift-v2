@@ -60,7 +60,9 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   const human=type==='snorlax_human', rhino=type==='rhino', dino=type==='stegosaurus', bull=type==='bulldog', sunny=type==='golden', tw=type==='dog_tw', patch=type==='snoopy_dog';
   const suit=suitDef.hex,trim=suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
   const cream='#fff1d6',ink='#382433',pink='#ff9d99',milk='#fffaf4';
-  const wide=human?1.23:rhino||bull?1.13:1;
+  const senior=type==='veteran',big=type==='dispatcher',fluff=type==='maltese',cat=type==='tabby',shiba=type==='shiba',long=type==='dachshund';
+  const person=senior||big;
+  const wide=big?1.66:senior?1.04:shiba?1.15:human?1.23:rhino||bull?1.13:1;
   function group(parent,x,y,z){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
   const headGroup=group(root,0,1.39,0),torsoGroup=group(root,0,.66,0);
   const palette=new Map();
@@ -108,16 +110,73 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   function leg(side){
     const l=group(root,side*.173*wide,.389,0);
     ball(l,suit,0,-.08,0,.154,.206,.161);
-    ball(l,trim,0,-.18,0,.155,.053,.17);
-    ball(l,trim,0,-.337,.056,.16,.052,.205);
-    ball(l,milk,0,-.266,.052,.168,.114,.213);return l;
+    const knee=l.userData.knee=group(l,0,-.18,0);
+    ball(knee,trim,0,0,0,.155,.053,.17);
+    ball(knee,trim,0,-.157,.056,.16,.052,.205);
+    ball(knee,milk,0,-.086,.052,.168,.114,.213);return l;
   }
   const leftArm=arm(-1),rightArm=arm(1),leftLeg=leg(-1),rightLeg=leg(1);
+  if(big){
+    torsoGroup.scale.set(1,1.23,1.54);torsoGroup.position.y=.705;
+    for(const a of [leftArm,rightArm])a.scale.set(1.3,1.12,1.3);
+    for(const l of [leftLeg,rightLeg]){l.position.x*=1.5;l.scale.x=1.32}
+    headGroup.scale.x=1.13;
+  }
+  if(long){
+    torsoGroup.scale.y=1.18;
+    for(const l of [leftLeg,rightLeg]){l.scale.y=.74;l.position.y=.29}
+    headGroup.scale.set(.94,.92,1.03)
+  }
   h(suit,0,0,-.037,.54,.486,.454);
   h(trim,0,-.022,.145,.501,.424,.336);
   h(fur,0,-.025,.185,.48,.404,.344);
   // Curved hood seam on the reverse.
   thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
+  const ring=(c,x,y,z,r,w)=>{
+    const m=new T.Mesh(new T.TorusGeometry(r,w,8,36),basicMat(T,c));m.position.set(x,y,z);headGroup.add(m);return m
+  };
+  if(person){
+    for(const d of [-1,1]){
+      h(fur,d*.429,-.045,.24,.075,.107,.06);
+      for(let j=0;j<3;j++)h(ear,d*(.318+j*.038),.217-j*.065,.357-j*.017,.073,.096,.058,d*.32);
+      thread(headGroup,ear,[[d*.12,.098,.52],[d*.18,.132,.502],[d*.257,.119,.462]],.017);
+      if(senior){
+        ring('#594435',d*.183,-.013,.541,.124,.009);
+        thread(headGroup,'#ba826a',[[d*.249,-.106,.487],[d*.269,-.119,.468],[d*.295,-.119,.452]],.007);
+      }else h(fur,d*.222,-.155,.411,.166,.124,.084);
+    }
+    if(senior){
+      thread(headGroup,'#594435',[[-.06,0,.544],[0,.021,.554],[.06,0,.544]],.01);
+      for(let j=0;j<3;j++)thread(headGroup,ear,[[-.153+j*.042,.31,.388],[-.11+j*.046,.36,.345],[-.043+j*.039,.363,.332]],.008)
+    }else{
+      for(let i=-3;i<=3;i++)h(ear,i*.089,.282-.006*i*i,.366-i*i*.006,.111,.088,.064,.33);
+      h(ear,.38,-.006,.412,.044,.102,.051);
+      thread(headGroup,ink,[[.399,0,.442],[.38,-.14,.495],[.22,-.188,.523]],.014);
+      h(ink,.211,-.185,.534,.053,.029,.028)
+    }
+  }
+  if(fluff){
+    for(let i=0;i<13;i++){const a=i*Math.PI*2/13;h(fur,.398*Math.cos(a),.331*Math.sin(a)-.016,.298,.115,.112,.103)}
+    h('#87cecd',0,.331,.419,.053,.05,.047);
+    for(const d of [-1,1])h('#4da69f',d*.079,.332,.405,.071,.056,.04,-d*.3);
+    body('#62bd82',-.125,.021,.293,.061,.084,.021,-.42)
+  }
+  if(cat){
+    if(!equippedAccs.head){
+      h('#e2ae50',0,.345,-.009,.667,.054,.537);
+      h('#f4ca78',0,.438,-.045,.407,.146,.363);
+      for(let j=0;j<4;j++){const m=ring(j<2?'#2c8583':'#cca458',0,.39+j*.042,-.045,.413-j*j*.012,.022);m.rotation.x=1.57;m.scale.y=.9}
+      h('#f9e5ac',.24,.423,.249,.061,.061,.04)
+    }
+    for(let i=-1;i<=1;i++)h(ear,i*.096,.246+Math.abs(i)*.016,.435,.032,.085,.021,-i*.2);
+    thread(torsoGroup,fur,[[.01,-.14,-.3],[.46,-.19,-.38],[.52,.24,-.36],[.377,.171,-.32]],.057)
+  }
+  if(shiba){
+    const curl=new T.Mesh(new T.TorusGeometry(.158,.079,12,26,5.5),cloth(fur));
+    curl.position.set(.19,-.04,-.358);torsoGroup.add(curl);
+    body(cream,.31,-.133,-.366,.086,.091,.08);
+    body('#d0643a',0,.257,.002,.378,.053,.287)
+  }
   if(dino){
     for(let i=0;i<4;i++)h(ear,0,.46-i*i*.05,-.015-i*.142,.089,.129,.115);
     body(fur,0,-.215,-.38,.14,.12,.3);
@@ -126,16 +185,33 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     for(let i=-2;i<=2;i++)h(ear,i*.117,.274-Math.abs(i)*.021,.366-Math.abs(i)*.026,.106,.093,.075,.37);
   }
   for(const side of [-1,1]){
-    if(tw||rhino||bull){
+    if(shiba||cat){
+      const a=cat?.4:.36;
+      const e=new T.Mesh(new T.ConeGeometry(.157,cat?.298:.354,16),cloth(fur));
+      e.position.set(side*a,cat?.287:.37,.176);e.rotation.z=-side*.36;headGroup.add(e);
+      h(cat?'#f7aba2':'#9c4831',side*a,.301,.271,.078,cat?.101:.127,.032,-side*.38);
+      if(shiba){
+        h(cream,side*.194,.122,.487,.064,.03,.018,side*.39);
+        h(cream,side*.211,-.188,.417,.178,.124,.083,side*.42)
+      }else for(let i=0;i<2;i++)thread(headGroup,ink,[[side*.219,-.099-i*.036,.528],[side*.354,-.103-i*.053,.465],[side*.503,-.058-i*.088,.39]],.006);
+    }else if(fluff){
+      for(let i=0;i<4;i++)h(ear,side*(.441+.049*Math.sin(i)),.089-i*.11,.189,.136,.148,.139);
+    }else if(long){
+      h(ear,side*.463,-.067,.18,.161,.361,.147,side*.183);
+      h('#c68857',side*.191,.109,.486,.06,.032,.018);
+    }else if(tw||rhino||bull){
       h(ear,side*.363,.316,.045,.131,tw?.245:.152,.119,-side*.47);
       h(pink,side*.363,.338,.134,.075,tw?.151:.088,.037,-side*.47);
-    }else if(!human&&!dino){
+    }else if(!person&&!human&&!dino){
       h(ear,side*.481,sunny?-.035:.042,.17,sunny?.166:.143,sunny?.325:.26,.149,side*.26);
       if(sunny)h(ear,side*.524,-.195,.2,.14,.155,.137);
     }
     if(dino)h('#9bd091',side*.315,.189,.275,.047,.042,.028);
     if(patch&&side<0)h('#464152',-.199,.017,.476,.129,.145,.046);
-    if(human){
+    if(person){
+      if(big)thread(headGroup,ink,[[side*.123,.004,.528],[side*.18,.042,.516],[side*.238,.007,.498]],.013);
+      else h(ink,side*.18,.002,.507,.031,.041,.02,0,true);
+    }else if(human){
       thread(headGroup,ink,[[side*.119,.003,.525],[side*.192,-.021,.509],[side*.24,.003,.49]],.014);
     }else{
       const z=patch&&side<0?.522:.502;
@@ -145,7 +221,14 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     }
     h(pink,side*.284,-.093,.449,.072,.036,.019,0,true).rotation.y=side*.45;
   }
-  if(human){
+  if(person){
+    h('#dd8966',0,-.068,.539,big?.056:.045,.036,.037);
+    thread(headGroup,ink,[[-.091,-.144,.512],[0,big?-.187:-.156,.512],[.091,-.144,.512]],.011)
+  }else if(long){
+    h('#dfa271',0,-.111,.598,.163,.115,.205);
+    h(ink,0,-.08,.778,.087,.052,.051,0,true);
+    h('#fc9389',0,-.216,.665,.039,.064,.029)
+  }else if(human){
     h('#ee9381',0,-.063,.529,.026,.019,.012);
     h(ink,0,-.136,.52,.034,.042,.014);
   }else if(dino||rhino){
@@ -155,9 +238,9 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     thread(headGroup,ink,[[-.062,-.154,.604],[0,-.18,.601],[.062,-.154,.604]]);
   }else{
     for(const side of [-1,1])h(cream,side*.056,-.114,.517,bull?.136:.107,bull?.11:.087,.079);
-    h(ink,0,-.071,.6,patch?.081:.057,.04,.035,0,true);
+    h(cat?'#aa5557':ink,0,-.071,.6,patch?.081:.057,.04,.035,0,true);
     thread(headGroup,ink,[[-.077,-.131,.596],[-.045,-.148,.596],[0,-.12,.596],[.045,-.148,.596],[.077,-.131,.596]],.009);
-    if(sunny||bull)h('#ec7c85',0,-.166,.58,.032,.046,.013);
+    if(sunny||bull||shiba||fluff)h('#ec7c85',0,-.166,.58,.032,.046,.013);
     if(bull)for(const side of [-1,1])h(milk,side*.107,-.179,.567,.023,.034,.02);
   }
   const anchors={
@@ -165,13 +248,17 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     chest:group(torsoGroup,-.14*wide,.059,.287),back:group(torsoGroup,0,0,-.296),
     waist:group(torsoGroup,.308*wide,-.175,.147),hand:group(rightArm,0,-.351,.166)
   };
+  if(long)anchors.face.position.z=.692;
+  if(big)anchors.chest.scale.z=.67;
   anchors.head.scale.setScalar(1.25);anchors.face.scale.setScalar(1.27);
   // 掛載已裝備配件
+  const effects=[];
   Object.values(equippedAccs || {}).forEach(accId => {
     if (!accId) return;
     const accDef = ACCESSORIES.find(a => a.id === accId);
     if (!accDef || !anchors[accDef.slot]) return;
     const accMesh = buildAccessoryMesh(THREE, accDef.id);
+    if(accMesh?.userData.pulse)effects.push(accMesh.userData.pulse);
     if (accMesh) anchors[accDef.slot].add(accMesh);
   });
 
@@ -181,7 +268,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     charId: charDef.id,
     suitHex: suitDef.hex,
     furColor: charDef.furColor,
-    animRefs: { leftLeg, rightLeg, leftArm, rightArm, head: headGroup }
+    effects,animRefs: { leftLeg, rightLeg, leftArm, rightArm, head: headGroup }
   };
 
   return root;
@@ -199,299 +286,7 @@ function nap(T){
   }
   pile=new T.CanvasTexture(c);return pile;
 }
-function buildAccessoryMesh(THREE, accId) {
-  const g = new THREE.Group();
-
-  switch (accId) {
-    // --- 指定必備 3 種 ---
-    case 'acc_snorlax_hood': { // 卡比獸風格連帽 (head)
-      const teal = mat(THREE, 0x1e5c6b);
-      const cream = mat(THREE, 0xfef3c7);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.28, 0.64), teal);
-      cap.position.y = -0.02;
-      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.07, 0.14), cream);
-      brim.position.set(0, -0.1, 0.3);
-      [-0.26, 0.26].forEach(x => {
-        const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 4), teal);
-        ear.position.set(x, 0.2, 0.06);
-        g.add(ear);
-      });
-      g.add(cap, brim);
-      break;
-    }
-
-    case 'acc_duty_phone': { // 值班機 (waist)
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.24, 0.07), mat(THREE, 0x111827));
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.1), basicMat(THREE, 0x38bdf8));
-      scr.position.set(0, 0.04, 0.038);
-      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 5), mat(THREE, 0xfacc15));
-      ant.position.set(0.03, 0.19, 0);
-      g.add(body, scr, ant);
-      break;
-    }
-
-    case 'acc_wafer_12': { // 12吋反光晶圓 (hand)
-      const waferTex = makePixelTex(THREE, 64, 64, (ctx, w, h) => {
-        const gr = ctx.createLinearGradient(0, 0, w, h);
-        gr.addColorStop(0, '#38bdf8');
-        gr.addColorStop(0.5, '#c084fc');
-        gr.addColorStop(1, '#34d399');
-        ctx.fillStyle = gr;
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-        for (let i = 8; i < w; i += 8) {
-          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, h); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(w, i); ctx.stroke();
-        }
-      });
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.32, 0.025, 16),
-        new THREE.MeshBasicMaterial({ map: waferTex })
-      );
-      disc.rotation.x = Math.PI * 0.45;
-      disc.position.set(0.08, 0, 0.12);
-      g.add(disc);
-      break;
-    }
-
-    // --- 科技業／Fab 配備 20 種 ---
-    case 'acc_guaiguai_bag': { // 綠色乖乖背包 (back)
-      const ggTex = makePixelTex(THREE, 64, 80, (ctx, w, h) => {
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(6, 10, w - 12, 56);
-        ctx.fillStyle = '#14532d';
-        ctx.font = 'bold 20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('乖乖', w / 2, 46);
-      });
-      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.22), new THREE.MeshBasicMaterial({ map: ggTex }));
-      pack.position.set(0, 0.04, -0.12);
-      g.add(pack);
-      break;
-    }
-
-    case 'acc_laser_goggle': { // 雷射防護目鏡 (face)
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.1), mat(THREE, 0x1e293b));
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.11, 0.11), basicMat(THREE, 0x22c55e, { transparent: true, opacity: 0.78 }));
-      g.position.set(0, 0.04, 0.02);
-      g.add(frame, lens);
-      break;
-    }
-
-    case 'acc_led_headlamp': { // 無塵室 LED 頭燈 (head)
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.62), mat(THREE, 0x334155));
-      band.position.y = -0.14;
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.12), mat(THREE, 0xfacc15));
-      lamp.position.set(0, -0.12, 0.32);
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.04), basicMat(THREE, 0xfef9c3));
-      beam.position.set(0, -0.12, 0.39);
-      g.add(band, lamp, beam);
-      break;
-    }
-
-    case 'acc_radio_set': { // 雙天線無線電＋耳麥 (head)
-      const arc = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.1), mat(THREE, 0x1f2937));
-      arc.position.y = 0.06;
-      [-0.36, 0.36].forEach(x => {
-        const cup = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 0.16), mat(THREE, 0x0f172a));
-        cup.position.set(x, -0.24, 0.02);
-        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.42, 5), mat(THREE, 0xf59e0b));
-        ant.position.set(x * 0.75, 0.26, -0.05);
-        g.add(cup, ant);
-      });
-      const mic = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.03), mat(THREE, 0x111827));
-      mic.position.set(0.22, -0.34, 0.22);
-      g.add(arc, mic);
-      break;
-    }
-
-    case 'acc_dual_badge': { // 識別證雙卡套 (chest)
-      const c1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.19, 0.025), basicMat(THREE, 0xfef08a));
-      const c2 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.19, 0.025), basicMat(THREE, 0x38bdf8));
-      c2.position.set(0.08, -0.04, 0.02);
-      g.add(c1, c2);
-      break;
-    }
-
-    case 'acc_esd_strap': { // 防靜電捲線手環 (hand)
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.07, 10), mat(THREE, 0x0284c7));
-      band.position.set(0, 0.09, -0.08);
-      const cord = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 5, 10), mat(THREE, 0xfacc15));
-      cord.position.set(0.08, -0.02, -0.06);
-      g.add(band, cord);
-      break;
-    }
-
-    case 'acc_mini_foup': { // 迷你 FOUP 背包 (back)
-      const box = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.42, 0.34), mat(THREE, 0xe2e8f0));
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.24), basicMat(THREE, 0x38bdf8));
-      win.position.set(0, 0, -0.175);
-      win.rotation.y = Math.PI;
-      const topH = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.08), mat(THREE, 0xfacc15));
-      topH.position.y = 0.24;
-      g.position.z = -0.16;
-      g.add(box, win, topH);
-      break;
-    }
-
-    case 'acc_reticle_pod': { // 光罩提箱（Pod） (hand)
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.18), mat(THREE, 0x1e293b));
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.2), mat(THREE, 0xf59e0b));
-      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.04), mat(THREE, 0x94a3b8));
-      handle.position.y = 0.17;
-      g.position.set(0.05, -0.12, 0.06);
-      g.add(pod, trim, handle);
-      break;
-    }
-
-    case 'acc_loto_lock': { // LOTO 紅鎖掛牌 (chest)
-      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.06), mat(THREE, 0xdc2626));
-      const shackle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 5, 8, Math.PI), mat(THREE, 0xe2e8f0));
-      shackle.position.y = 0.07;
-      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, 0.015), basicMat(THREE, 0xfef08a));
-      tag.position.set(0.1, -0.05, 0.01);
-      g.add(lock, shackle, tag);
-      break;
-    }
-
-    case 'acc_clean_note': { // 無塵紙筆記本＋筆 (hand)
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.04), basicMat(THREE, 0xe0f2fe));
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.26, 6), mat(THREE, 0x2563eb));
-      pen.rotation.z = 0.35;
-      pen.position.set(0.06, 0.02, 0.04);
-      g.position.set(0.06, 0, 0.08);
-      g.add(pad, pen);
-      break;
-    }
-
-    case 'acc_barcode_gun': { // 手持條碼掃描槍 (hand)
-      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.2, 0.08), mat(THREE, 0x1f2937));
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.24), mat(THREE, 0xf59e0b));
-      head.position.set(0, 0.1, 0.08);
-      const laser = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.28), basicMat(THREE, 0xef4444));
-      laser.position.set(0, 0.1, 0.32);
-      g.position.set(0.02, -0.04, 0.08);
-      g.add(grip, head, laser);
-      break;
-    }
-
-    case 'acc_tool_belt': { // 工具腰帶 (waist)
-      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.16), mat(THREE, 0x78350f));
-      const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, 0.04), mat(THREE, 0xcbd5e1));
-      wrench.position.set(0.05, 0.1, 0.02);
-      g.add(pouch, wrench);
-      break;
-    }
-
-    case 'acc_earmuffs': { // 抗噪工程耳罩 (head)
-      const band = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.07, 0.12), mat(THREE, 0x111827));
-      band.position.y = 0.06;
-      [-0.38, 0.38].forEach(x => {
-        const muff = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 8), mat(THREE, 0xeab308));
-        muff.rotation.z = Math.PI / 2;
-        muff.position.set(x, -0.24, 0.02);
-        g.add(muff);
-      });
-      g.add(band);
-      break;
-    }
-
-    case 'acc_respirator': { // 防毒半面罩 (face)
-      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.16), mat(THREE, 0x334155));
-      mask.position.set(0, -0.14, 0.04);
-      [-0.17, 0.17].forEach(x => {
-        const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.09, 8), mat(THREE, 0xf472b6));
-        filter.rotation.z = Math.PI / 2;
-        filter.position.set(x, -0.14, 0.06);
-        g.add(filter);
-      });
-      g.add(mask);
-      break;
-    }
-
-    case 'acc_talisman': { // 「機台乖乖」黃符 (head)
-      const talTex = makePixelTex(THREE, 48, 96, (ctx, w, h) => {
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(0, 0, w, h);
-        ctx.strokeStyle = '#dc2626';
-        ctx.lineWidth = 4;
-        ctx.strokeRect(3, 3, w - 6, h - 6);
-        ctx.fillStyle = '#dc2626';
-        ctx.font = 'bold 18px sans-serif';
-        ctx.textAlign = 'center';
-        ['機', '台', '乖', '乖'].forEach((ch, idx) => ctx.fillText(ch, w / 2, 24 + idx * 20));
-      });
-      const paper = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.02), new THREE.MeshBasicMaterial({ map: talTex }));
-      paper.position.set(0, -0.06, 0.33);
-      g.add(paper);
-      break;
-    }
-
-    case 'acc_tumbler': { // 超大容量冰霸杯 (hand)
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.085, 0.32, 10), mat(THREE, 0x94a3b8));
-      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.04, 10), mat(THREE, 0x1e293b));
-      lid.position.y = 0.17;
-      const straw = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.14, 6), mat(THREE, 0xfacc15));
-      straw.position.set(0.02, 0.25, 0);
-      g.position.set(0.04, 0.02, 0.06);
-      g.add(cup, lid, straw);
-      break;
-    }
-
-    case 'acc_energy_helm': { // 雙罐能量飲頭盔 (head)
-      const dome = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.24, 10), mat(THREE, 0xef4444));
-      [-0.36, 0.36].forEach(x => {
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8), mat(THREE, 0x22c55e));
-        can.position.set(x, 0.04, 0);
-        g.add(can);
-      });
-      const tube = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.025), basicMat(THREE, 0xfef08a));
-      tube.position.set(0, -0.08, 0.32);
-      g.add(dome, tube);
-      break;
-    }
-
-    case 'acc_stool': { // 折疊小板凳 (back)
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.07), mat(THREE, 0x2563eb));
-      const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.05), mat(THREE, 0xcbd5e1));
-      leg1.position.set(-0.15, -0.12, -0.04);
-      const leg2 = leg1.clone();
-      leg2.position.x = 0.15;
-      g.position.z = -0.1;
-      g.add(seat, leg1, leg2);
-      break;
-    }
-
-    case 'acc_tablet_arm': { // 無塵平板臂夾 (hand)
-      const tablet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.03), mat(THREE, 0x1e293b));
-      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.16), basicMat(THREE, 0x38bdf8));
-      scr.position.z = 0.018;
-      g.position.set(0.08, 0.1, 0.06);
-      g.rotation.y = 0.5;
-      g.add(tablet, scr);
-      break;
-    }
-
-    case 'acc_multimeter': { // 三用電錶掛件 (waist)
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 0.08), mat(THREE, 0xfacc15));
-      const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.06), basicMat(THREE, 0x86efac));
-      lcd.position.set(0, 0.05, 0.045);
-      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 8), mat(THREE, 0x1e293b));
-      dial.rotation.x = Math.PI / 2;
-      dial.position.set(0, -0.04, 0.045);
-      g.add(body, lcd, dial);
-      break;
-    }
-
-    default:
-      return null;
-  }
-
-  return g;
-}
-
+import {buildAccessoryMesh} from './gear.js';
 /* ==================== 3. 360° 換裝轉盤控制器 ==================== */
 export class WardrobeController {
   constructor({ scene, onChange } = {}) {
@@ -516,7 +311,7 @@ export class WardrobeController {
     this._onTabClick = (e) => {
       const btn = e.target.closest('.tab-btn');
       if (!btn || !btn.dataset.wtab) return;
-      this.activeTab = btn.dataset.wtab;
+      this.clearPreview();this.activeTab = btn.dataset.wtab;
       this.tabsEl.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
       audio.playSfx('click');
       this.renderGrid();
@@ -561,7 +356,11 @@ export class WardrobeController {
     this.renderGrid();
   }
 
+  clearPreview(){
+    if(this.preview){this.preview=false;this.refreshSceneCharacter();this.renderCharBanner()}
+  }
   close() {
+    this.clearPreview();
     if (!this.modal) return;
     this.modal.classList.add('hidden');
     if (this.scene) this.scene.setMode('home');
@@ -597,7 +396,7 @@ export class WardrobeController {
     this.gridEl.innerHTML = '';
 
     if (this.activeTab === 'chars') {
-      CHARACTERS.forEach(c => {
+      [...CHARACTERS.slice(8),...CHARACTERS.slice(0,8)].forEach(c => {
         const stars = s.unlockedChars[c.id] || 0;
         const unlocked = stars > 0;
         const equipped = s.selectedChar === c.id;
@@ -606,17 +405,21 @@ export class WardrobeController {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
+        btn.dataset.person=c.id;
         btn.innerHTML = `
           <strong>${c.name}</strong>
           <span class="muted-text">${c.species}</span>
-          <span class="star-text">${unlocked ? renderStars(stars) : '🔒 扭蛋解鎖'}</span>
+          <span class="star-text">${unlocked ? renderStars(stars) : '預覽 · 池 A 解鎖'}</span>
           <small style="font-size:10px;color:#fde68a;line-height:1.25;">${skill.text}</small>
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
-            audio.playSfx('fail');
-            return;
+            this.preview=true;
+            this.scene.setCharacterMesh(buildCharacter3D({charId:c.id,suitId:s.selectedSuit,equippedAccs:s.equippedAccs}));
+            this.charInfoEl.textContent='預覽  ·  '+c.name+'　｜　'+c.skillName+'　'+skill.text;
+            audio.playVoice(c.voiceType);return;
           }
+          this.preview=false;
           s.selectedChar = c.id;
           persistSave();
           audio.playVoice(c.voiceType);
@@ -666,16 +469,20 @@ export class WardrobeController {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
+      btn.dataset.tier=acc.tier;btn.dataset.gear=acc.id;
       btn.innerHTML = `
         <span style="font-size:20px;">${acc.icon}</span>
-        <strong>${acc.name}</strong>
-        <span class="muted-text">${SLOT_LABELS[acc.slot] || acc.slot}｜${unlocked ? (equipped ? '已裝備' : '點擊穿戴') : '🔒 池B解鎖'}</span>
+        <strong><small class="tierMark">${acc.tier}</small> ${acc.name}</strong>
+        <span class="muted-text">${SLOT_LABELS[acc.slot] || acc.slot}｜${unlocked ? (equipped ? '已裝備' : '點擊穿戴') : '試戴'}</span>
       `;
       btn.addEventListener('click', () => {
-        if (!unlocked) {
-          audio.playSfx('fail');
+        if(!unlocked){
+          this.preview=true;
+          this.scene.setCharacterMesh(buildCharacter3D({charId:s.selectedChar,suitId:s.selectedSuit,equippedAccs:{...s.equippedAccs,[acc.slot]:acc.id}}));
+          this.charInfoEl.textContent='試戴中  ·  '+acc.tier+' '+acc.name+'　／　池 B 解鎖';
           return;
         }
+        this.clearPreview();
         if (equipped) {
           delete s.equippedAccs[acc.slot];
         } else {

@@ -618,6 +618,8 @@ export class CleanroomScene {
     }
     if (this.charGroup) {
       this.scene.remove(this.charGroup);
+      const used=new Set();this.charGroup.traverse(o=>{if(o.isMesh){used.add(o.geometry);used.add(o.material)}});
+      used.forEach(v=>v.dispose?.());
     }
     this.charGroup = group;
     if (this.charGroup) {
@@ -630,7 +632,7 @@ export class CleanroomScene {
     this.mode = mode;
     if(this.night){
       if(mode==='dream')this.night.reset();
-      else {this.first=false;if(this.charGroup)this.charGroup.visible=true;}
+      else {this.caught=this.gateOpening=false;this.first=false;if(this.charGroup)this.charGroup.visible=true;}
     }
     if(this.syncBay)this.syncBay();
     if (mode === 'home') {
@@ -883,7 +885,12 @@ export class CleanroomScene {
 
   _updateOHT(dt) {
     const o = this.ohtState;
-    const dropX = this.inBay ? 1.558 : -1.85; // 對應黃光一號 Load Port
+    const dream=this.mode==='dream'&&this.night;
+    if(this.ohtGroup){
+      this.ohtGroup.position.z=dream?1.93:-1.2;this.ohtGroup.position.y=dream?4.28:4.75;
+    }
+    if(this.mode==='wardrobe')this.airTick?.();
+    const dropX = dream?-1.65:this.inBay ? 1.558 : -1.85; // 對應黃光一號 Load Port
 
     if (o.phase === 'cruise') {
       o.x += o.dir * 2.1 * dt;
@@ -893,17 +900,17 @@ export class CleanroomScene {
         o.pauseTimer -= dt;
       } else if (Math.abs(o.x - dropX) < 0.14) {
         o.x = dropX;
-        o.phase = 'lower';
+        o.phase = 'lower';o.tried=false;
         o.hasFoup = true;
       }
     } else if (o.phase === 'lower') {
       o.cableLen += 2.2 * dt;
-      if (o.cableLen >= 3.15) {
-        o.cableLen = 3.15;
+      if (o.cableLen >= (dream?2.59:3.15)) {
+        o.cableLen = dream?2.59:3.15;
         o.phase = 'drop';
         o.pauseTimer = 0.7;
         o.hasFoup = false;
-        this.spawnSparks(dropX, 1.1, -1.2, 6, 0x38bdf8);
+        this.spawnSparks(dropX, 1.1, dream?1.93:-1.2, 6, 0x38bdf8);
       }
     } else if (o.phase === 'drop') {
       o.pauseTimer -= dt;
@@ -920,7 +927,7 @@ export class CleanroomScene {
 
     if (!this.use2D && this.ohtGroup) {
       this.ohtGroup.position.x = o.x;
-      this.ohtPayload.visible = o.hasFoup;
+      this.ohtPayload.visible = !dream&&o.hasFoup;
       if (o.cableLen > 0.05) {
         this.ohtCable.visible = true;
         this.ohtCable.scale.y = o.cableLen;
@@ -981,16 +988,19 @@ export class CleanroomScene {
 
     if (!this.use2D && this.charGroup) {
       const bob = walking ? Math.abs(Math.sin(this.time * 12)) * 0.085 : Math.sin(this.time * 2.6) * 0.03;
-      const sitOffset = this.mode === 'dream' && this._dreamSitting ? -0.25 : 0;
-      this.charGroup.position.set(this.charPos.x, Math.max(0, bob + sitOffset), this.charPos.z);
+      const sitOffset = this.mode === 'dream' && this._dreamSitting ? .64 : 0;
+      this.charGroup.position.set(this.charPos.x, this.caught?Math.max(0,2.59-this.ohtState.cableLen):sitOffset||Math.max(0,bob), this.charPos.z);
       this.charGroup.rotation.y = this.charPos.yaw;
 
       // 驅動角色肢體（若 chars.js 有掛載 animRefs）
+      this.charGroup.userData.effects?.forEach(effect=>effect(this.time));
       const refs = this.charGroup.userData.animRefs;
       if (refs) {
         const swing = walking ? Math.sin(this.time * 12) * 0.65 : 0;
-        if (refs.leftLeg) refs.leftLeg.rotation.x = swing;
-        if (refs.rightLeg) refs.rightLeg.rotation.x = -swing;
+        for(const [leg,step] of [[refs.leftLeg,swing],[refs.rightLeg,-swing]])if(leg){
+          leg.rotation.x=sitOffset?-1.52:step;
+          if(leg.userData.knee)leg.userData.knee.rotation.x=sitOffset?1.52:0;
+        }
         if (refs.leftArm) refs.leftArm.rotation.x = waving ? -1.4 + Math.sin(this.time * 14) * 0.45 : -swing * 0.7;
         if (refs.rightArm) refs.rightArm.rotation.x = waving ? -1.6 + Math.cos(this.time * 14) * 0.45 : swing * 0.7;
         if (refs.head) {
@@ -1045,6 +1055,8 @@ export class CleanroomScene {
     const cam=this.camera, fov=night?(this.first?(cam.aspect<.8?90:74):(cam.aspect<.8?81:62)):48;
     if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
     if(this.charGroup)this.charGroup.visible=!(night&&this.first);
+    if(night&&this.caught){cam.position.set(-1.65,2.17,4.55);cam.lookAt(-1.65,1.13+this.charGroup.position.y,1.93);return}
+    if(night&&this.gateOpening){cam.position.set(-3.28,1.8,2.52);cam.lookAt(-6.72,1.32,1.79);return}
     if(this.exploded && night){
       cam.position.set(0,2.07,4.35);cam.lookAt(0,1.45,-1.48);return;
     }
@@ -1052,7 +1064,7 @@ export class CleanroomScene {
       const {x,z}=this.charPos,s=Math.sin(this.heading),c=Math.cos(this.heading);
       const shake=this.shock*.23*Math.sin(this.time*95);
       if(this.first){
-        const y=(this._dreamSitting?.72:1.06)+shake+(this._dreamMoving?.025*Math.sin(this.time*12):0);
+        const y=(this._dreamSitting?1.68:1.06)+shake+(this._dreamMoving?.025*Math.sin(this.time*12):0);
         cam.position.set(x,y,z);cam.lookAt(x+s,y+Math.tan(this.pitch),z-c);
       }else{
         let d=3.25;
