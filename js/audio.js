@@ -65,15 +65,21 @@ class AudioManager {
     this._stepIndex = 0;
     this._timerId = null;
     this._unlockBar = null;
+    this.musicVolume = 16;
+    this.effectsVolume = 42;
     this._theme = null;
     this._themeSource = null;
+    this._themeBuffer = null;
+    this._themeLoading = false;
+    this._themeGain = null;
     this._themeFailed = false;
     this._themePending = false;
     this._boundUnlock = this._handleFirstGesture.bind(this);
   }
 
-  init({ muted = false } = {}) {
+  init({ muted = false, musicVolume = 16, effectsVolume = 42 } = {}) {
     this.muted = Boolean(muted);
+    this.setVolumes(musicVolume, effectsVolume);
     this._unlockBar = document.getElementById('audio-unlock-bar');
 
     window.addEventListener('pointerdown', this._boundUnlock, { passive: true });
@@ -100,8 +106,11 @@ class AudioManager {
       this.bgmGain = this.ctx.createGain();
       this.sfxGain = this.ctx.createGain();
 
-      this.bgmGain.gain.value = 0.22;
-      this.sfxGain.gain.value = 0.42;
+      this._themeGain = this.ctx.createGain();
+      this._themeGain.connect(this.masterGain);
+      this._themeGain.gain.value = this.musicVolume / 100;
+      this.bgmGain.gain.value = Math.min(1, .22 * this.musicVolume / 16);
+      this.sfxGain.gain.value = this.effectsVolume / 100;
       this.masterGain.gain.value = this.muted ? 0 : 1;
 
       this.bgmGain.connect(this.masterGain);
@@ -117,43 +126,46 @@ class AudioManager {
 
   _usesTheme() { return !this._themeFailed && (this.currentTrack === 'lobby' || this.currentTrack === 'game'); }
 
+  setVolumes(music, effects) {
+    const clamp = (v, fallback) => Number.isFinite(Number(v)) ? Math.max(0, Math.min(100, Number(v))) : fallback;
+    this.musicVolume = clamp(music, 16);
+    this.effectsVolume = clamp(effects, 42);
+    if (this.ctx && this._themeGain) {
+      const t = this.ctx.currentTime;
+      this._themeGain.gain.setTargetAtTime(this.musicVolume / 100, t, .025);
+      this.bgmGain.gain.setTargetAtTime(Math.min(1, .22 * this.musicVolume / 16), t, .025);
+      this.sfxGain.gain.setTargetAtTime(this.effectsVolume / 100, t, .025);
+    }
+  }
+
+  _stopTheme() {
+    if (this._themeSource) {
+      try { this._themeSource.stop(); this._themeSource.disconnect(); } catch (_) {}
+      this._themeSource = null;
+    }
+  }
+
   _syncTheme() {
-    if (!this._usesTheme() || this.muted) {
-      if (this._theme) this._theme.pause();
+    if (!this._usesTheme() || this.muted) { this._stopTheme(); return; }
+    if (!this._ensureContext() || this.ctx.state !== 'running') return;
+    if (this._themeSource) return;
+    if (this._themeBuffer) {
+      const source = this.ctx.createBufferSource();
+      source.buffer = this._themeBuffer;
+      source.loop = true;
+      source.connect(this._themeGain);
+      source.start();
+      this._themeSource = source;
+      if (this._timerId) { clearInterval(this._timerId); this._timerId = null; }
       return;
     }
-    if (!this._theme) {
-      try {
-        // Use native HTML media playback, independent of Web Audio unlocking.
-        const el = new Audio(new URL('../assets/shift-theme.mp3?v=064b', import.meta.url).href);
-        el.loop = true;
-        el.preload = 'auto';
-        el.volume = 1; // The MP3 itself is attenuated for iOS.
-        el.addEventListener('error', () => {
-          this._themeFailed = true;
-          el.pause();
-          this._startSequencer();
-        });
-        this._theme = el;
-      } catch (_) {
-        this._themeFailed = true;
-        this._startSequencer();
-        return;
-      }
-    }
-    if (!this._theme.paused) return;
-    const el = this._theme;
-    // Retry directly inside each gesture, even if an earlier play is pending.
-    try {
-      Promise.resolve(el.play()).then(() => {
-        if (this.muted || !this._usesTheme()) el.pause();
-      }).catch(err => {
-        if (err?.name === 'NotSupportedError' && !this._themeFailed) {
-          this._themeFailed = true;
-          this._startSequencer();
-        }
-      });
-    } catch (_) {}
+    if (this._themeLoading) return;
+    this._themeLoading = true;
+    fetch(new URL('../assets/shift-theme-original.mp3?v=064vol', import.meta.url))
+      .then(r => { if (!r.ok) throw new Error('Theme unavailable'); return r.arrayBuffer(); })
+      .then(bytes => new Promise((resolve, reject) => this.ctx.decodeAudioData(bytes, resolve, reject)))
+      .then(buffer => { this._themeBuffer = buffer; this._themeLoading = false; this._syncTheme(); })
+      .catch(() => { this._themeLoading = false; this._themeFailed = true; if (this._usesTheme() === false && ['lobby','game'].includes(this.currentTrack)) this._startSequencer(); });
   }
 
   _handleFirstGesture() {
@@ -163,7 +175,8 @@ class AudioManager {
       this.ctx.resume().then(() => {
         this.unlocked = this.ctx.state === 'running';
         this._updateUnlockBanner();
-        if (this.currentTrack && !this._timerId && !this._usesTheme()) this._startSequencer();
+        if (this._usesTheme()) this._syncTheme();
+        else if (this.currentTrack && !this._timerId) this._startSequencer();
       }).catch(() => {});
     } else {
       this.unlocked = true;
@@ -217,7 +230,7 @@ class AudioManager {
   }
 
   stopTrack() {
-    if (this._theme) this._theme.pause();
+    this._stopTheme();
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;

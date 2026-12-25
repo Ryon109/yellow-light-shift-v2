@@ -1,4 +1,6 @@
 export const EN = {
+  "背景音樂音量": "Music volume",
+  "遊戲音效音量": "Sound effects volume",
   "黃光值班大作戰": "Yellow Light: Shift Survival",
   "黃光一號": "Litho Unit 01",
   "初始化值班系統…": "Initializing shift system…",

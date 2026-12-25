@@ -195,6 +195,12 @@ function refreshHomeUI() {
   refreshResume();
   const s = getSave();
   const { def, stars, skill } = getActiveCharSpec();
+  audio.setVolumes(s.musicVolume, s.effectsVolume);
+  audio.setMuted(s.muted);
+  for (const [id, value] of [['music-volume', s.musicVolume], ['effects-volume', s.effectsVolume]]) {
+    $(id).value = value;
+    $(id+'-value').textContent = `${value}%`;
+  }
 
   $('home-coins').textContent = s.coins.toLocaleString();
   $('home-cs').textContent = s.csSupport;
@@ -1616,6 +1622,16 @@ function bindUIEvents() {
     }
   });
 
+  for (const [id, key] of [['music-volume','musicVolume'], ['effects-volume','effectsVolume']]) {
+    $(id).addEventListener('input', () => {
+      const s = getSave();
+      s[key] = Number($(id).value);
+      $(id+'-value').textContent = `${s[key]}%`;
+      audio.setVolumes(s.musicVolume, s.effectsVolume);
+      persistSave();
+    });
+    $(id).addEventListener('change', () => { if (key === 'effectsVolume') audio.playSfx('click'); });
+  }
   // 靜音切換
   $('btn-mute').addEventListener('click', () => {
     const s = getSave();
@@ -1695,7 +1711,7 @@ function bootstrap() {
   initLanguage();initMarquee();
   initZoomBlockers();
   const save = loadSave();
-  audio.init({ muted: save.muted });
+  audio.init({ muted: save.muted, musicVolume: save.musicVolume, effectsVolume: save.effectsVolume });
 
   scene = new CleanroomScene({
     canvas: $('game-canvas'),

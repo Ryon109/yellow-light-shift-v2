@@ -47,6 +47,8 @@ export function createDefaultSave() {
     seenChangelogVersion: '',
     claimedMigrationV2: false,
     muted: false,
+    musicVolume: 16,
+    effectsVolume: 42,
     selectedChar: 'rookie',
     selectedSuit: 'suit_white',
     equippedAccs: {}, // { head, face, chest, back, waist, hand }
@@ -95,6 +97,8 @@ function sanitizeSave(parsed) {
   const merged = {
     ...base,
     ...parsed,
+    musicVolume: Number.isFinite(Number(parsed.musicVolume)) ? Math.max(0, Math.min(100, Number(parsed.musicVolume))) : 16,
+    effectsVolume: Number.isFinite(Number(parsed.effectsVolume)) ? Math.max(0, Math.min(100, Number(parsed.effectsVolume))) : 42,
     shiftDiary: Array.isArray(parsed.shiftDiary)?parsed.shiftDiary.slice(0,50):[],
     version: APP_VERSION,
     coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
