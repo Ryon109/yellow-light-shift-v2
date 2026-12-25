@@ -297,6 +297,9 @@ class AudioManager {
         this._tone(240, now, 0.14, 'sawtooth', 0.28, this.sfxGain);
         this._tone(165, now + 0.12, 0.25, 'sawtooth', 0.3, this.sfxGain);
         break;
+      case 'phone':
+        for(let i=0;i<4;i++)this._tone(i%2?1040:780,now+i*.16,.12,'triangle',.28,this.sfxGain);
+        break;
       case 'alarm':
         this._tone(880, now, 0.09, 'square', 0.24, this.sfxGain);
         this._tone(660, now + 0.1, 0.11, 'square', 0.24, this.sfxGain);

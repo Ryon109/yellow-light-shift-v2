@@ -48,6 +48,16 @@ export function fixtures(v,T,world){
  const gate=new T.Group();world.add(gate);gate.rotation.y=Math.PI/2;gate.position.set(-6.72,0,1.79);
  const {box,sign}=tools(T,gate);
  box(0,1.47,0,2.27,2.94,.12,0x353941);box(0,1.27,.07,1.85,2.51,.02,0xffefaf);
+ // Perspective corridor illustration, behind the sliding leaves.
+ const c=document.createElement('canvas');c.width=768;c.height=1024;const ctx=c.getContext('2d');
+ const poly=(color,pts)=>{ctx.fillStyle=color;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill()};
+ ctx.fillStyle='#c5a75d';ctx.fillRect(0,0,768,1024);
+ poly('#ead89c',[[0,0],[768,0],[462,375],[306,375]]);poly('#87754b',[[0,1024],[768,1024],[462,650],[306,650]]);
+ poly('#b9a36a',[[0,0],[306,375],[306,650],[0,1024]]);poly('#d4bd7d',[[768,0],[462,375],[462,650],[768,1024]]);
+ ctx.fillStyle='#796d49';ctx.fillRect(306,375,156,275);ctx.fillStyle='#e6d9a0';ctx.fillRect(323,390,122,248);ctx.fillStyle='#59635b';ctx.fillRect(345,418,78,145);
+ for(let j=0;j<5;j++){const f=Math.pow(.65,j),y=375*(1-f),w=768*f;poly('#fff3b4',[[384-w*.29,y+12],[384+w*.29,y+12],[384+w*.25,y+35*f+12],[384-w*.25,y+35*f+12]]);ctx.strokeStyle='#756643';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,650+374*f);ctx.lineTo(768,650+374*f);ctx.stroke();}
+ for(const side of [-1,1])for(let j=0;j<3;j++){const f=Math.pow(.58,j),x=384+side*300*f,y=510-140*f;ctx.fillStyle='#eee0ad';ctx.fillRect(x-55*f,y,110*f,310*f);ctx.fillStyle='#746d53';ctx.fillRect(x-37*f,y+35*f,74*f,80*f);ctx.fillStyle='#58a66a';ctx.fillRect(x+20*f,y+12*f,12*f,12*f);}
+ const corridor=new T.Mesh(new T.PlaneGeometry(1.85,2.51),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),side:T.DoubleSide}));corridor.position.set(0,1.27,.086);gate.add(corridor);
  sign('門禁管制   /   03',0,2.71,.09,1.9,.31,'#9c3424');
  const doors=[];
  for(const s of [-1,1]){

@@ -38,7 +38,7 @@ function renderStars(stars) {
 }
 
 /* ==================== 1. 角色 3D 建模（含立體五官與無塵服細節） ==================== */
-export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
+export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = false }) {
   const charDef = CHAR_MAP[charId] || CHARACTERS[0];
   const suitDef = SUIT_COLORS.find(s => s.id === suitId) || SUIT_COLORS[0];
   const THREE = window.THREE;
@@ -58,7 +58,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   const T=THREE, root=new T.Group(),type=charDef.modelType;
   root.scale.setScalar(.76);
   const human=type==='snorlax_human', rhino=type==='rhino', dino=type==='stegosaurus', bull=type==='bulldog', sunny=type==='golden', tw=type==='dog_tw', patch=type==='snoopy_dog';
-  const suit=suitDef.hex,trim=suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
+  const suit=casual?'#526d85':suitDef.hex,trim=casual?'#d9e1e8':suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
   const cream='#fff1d6',ink='#382433',pink='#ff9d99',milk='#fffaf4';
   const senior=type==='veteran',big=type==='dispatcher',fluff=type==='maltese',cat=type==='tabby',shiba=type==='shiba',long=type==='dachshund';
   const person=senior||big;
@@ -127,8 +127,8 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
     for(const l of [leftLeg,rightLeg]){l.scale.y=.74;l.position.y=.29}
     headGroup.scale.set(.94,.92,1.03)
   }
-  h(suit,0,0,-.037,.54,.486,.454);
-  h(trim,0,-.022,.145,.501,.424,.336);
+  h(casual?fur:suit,0,0,-.037,.54,.486,.454);
+  h(casual?fur:trim,0,-.022,.145,.501,.424,.336);
   h(fur,0,-.025,.185,.48,.404,.344);
   // Curved hood seam on the reverse.
   thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
@@ -253,7 +253,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   anchors.head.scale.setScalar(1.25);anchors.face.scale.setScalar(1.27);
   // 掛載已裝備配件
   const effects=[];
-  if(suitDef.honor){
+  if(suitDef.honor&&!casual){
     const spark=new T.Group();root.add(spark);
     for(let i=0;i<12;i++){const o=new T.Mesh(new T.OctahedronGeometry(.035),new T.MeshBasicMaterial({color:i%2?0xffd34f:0xfff6bc}));spark.add(o);}
     effects.push(t=>{spark.children.forEach((o,i)=>{const a=i*Math.PI/6+t*.8;o.position.set(Math.cos(a)*.65,.25+(i%4)*.4+.12*Math.sin(t*2+i),Math.sin(a)*.48);o.scale.setScalar(.7+.4*Math.sin(t*4+i));o.rotation.y=t;});});

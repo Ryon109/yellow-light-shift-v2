@@ -986,6 +986,7 @@ export class CleanroomScene {
       walking = Boolean(this._dreamMoving);
     }
 
+    if(this.introPose){Object.assign(this.charPos,this.introPose);walking=this.introPose.walk;waving=false;}
     if (!this.use2D && this.charGroup) {
       const bob = walking ? Math.abs(Math.sin(this.time * 12)) * 0.085 : Math.sin(this.time * 2.6) * 0.03;
       const sitOffset = this.mode === 'dream' && this._dreamSitting ? .64 : 0;
@@ -1002,7 +1003,7 @@ export class CleanroomScene {
           if(leg.userData.knee)leg.userData.knee.rotation.x=sitOffset?1.52:0;
         }
         if (refs.leftArm) refs.leftArm.rotation.x = waving ? -1.4 + Math.sin(this.time * 14) * 0.45 : -swing * 0.7;
-        if (refs.rightArm) refs.rightArm.rotation.x = waving ? -1.6 + Math.cos(this.time * 14) * 0.45 : swing * 0.7;
+        if (refs.rightArm) refs.rightArm.rotation.x = this.introPose?.phone ? -2.1 : waving ? -1.6 + Math.cos(this.time * 14) * 0.45 : swing * 0.7;
         if (refs.head) {
           refs.head.rotation.x = this.sleeping ? 0.35 : this.mode==='home' ? -.19 : -.07;
           refs.head.rotation.z = Math.sin(this.time*(walking?10:2.2))*(walking ? .06:.035);
