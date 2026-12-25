@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.62';
+export const APP_VERSION = 'v0.62a';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -21,6 +21,12 @@ export const GAME_RULES = {
   GACHA_FIVE_COST: 425,           // 五連抽 85 折
   MAX_CHAR_STARS: 5,
   DUP_MAX_STAR_REBATE: 50         // 滿星重複抽到退幣
+};
+
+export const CREW_GACHA = {
+  tiers: { UR: 10, SR: 15, R: 20, N: 25 },
+  suit: 20, cs: 10,
+  pity: { character: 4, sr: 20, ur: 50 }
 };
 
 export const COPY = {

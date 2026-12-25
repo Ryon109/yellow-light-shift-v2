@@ -3,6 +3,7 @@
    ===================================================================== */
 import {
   APP_VERSION,
+  CREW_GACHA,
   MACHINE_NAME,
   MIGRATION_COMPENSATION_COINS,
   GAME_RULES,
@@ -1302,23 +1303,33 @@ function openGachaModal() {
   $('modal-gacha').classList.remove('hidden');
 }
 
-const crewRates=CHARACTERS.filter(c=>!c.defaultUnlocked).map(c=>{
- const rate=c.getSkillStats(1).autoPassIds?1:['atu','yige'].includes(c.id)?6:['ada','ahan','dakoa'].includes(c.id)?4:3;
- return {c,rate,tier:({1:'UR',3:'SR',4:'R',6:'N'})[rate]}
+const crewGroups = { UR: [], SR: [], R: [], N: [] };
+CHARACTERS.filter(c => !c.defaultUnlocked).forEach(c => {
+  const tier = c.getSkillStats(1).autoPassIds ? 'UR' : ['atu','yige'].includes(c.id) ? 'N' : ['ada','ahan','dakoa'].includes(c.id) ? 'R' : 'SR';
+  crewGroups[tier].push(c);
 });
 function refreshGachaView() {
   $('gacha-coins').textContent = getSave().coins.toLocaleString();
+  const p = getSave().crewPity;
   $('gacha-pool-desc').textContent = activeGachaPool === 'pool_char'
-    ? '每抽角色 44%・服色 36%・CS 20%'+[1,3,4,6].map(n=>'\n'+crewRates.find(x=>x.rate===n).tier+' 各 '+n+'%　'+crewRates.filter(x=>x.rate===n).map(x=>x.c.name).join('、')).join('')
+    ? '基礎機率：角色 70%・服色 20%・CS 10%' + Object.entries(CREW_GACHA.tiers).map(([tier,rate]) => `\n${tier} ${rate}%（各 ${(rate/crewGroups[tier].length).toFixed(2)}%） ${crewGroups[tier].map(c=>c.name).join('、')}`).join('') + `\n剩餘保底：角色 ${4-p.character} 抽 / SR以上 ${20-p.sr} 抽 / UR ${50-p.ur} 抽`
     : '35 款裝備　N 46% · R 24% · SR 10% · UR 2% · CS 支援 18%。UR 附動態特效。';
 }
-
 function rollSingleItem(poolId) {
   const r = Math.random();
   if (poolId === 'pool_char') {
-    if (r < 0.44) {
-      let ticket=r*100;
-      const {c:picked,tier}=crewRates.find(x=>(ticket-=x.rate)<0)||crewRates.at(-1);
+    const p = getSave().crewPity;
+    const limits = CREW_GACHA.pity;
+    const allowed = p.ur >= limits.ur-1 ? ['UR'] : p.sr >= limits.sr-1 ? ['UR','SR'] : p.character >= limits.character-1 ? ['UR','SR','R','N'] : ['UR','SR','R','N','suit','cs'];
+    const weights = {...CREW_GACHA.tiers, suit: CREW_GACHA.suit, cs: CREW_GACHA.cs};
+    let ticket = r * allowed.reduce((sum,k)=>sum+weights[k],0);
+    const tier = allowed.find(k=>(ticket-=weights[k])<0) || allowed.at(-1);
+    const isChar = !!crewGroups[tier];
+    p.character = isChar ? 0 : p.character+1;
+    p.sr = ['UR','SR'].includes(tier) ? 0 : p.sr+1;
+    p.ur = tier==='UR' ? 0 : p.ur+1;
+    if (isChar) {
+      const picked = pickRandom(crewGroups[tier]);
       const res = grantCharacter(picked.id);
       const skill = picked.getSkillStats(res.stars);
       return {
@@ -1331,7 +1342,7 @@ function rollSingleItem(poolId) {
             : `已滿 5★，退還 ${res.rebate} 🪙`
       };
     }
-    if (r < 0.80) {
+    if (tier === 'suit') {
       const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked);
       const picked = pickRandom(suitPool);
       const res = grantSuit(picked.id);
@@ -1380,8 +1391,9 @@ function executeGachaPull(count) {
   stage.classList.remove('hidden');
   stage.innerHTML = `<div style="font-size:18px;">晶圓盒開啟中（${count === 5 ? '五連抽 85 折' : '單抽'}）…</div>`;
 
+  const pulls = Array.from({ length: count }, () => rollSingleItem(poolAtPull));
+  refreshGachaView();
   setTimeout(() => {
-    const pulls = Array.from({ length: count }, () => rollSingleItem(poolAtPull));
     const hasRare = pulls.some(p => p.rare);
     audio.playSfx(hasRare ? 'gacha_rare' : 'success');
 
@@ -1466,7 +1478,7 @@ function renderGuideModal() {
 
 function openChangelogModal() {
   const list = $('changelog-list');
-  list.innerHTML = `<div class="changelog-card"><h3>夜班奇遇 · v0.62</h3>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>` + CHANGELOG_V2.map(sec => `
+  list.innerHTML = `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>` + CHANGELOG_V2.map(sec => `
     <div class="changelog-card">
       <h3>${sec.title}</h3>
       <ul style="padding-left:18px;margin:4px 0;">
