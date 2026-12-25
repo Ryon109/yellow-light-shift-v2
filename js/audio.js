@@ -81,6 +81,7 @@ class AudioManager {
     // iOS may require the completed touch/click gesture to resume Web Audio.
     window.addEventListener('pointerup', this._boundUnlock, { passive: true, capture: true });
     window.addEventListener('click', this._boundUnlock, { passive: true, capture: true });
+    window.addEventListener('touchend', this._boundUnlock, { passive: true, capture: true });
     if (this._unlockBar) {
       this._unlockBar.addEventListener('click', this._boundUnlock);
     }
@@ -121,22 +122,18 @@ class AudioManager {
       if (this._theme) this._theme.pause();
       return;
     }
-    if (!this._ensureContext()) return;
     if (!this._theme) {
       try {
-        const el = new Audio(new URL('../assets/shift-theme.mp3', import.meta.url).href);
+        // Use native HTML media playback, independent of Web Audio unlocking.
+        const el = new Audio(new URL('../assets/shift-theme.mp3?v=064b', import.meta.url).href);
         el.loop = true;
-        el.preload = 'metadata';
+        el.preload = 'auto';
+        el.volume = 1; // The MP3 itself is attenuated for iOS.
         el.addEventListener('error', () => {
           this._themeFailed = true;
           el.pause();
           this._startSequencer();
         });
-        this._themeSource = this.ctx.createMediaElementSource(el);
-        const gain = this.ctx.createGain();
-        gain.gain.value = 0.72; // 0.72 × BGM 0.22 = 15.84% amplitude
-        this._themeSource.connect(gain);
-        gain.connect(this.bgmGain);
         this._theme = el;
       } catch (_) {
         this._themeFailed = true;
@@ -144,26 +141,29 @@ class AudioManager {
         return;
       }
     }
-    if (!this._theme.paused || this._themePending) return;
-    this._themePending = true;
+    if (!this._theme.paused) return;
     const el = this._theme;
-    Promise.resolve(el.play()).catch(() => {}).finally(() => {
-      this._themePending = false;
-      if (this.muted || !this._usesTheme()) el.pause();
-    });
+    // Retry directly inside each gesture, even if an earlier play is pending.
+    try {
+      Promise.resolve(el.play()).then(() => {
+        if (this.muted || !this._usesTheme()) el.pause();
+      }).catch(err => {
+        if (err?.name === 'NotSupportedError' && !this._themeFailed) {
+          this._themeFailed = true;
+          this._startSequencer();
+        }
+      });
+    } catch (_) {}
   }
 
   _handleFirstGesture() {
-    this._syncTheme();
-    if (this.unlocked && this.ctx?.state === 'running') return;
+    if (!this.muted) this._syncTheme();
     if (!this._ensureContext()) return;
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       this.ctx.resume().then(() => {
         this.unlocked = this.ctx.state === 'running';
         this._updateUnlockBanner();
-        if (this.currentTrack && !this._timerId) {
-          this._startSequencer();
-        }
+        if (this.currentTrack && !this._timerId && !this._usesTheme()) this._startSequencer();
       }).catch(() => {});
     } else {
       this.unlocked = true;
@@ -478,6 +478,7 @@ class AudioManager {
     window.removeEventListener('keydown', this._boundUnlock);
     window.removeEventListener('pointerup', this._boundUnlock, true);
     window.removeEventListener('click', this._boundUnlock, true);
+    window.removeEventListener('touchend', this._boundUnlock, true);
     if (this._unlockBar) {
       this._unlockBar.removeEventListener('click', this._boundUnlock);
     }
