@@ -1343,7 +1343,7 @@ function rollSingleItem(poolId) {
       };
     }
     if (tier === 'suit') {
-      const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked);
+      const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked && !u.honor);
       const picked = pickRandom(suitPool);
       const res = grantSuit(picked.id);
       return {
@@ -1418,11 +1418,12 @@ function executeGachaPull(count) {
 /* ==================== 12. 成就、手冊、更新日誌與離職彩蛋 ==================== */
 function renderAchievementsModal() {
   const s = getSave();
-  const unlockedCount = Object.keys(s.achievements).length;
+  const unlockedCount = ACHIEVEMENTS.filter(a=>s.achievements[a.id]).length;
   $('ach-summary').textContent = `${unlockedCount} / ${ACHIEVEMENTS.length}`;
 
   const list = $('ach-list');
   list.innerHTML = '';
+  renderHonorRewards(list);
 
   ACHIEVEMENTS.filter(a => {
     if (activeAchFilter === 'normal') return !a.hidden;
@@ -1726,6 +1727,7 @@ function bootstrap() {
   refreshHomeUI();
   audio.playTrack('lobby');
   startIdleMonitor();
+  setInterval(checkHonorCelebration, 700);
 
   // 首次進入 v2.0.0 自動開啟更新日誌與 850 幣補償領取入口
   if (save.seenChangelogVersion !== APP_VERSION || !save.claimedMigrationV2) {
@@ -1809,4 +1811,29 @@ function startLoading(){
   requestAnimationFrame(check)
  }
  check()
+}
+
+
+function renderHonorRewards(list){
+ const s=getSave(), count=ACHIEVEMENTS.filter(a=>s.achievements[a.id]).length;
+ const box=document.createElement('section');box.className='honor-rewards';
+ const title=document.createElement('h3');title.textContent='🏆 榮譽獎勵';box.append(title);
+ const rewards=[['閃亮亮金色無塵服',count,ACHIEVEMENTS.length,s.unlockedSuits.includes('suit_gold_honor'),()=>grantSuit('suit_gold_honor')],['閃亮亮金色工牌',s.stats.plays,50,s.unlockedAccs.includes('acc_gold_honor'),()=>grantAccessory('acc_gold_honor')]];
+ for(const [name,n,max,owned,grant] of rewards){
+  const row=document.createElement('div');row.className='honor-row';
+  const label=document.createElement('span');label.textContent=name+'　'+Math.min(n,max)+' / '+max;
+  const b=document.createElement('button');b.textContent=owned?'已領取':'領取';b.disabled=owned||n<max;
+  b.onclick=()=>{if(b.disabled)return; b.disabled=true;grant();audio.playSfx('success');renderAchievementsModal();refreshHomeUI();};
+  row.append(label,b);box.append(row);
+ }list.append(box);
+}
+function checkHonorCelebration(){
+ const s=getSave();
+ if(s.honorCelebrated||!s.unlockedSuits.includes('suit_gold_honor')||!s.unlockedAccs.includes('acc_gold_honor')||run||isAnyModalOpen()||$('screen-home').classList.contains('hidden')||document.getElementById('honor-celebration'))return;
+ const boot=$('boot6');if(boot&&getComputedStyle(boot).display!=='none'&&!boot.classList.contains('hidden')&&boot.isConnected)return;
+ const overlay=document.createElement('div');overlay.id='honor-celebration';overlay.className='modal-backdrop honor-celebration';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');
+ overlay.innerHTML='<div class="honor-card"><div class="honor-medal">🏆</div><h2>賀喜！</h2><h1>你是值班大師</h1><p>Congratulations! · Shift Master</p><p>全成就達成・值班 50 次</p><button type="button">領取榮耀</button></div>';
+ for(let i=0;i<36;i++){const p=document.createElement('i');p.style.setProperty('--x',((i*137.5)%360)+'deg');p.style.setProperty('--d',(i%9)*.09+'s');overlay.append(p)}
+ document.body.append(overlay);audio.playSfx('success');
+ overlay.querySelector('button').onclick=()=>{s.honorCelebrated=true;persistSave();overlay.remove();refreshHomeUI();};
 }

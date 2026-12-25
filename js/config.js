@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.62a';
+export const APP_VERSION = 'v0.62b';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -302,11 +302,13 @@ export const SUIT_COLORS = [
   { id: 'suit_pink',   name: '櫻花粉', hex: '#f9a8d4', accent: '#be185d', defaultUnlocked: false },
   { id: 'suit_yellow', name: '淡黃色', hex: '#fde047', accent: '#ca8a04', defaultUnlocked: false },
   { id: 'suit_mint',   name: '薄荷綠', hex: '#6ee7b7', accent: '#047857', defaultUnlocked: false },
+  { id: 'suit_gold_honor', name: '閃亮亮金色無塵服', hex: '#ffc43b', accent: '#fff2a0', honor: true, defaultUnlocked: false },
   { id: 'suit_black',  name: '闇影黑', hex: '#334155', accent: '#f59e0b', defaultUnlocked: false }
 ];
 
 /* ==================== 23 種外觀配件（純外觀，分部位自由混搭） ==================== */
 export const ACCESSORIES = [
+  {id: 'acc_gold_honor', name: '閃亮亮金色工牌', slot: 'chest', icon: '✨', tier: 'EX', honor: true},
   // 指定必備 3 種
   { id: 'acc_snorlax_hood', name: '卡比獸風格連帽', slot: 'head',  icon: '🧢', required: true },
   { id: 'acc_duty_phone',   name: '值班機',         slot: 'waist', icon: '📱', required: true },

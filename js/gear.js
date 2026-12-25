@@ -82,6 +82,8 @@ export function buildAccessoryMesh(T,id){
  case 'wings':case 'rocket':
   pair(s=>{if(key==='rocket'){disk(ice,s*.313,0,-.14,.145,.55);disk(ruby,s*.313,.11,-.14,.152,.09);put(new T.ConeGeometry(.14,.28,14),ruby,s*.313,.401,-.14);put(new T.ConeGeometry(.09,.29,14),gold,s*.313,-.41,-.14,true).rotation.z=Math.PI}
   else for(let j=0;j<4;j++)orb([ice,white,pink,blue][j],s*(.608-j*.055),.42-j*.147,-.065,.517-j*.052,.104,.09,true).rotation.z=s*(.72-j*.235)});break;
+ case 'gold_honor':
+  pad(gold,0,0,.04,.19,.25,.055);pad(white,0,.01,.074,.15,.18,.018);stamp(gold,0,.045,.09,.052);pad(gold,0,-.065,.09,.105,.018,.012);hoop(gold,0,.15,.04,.045,.012);break;
  case 'flower':
   for(let i=0;i<6;i++)orb(pink,.093*Math.sin(i*1.047),.093*Math.cos(i*1.047),.036,.055);orb(gold,0,0,.053,.067);break;
  case 'bear':
@@ -97,9 +99,9 @@ export function buildAccessoryMesh(T,id){
   if(key==='clean_note')pad(ruby,.161,0,.066,.022,.385,.028)
  }
  }
- if(['halo','wings','orbit'].includes(key)){
+ if(['halo','wings','orbit','gold_honor'].includes(key)){
   const fx=new T.Group();g.add(fx);
-  for(let j=0;j<10;j++){const a=j*Math.PI/5,r=key==='wings'?1.04:key==='halo'?.406:.331;
+  for(let j=0;j<10;j++){const a=j*Math.PI/5,r=key==='wings'?1.04:key==='halo'?.406:key==='gold_honor'?.15:.331;
    const o=stamp([gold,white,0x76f6ff,pink][j%4],r*Math.sin(a),key==='halo'?.127+Math.sin(a*2)*.06:r*Math.cos(a),key==='halo'?r*Math.cos(a):.04,.044);
    fx.add(o)
   }

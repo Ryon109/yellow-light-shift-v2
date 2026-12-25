@@ -253,6 +253,11 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {} }) {
   anchors.head.scale.setScalar(1.25);anchors.face.scale.setScalar(1.27);
   // 掛載已裝備配件
   const effects=[];
+  if(suitDef.honor){
+    const spark=new T.Group();root.add(spark);
+    for(let i=0;i<12;i++){const o=new T.Mesh(new T.OctahedronGeometry(.035),new T.MeshBasicMaterial({color:i%2?0xffd34f:0xfff6bc}));spark.add(o);}
+    effects.push(t=>{spark.children.forEach((o,i)=>{const a=i*Math.PI/6+t*.8;o.position.set(Math.cos(a)*.65,.25+(i%4)*.4+.12*Math.sin(t*2+i),Math.sin(a)*.48);o.scale.setScalar(.7+.4*Math.sin(t*4+i));o.rotation.y=t;});});
+  }
   Object.values(equippedAccs || {}).forEach(accId => {
     if (!accId) return;
     const accDef = ACCESSORIES.find(a => a.id === accId);
@@ -443,7 +448,7 @@ export class WardrobeController {
         btn.innerHTML = `
           <span class="suit-swatch" style="background:${suit.hex};border-color:${suit.accent};"></span>
           <strong>${suit.name}</strong>
-          <span class="muted-text">${unlocked ? (equipped ? '穿戴中' : '純外觀') : '🔒 池A解鎖'}</span>
+          <span class="muted-text">${unlocked ? (equipped ? '穿戴中' : '純外觀') : (suit.honor?'🔒 全成就獎勵':'🔒 池A解鎖')}</span>
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
@@ -479,7 +484,7 @@ export class WardrobeController {
         if(!unlocked){
           this.preview=true;
           this.scene.setCharacterMesh(buildCharacter3D({charId:s.selectedChar,suitId:s.selectedSuit,equippedAccs:{...s.equippedAccs,[acc.slot]:acc.id}}));
-          this.charInfoEl.textContent='試戴中  ·  '+acc.tier+' '+acc.name+'　／　池 B 解鎖';
+          this.charInfoEl.textContent='試戴中  ·  '+acc.tier+' '+acc.name+(acc.honor?'　／　值班50次獎勵':'　／　池 B 解鎖');
           return;
         }
         this.clearPreview();

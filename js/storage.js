@@ -42,6 +42,7 @@ export function createDefaultSave() {
     coins: 0,
     csSupport: 0,
     crewPity: { character: 0, sr: 0, ur: 0 },
+    honorCelebrated: false,
     seenChangelogVersion: '',
     claimedMigrationV2: false,
     muted: false,
