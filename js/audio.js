@@ -65,6 +65,10 @@ class AudioManager {
     this._stepIndex = 0;
     this._timerId = null;
     this._unlockBar = null;
+    this._theme = null;
+    this._themeSource = null;
+    this._themeFailed = false;
+    this._themePending = false;
     this._boundUnlock = this._handleFirstGesture.bind(this);
   }
 
@@ -110,7 +114,47 @@ class AudioManager {
     }
   }
 
+  _usesTheme() { return !this._themeFailed && (this.currentTrack === 'lobby' || this.currentTrack === 'game'); }
+
+  _syncTheme() {
+    if (!this._usesTheme() || this.muted) {
+      if (this._theme) this._theme.pause();
+      return;
+    }
+    if (!this._ensureContext()) return;
+    if (!this._theme) {
+      try {
+        const el = new Audio(new URL('../assets/shift-theme.mp3', import.meta.url).href);
+        el.loop = true;
+        el.preload = 'metadata';
+        el.addEventListener('error', () => {
+          this._themeFailed = true;
+          el.pause();
+          this._startSequencer();
+        });
+        this._themeSource = this.ctx.createMediaElementSource(el);
+        const gain = this.ctx.createGain();
+        gain.gain.value = 0.72; // 0.72 × BGM 0.22 = 15.84% amplitude
+        this._themeSource.connect(gain);
+        gain.connect(this.bgmGain);
+        this._theme = el;
+      } catch (_) {
+        this._themeFailed = true;
+        this._startSequencer();
+        return;
+      }
+    }
+    if (!this._theme.paused || this._themePending) return;
+    this._themePending = true;
+    const el = this._theme;
+    Promise.resolve(el.play()).catch(() => {}).finally(() => {
+      this._themePending = false;
+      if (this.muted || !this._usesTheme()) el.pause();
+    });
+  }
+
   _handleFirstGesture() {
+    this._syncTheme();
     if (this.unlocked && this.ctx?.state === 'running') return;
     if (!this._ensureContext()) return;
     if (this.ctx.state === 'suspended') {
@@ -138,6 +182,7 @@ class AudioManager {
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : 1, this.ctx.currentTime, 0.03);
     }
+    this._syncTheme();
     this._updateUnlockBanner();
   }
 
@@ -148,7 +193,12 @@ class AudioManager {
 
   playTrack(trackName) {
     if (!TRACKS[trackName]) return;
-    if (this.currentTrack === trackName && this._timerId) return;
+    if (this.currentTrack === trackName && (this._timerId || this._usesTheme())) { this._syncTheme(); return; }
+    if (this._usesTheme() && (trackName === 'lobby' || trackName === 'game')) {
+      this.currentTrack = trackName;
+      this._syncTheme();
+      return;
+    }
     this.currentTrack = trackName;
     this._stepIndex = 0;
     this.tempoScale = 1.0;
@@ -167,6 +217,7 @@ class AudioManager {
   }
 
   stopTrack() {
+    if (this._theme) this._theme.pause();
     if (this._timerId) {
       clearInterval(this._timerId);
       this._timerId = null;
@@ -175,6 +226,7 @@ class AudioManager {
 
   _startSequencer() {
     this.stopTrack();
+    if (this._usesTheme()) { this._syncTheme(); return; }
     const track = TRACKS[this.currentTrack];
     if (!track) return;
     const bpm = track.bpm * (this.currentTrack === 'game' ? this.tempoScale : 1.0);
@@ -420,6 +472,7 @@ class AudioManager {
   }
 
   dispose() {
+    this.currentTrack = null;
     this.stopTrack();
     window.removeEventListener('pointerdown', this._boundUnlock);
     window.removeEventListener('keydown', this._boundUnlock);
