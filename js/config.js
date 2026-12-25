@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.63';
+export const APP_VERSION = 'v0.64';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -308,6 +308,9 @@ export const SUIT_COLORS = [
 
 /* ==================== 23 種外觀配件（純外觀，分部位自由混搭） ==================== */
 export const ACCESSORIES = [
+  {id:'acc_dream_moon',name:'夢境月輪',slot:'head',icon:'🌙',tier:'EX'},
+  {id:'acc_dream_ghost',name:'幽靈晶圓',slot:'hand',icon:'👻',tier:'EX'},
+  {id:'acc_dream_star',name:'異界星徽',slot:'chest',icon:'🌌',tier:'EX'},
   {id: 'acc_gold_honor', name: '閃亮亮金色工牌', slot: 'chest', icon: '✨', tier: 'EX', honor: true},
   // 指定必備 3 種
   { id: 'acc_snorlax_hood', name: '卡比獸風格連帽', slot: 'head',  icon: '🧢', required: true },
@@ -491,6 +494,7 @@ export const STUDIO_POSES = [
 
 /* ==================== v2.0.0 更新日誌 ==================== */
 export const CHANGELOG_V2 = [
+ {title:'v0.64 值班命運',items:['新增值班輪盤、值班日記、夢境傳說限定裝飾。開場動畫改為載入完成後播放。']},
   { title: '🎁 改版補償（方案 B）', items: ['新架構升級可能無法繼承舊版存檔，首次登入可於上方一鍵領取 850 扭蛋幣（剛好兩次五連抽）。'] },
   { title: '🕹️ 雙模式與夢境小房間', items: ['新增「無盡模式」獨立紀錄最高分與撐班時間。', '主畫面發呆 10 秒角色自動睡著進入「夢境小房間」：虛擬搖桿移動、踢翻箱子吃漢堡、敲凹機台、按 EMO 驚醒。'] },
   { title: '🐶 8 位 3D 角色與 23 款配件', items: ['新增阿祐、阿程、阿嘟、這是卡比獸?，全角色升級立體五官與無塵服細節，支援重複抽角升星（最高 5★）。', '新增 23 款科技業／Fab 外觀配件與 360° 換裝轉盤。'] },

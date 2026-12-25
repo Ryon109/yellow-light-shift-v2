@@ -1,4 +1,5 @@
 import {initLanguage, tr} from './i18n.js';
+import {rollShift, showWheel, showDiary, recordDiary, SHIFT_EVENTS, HAPPY_COINS, showHappy, initMarquee} from './shift-events.js';
 import {playShiftIntro} from './intro.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 主控制器（雙模式、妥善率、滑動干擾、道具、扭蛋、成就）
@@ -308,9 +309,10 @@ let introRunning=false;
 function beginShift(mode){
  if(introRunning)return;
  introRunning=true;resetHomeIdle();$('screen-home').classList.add('hidden');$('modal-result').classList.add('hidden');
- playShiftIntro(scene,getSave(),()=>{introRunning=false;startGame(mode);});
+ const event=rollShift();
+ showWheel(event,()=>{introRunning=false;startGame(mode,null,event.id);});
 }
-function startGame(mode = selectedMode, saved=null) {
+function startGame(mode = selectedMode, saved=null, eventId="normal") {
   resetHomeIdle();
   minigames.forceAbort();
   hideDistraction();
@@ -320,6 +322,7 @@ function startGame(mode = selectedMode, saved=null) {
 
   run = {
     mode,
+    eventId, solved:0, failed:0, usedItems:0, freeCS:0,
     active: true,
     paused: false,
     elapsed: 0,
@@ -358,8 +361,10 @@ function startGame(mode = selectedMode, saved=null) {
   if(saved){
     const rank=Math.min(5,Math.max(1,saved.stars||1));
     Object.assign(run,saved,{charDef:def,stars:rank,skill:def.getSkillStats(rank),paused:false,lastTs:performance.now()});
-    run.items.cs_support=s.csSupport;
+    run.items.cs_support=s.csSupport+(run.freeCS||0);
   }
+  if(!saved&&eventId==='early'){for(const item of HELPER_ITEMS)if(item.id!=='cs_support')run.items[item.id]+=1;run.freeCS=1;run.items.cs_support+=1;}
+  if(!saved&&eventId==='happy'){const lucky=run;run=null;const save=getSave();save.shift=null;save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;}
   checkpoint();
   $('screen-home').classList.add('hidden');
   $('modal-result').classList.add('hidden');
@@ -379,6 +384,9 @@ function startGame(mode = selectedMode, saved=null) {
   audio.playTrack('game');
   showToast(saved?'已接續上次值班':mode === 'standard' ? `值班開始！撐過 1:30 守護${MACHINE_NAME}！` : '無盡模式啟動！能撐多久算多久！');
 
+  if(!saved&&eventId==='quake'){for(let i=0;i<3;i++)spawnAlarm();checkpoint();}
+
+  showToast((SHIFT_EVENTS.find(e=>e.id===run.eventId)||SHIFT_EVENTS[0]).name);
   if (runRafId) cancelAnimationFrame(runRafId);
   runRafId = requestAnimationFrame(tickGame);
 }
@@ -391,7 +399,7 @@ function updateSkill(){
 function getDifficultyLevel() {
   if (!run) return 1;
   const mult = run.skill.difficultyMult || 1.0;
-  return 1 + (run.elapsed / 26) * mult;
+  return 1 + (run.elapsed / 26) * mult + (run.eventId==='boss'?.8:0);
 }
 
 function tickGame(ts) {
@@ -506,7 +514,7 @@ function openAlarmMinigame(alarmId) {
   audio.playSfx('click');
   minigames.start({
     gameId: alarm.gameId, station:1+alarm.anchorIndex%2,
-    difficulty: getDifficultyLevel(),
+    difficulty: getDifficultyLevel()+(run.eventId==='smelly'?1.5:0),
     skill: run.skill,protect:run.shields>0,
     onComplete: (res) => handleMinigameResult(alarm.id, res)
   });
@@ -515,6 +523,7 @@ function openAlarmMinigame(alarmId) {
 function handleMinigameResult(alarmId, res) {
   if (!run || !run.active) return;
 
+  if(res.success)run.solved=(run.solved||0)+1;else run.failed=(run.failed||0)+1;
   // 移除該筆 Alarm（無論成敗避免死循環）
   run.alarms = run.alarms.filter(a => a.id !== alarmId);
   scene.setActiveAlarms(run.alarms);
@@ -886,12 +895,13 @@ function useHelperItem(itemId) {
 
   // 扣除庫存（原廠 CS 支援為跨局消耗）
   if (itemId === 'cs_support') {
-    if (!consumeCsSupport()) return;
-    run.items.cs_support = getSave().csSupport;
+    if(run.freeCS>0)run.freeCS--;else if (!consumeCsSupport()) return;
+    run.items.cs_support = getSave().csSupport+(run.freeCS||0);
   } else {
     run.items[itemId] -= 1;
   }
 
+  run.usedItems=(run.usedItems||0)+1;
   switch (itemId) {
     case 'call_mae':
       if (run.alarms.length > 0) {
@@ -1236,6 +1246,7 @@ function finishRun({ cleared, failReason = '' }) {
 
   // 更新存檔統計與成就
   const s = getSave();
+  recordDiary(s,finishedRun,{finalScore,elapsedSec,grade:gradeObj.grade,earnedCoins,cleared});
   s.stats.plays += 1;
   s.stats.maxCombo = Math.max(s.stats.maxCombo, finishedRun.maxCombo);
 
@@ -1272,9 +1283,10 @@ function finishRun({ cleared, failReason = '' }) {
     <div class="stat-cell"><span>最終分數</span><strong>${finalScore.toLocaleString()}</strong></div>
     <div class="stat-cell"><span>最高連擊</span><strong>${finishedRun.maxCombo} Combo</strong></div>
     <div class="stat-cell"><span>撐班時間</span><strong>${formatClock(elapsedSec)}</strong></div>
-    <div class="stat-cell"><span>獲得扭蛋幣</span><strong>${isEndless ? '0（無盡模式）' : `+${earnedCoins} 🪙`}</strong></div>
+    <div class="stat-cell"><span>獲得扭蛋幣</span><strong>${isEndless && finishedRun.eventId!=='happy' ? '0（無盡模式）' : `+${earnedCoins} 🪙`}</strong></div>
   `;
 
+  const diaryButton=document.createElement('button');diaryButton.className='btn-secondary-ps1';diaryButton.textContent='查看值班日記';diaryButton.onclick=()=>showDiary(getSave().shiftDiary);statsEl.append(diaryButton);
   $('btn-res-studio').onclick = () => {
     audio.playSfx('click');
     studio.open({
@@ -1523,6 +1535,7 @@ function triggerResignEasterEgg() {
 
 /* ==================== 13. 事件綁定與初始化入口 ==================== */
 function bindUIEvents() {
+  $('btn-diary').onclick=()=>{$('modal-tools').classList.add('hidden');showDiary(getSave().shiftDiary)};
   $('goNight').onclick=()=>{
     if(run||dream.active)return;
     resetHomeIdle();$('modal-tools').classList.add('hidden');$('screen-home').classList.add('hidden');dream.enter();
@@ -1679,7 +1692,7 @@ function bindUIEvents() {
 }
 
 function bootstrap() {
-  initLanguage();
+  initLanguage();initMarquee();
   initZoomBlockers();
   const save = loadSave();
   audio.init({ muted: save.muted });
@@ -1711,6 +1724,7 @@ function bootstrap() {
     scene,
     onSpeech: (txt) => showSpeech(txt, 2600),
     onUnlockAchievement: (achId) => triggerAchievement(achId),
+    onLegendReward: (id)=>{if(getSave().unlockedAccs.includes(id))return false;grantAccessory(id);refreshHomeUI();return true;},
     onExit: () => {
       $('screen-home').classList.remove('hidden');
       audio.playTrack('lobby');
@@ -1736,7 +1750,7 @@ function bootstrap() {
 
   // 首次進入 v2.0.0 自動開啟更新日誌與 850 幣補償領取入口
   if (save.seenChangelogVersion !== APP_VERSION || !save.claimedMigrationV2) {
-    openChangelogModal();
+    // Changelog opens after the loading intro.
   }
 }
 
@@ -1806,7 +1820,7 @@ function startLoading(){
   if(ended)return;
   ended=true;
   bar.value=100;message.textContent=ok?'場景就緒':'已啟動備援場景';
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;resetHomeIdle()}))
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();if(getSave().seenChangelogVersion!==APP_VERSION||!getSave().claimedMigrationV2)openChangelogModal();});}))
  }
  const start=performance.now();
  function check(){

@@ -24,6 +24,14 @@ export function buildAccessoryMesh(T,id){
  }
  const pair=fn=>[-1,1].forEach(fn);
  const key=id.slice(4);
+ if(key.startsWith('dream_')){
+  const c=key==='dream_moon'?0xc7b5ff:key==='dream_ghost'?0x9effed:0x8c7aff;
+  if(key==='dream_moon'){const ring=hoop(c,0,.17,0,.28,.047);ring.rotation.y=.4;orb(0xffefbb,.16,.34,0,.075,.075,.075,true)}
+  else if(key==='dream_ghost'){const r=disk(c,0,0,0,.21,.025);r.rotation.x=Math.PI/2;pairDream();}
+  else {stamp(c,0,0,.05,.16);hoop(0xe2e1ff,0,0,.05,.19,.014)}
+  function pairDream(){orb(navy,-.07,.035,.023,.025);orb(navy,.07,.035,.023,.025);orb(white,0,-.07,.025,.035,.018,.012,true)}
+  const fx=new T.Group();g.add(fx);for(let i=0;i<6;i++){const a=i*Math.PI/3;const o=orb(c,.29*Math.cos(a),.29*Math.sin(a),.05,.022,.022,.022,true);fx.add(o)}g.userData.pulse=t=>{fx.rotation.z=t*.8};return g;
+ }
  switch(key){
  case 'snorlax_hood':case 'energy_helm':case 'radio_set':case 'led_headlamp':case 'earmuffs':case 'bunny':case 'sprout':
   const c={snorlax_hood:0x398c92,energy_helm:ruby,bunny:pink,sprout:0x8ded93,earmuffs:blue}[key]||navy;

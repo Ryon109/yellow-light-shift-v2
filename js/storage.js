@@ -43,6 +43,7 @@ export function createDefaultSave() {
     csSupport: 0,
     crewPity: { character: 0, sr: 0, ur: 0 },
     honorCelebrated: false,
+    shiftDiary: [],
     seenChangelogVersion: '',
     claimedMigrationV2: false,
     muted: false,
@@ -94,6 +95,7 @@ function sanitizeSave(parsed) {
   const merged = {
     ...base,
     ...parsed,
+    shiftDiary: Array.isArray(parsed.shiftDiary)?parsed.shiftDiary.slice(0,50):[],
     version: APP_VERSION,
     coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
     csSupport: Math.max(0, Math.floor(Number(parsed.csSupport) || 0)),

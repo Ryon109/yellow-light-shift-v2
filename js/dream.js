@@ -10,8 +10,9 @@ import { audio } from './audio.js';
 const ROOM_BOUNDS = { minX: -5.4, maxX: 5.4, minZ: -3.0, maxZ: 3.3 };
 
 export class DreamController {
-  constructor({ scene, onExit, onSpeech, onUnlockAchievement } = {}) {
+  constructor({ scene, onExit, onSpeech, onUnlockAchievement, onLegendReward } = {}) {
     this.scene = scene;
+    this.onLegendReward=onLegendReward||(()=>false);
     this.onExit = onExit || (() => {});
     this.onSpeech = onSpeech || (() => {});
     this.onUnlockAchievement = onUnlockAchievement || (() => {});
@@ -138,7 +139,9 @@ export class DreamController {
 
   enter() {
     if (this.active) return;
-    this.active = true;this.cornerSeen=false;this.nearbyTarget=null;
+    this.active = true;this.cornerSeen=false;
+    this.legend=null;
+    const ticket=Math.random();if(ticket<.12)this.legend={id:'acc_dream_moon',name:'月輪傳說',hint:'風淋室附近有奇怪的月光……',x:-6.2,z:1.8};else if(ticket<.24)this.legend={id:'acc_dream_ghost',name:'幽靈晶圓傳說',hint:'OHT 軌道下傳來奇怪的聲音……',x:0,z:1.93};else if(ticket<.36)this.legend={id:'acc_dream_star',name:'異界星徽傳說',hint:'學長偷懶的角落出現紫光……',x:2.68,z:-.6};this.nearbyTarget=null;
     this.wakingUp = false;
     this.x = 0;
     this.z = 1.4;
@@ -160,7 +163,7 @@ export class DreamController {
     }
 
     audio.playTrack('dream');
-    this.onSpeech('夢裡不用寫報告，盡量砸！');
+    this.onSpeech(this.legend?this.legend.hint:'夢裡不用寫報告，盡量砸！');
 
     this.lastTs = performance.now();
     this._loop(this.lastTs);
@@ -320,6 +323,7 @@ export class DreamController {
     }
 
     if(this.scene.night&&!this.sitting&&Math.hypot(this.x+6.72,this.z-1.79)<1.17)best={kind:'gate',btnLabel:'開啟管制門'};
+    if(this.legend&&!this.sitting&&Math.hypot(this.x-this.legend.x,this.z-this.legend.z)<.9)best={kind:'legend',btnLabel:'調查神秘傳說'};
     this.nearbyTarget = best;
     if (this.actionBtn) {
       if (best) {
@@ -335,6 +339,7 @@ export class DreamController {
     if (!this.active || this.wakingUp || !this.nearbyTarget) return;
     const { kind, data } = this.nearbyTarget;this.nearbyTarget=null;
 
+    if(kind==='legend'){const l=this.legend;this.legend=null;if(this.onLegendReward(l.id)){this.onSpeech('夢境傳說解鎖：'+l.name);audio.playSfx('success');this.scene.spawnSparks(this.x,.6,this.z,32,0xc19aff);}else this.onSpeech('這個傳說已經收藏過了。');this._scanNearby();return;}
     if(kind==='gate'){this.scene.gateOpening=true;this.wakeEvent('egg_gate','門禁違規！請回去重新刷卡。');return}
     if(kind==='find'){
       data.taken=true;data.mesh.visible=data.ring.visible=false;
