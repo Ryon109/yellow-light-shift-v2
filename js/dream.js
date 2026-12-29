@@ -10,9 +10,10 @@ import { audio } from './audio.js';
 const ROOM_BOUNDS = { minX: -5.4, maxX: 5.4, minZ: -3.0, maxZ: 3.3 };
 
 export class DreamController {
-  constructor({ scene, onExit, onSpeech, onUnlockAchievement, onLegendReward } = {}) {
+  constructor({ scene, onExit, onSpeech, onUnlockAchievement, onLegendReward, onSmash } = {}) {
     this.scene = scene;
     this.onLegendReward=onLegendReward||(()=>false);
+    this.onSmash=onSmash||(()=>{});
     this.onExit = onExit || (() => {});
     this.onSpeech = onSpeech || (() => {});
     this.onUnlockAchievement = onUnlockAchievement || (() => {});
@@ -386,6 +387,7 @@ export class DreamController {
     const len = Math.hypot(dx, dz) || 1;
     const res = this.scene ? this.scene.kickDreamProp(data.id, dx / len, dz / len) : null;
     audio.playSfx('kick');
+    this.onSmash();
 
     if (res && res.droppedFood) {
       this._spawnBurger(data.x, data.z);

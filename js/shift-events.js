@@ -1,14 +1,19 @@
 import {GAME_RULES} from './config.js';
 export const SHIFT_EVENTS=[
- {id:'normal',name:'普通值班日',rate:48,icon:'🟢',desc:'一般難度'},
- {id:'quake',name:'地震了！救機台喔！',rate:15,icon:'🫨',desc:'開場直接出現 3 個 Alarm'},
- {id:'smelly',name:'手臭的班頭',rate:15,icon:'💩',desc:'Alarm 小遊戲難度提升'},
- {id:'boss',name:'長官出沒',rate:10,icon:'👀',desc:'基礎難度提升'},
- {id:'early',name:'提早下班日',rate:9,icon:'🎁',desc:'開場每種道具各送一個'},
- {id:'happy',name:'幸福日',rate:3,icon:'🌈',desc:'直接下哨＋十連抽扭蛋幣'}
+ {id:'normal',name:'普通值班日',rate:48,icon:'🟢',desc:'一般難度',coinMult:1,scoreMult:1},
+ {id:'quake',name:'地震了！救機台喔！',rate:15,icon:'🫨',desc:'開場 3 Alarm｜加班費：幣×1.4、分×1.15',coinMult:1.4,scoreMult:1.15,negative:true},
+ {id:'smelly',name:'手臭的班頭',rate:15,icon:'💩',desc:'關卡難度提升｜加班費：幣×1.35、分×1.15',coinMult:1.35,scoreMult:1.15,negative:true},
+ {id:'boss',name:'長官出沒',rate:10,icon:'👀',desc:'基礎難度提升｜加班費：幣×1.3、分×1.1',coinMult:1.3,scoreMult:1.1,negative:true},
+ {id:'early',name:'提早下班日',rate:9,icon:'🎁',desc:'開場每種道具各送一個',coinMult:1,scoreMult:1},
+ {id:'happy',name:'幸福日',rate:3,icon:'🌈',desc:'直接下哨＋十連抽扭蛋幣',coinMult:1,scoreMult:1}
 ];
 export const HAPPY_COINS=2*GAME_RULES.GACHA_FIVE_COST;
-export function rollShift(r=Math.random()){let n=r*100;return SHIFT_EVENTS.find(e=>(n-=e.rate)<0)||SHIFT_EVENTS.at(-1)}
+export function rollShift(r=Math.random(),safeMode=false){
+ const pool=safeMode?SHIFT_EVENTS.filter(e=>!e.negative):SHIFT_EVENTS;
+ const total=pool.reduce((s,e)=>s+e.rate,0);
+ let n=r*total;
+ return pool.find(e=>(n-=e.rate)<0)||pool.at(-1);
+}
 function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function overlay(title){const root=element('div','modal-backdrop shift-overlay'),panel=element('section','shift-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.append(element('h2','',title));root.append(panel);document.body.append(root);return {root,panel}}
 export function showWheel(event,done){

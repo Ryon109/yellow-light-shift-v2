@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.67';
+export const APP_VERSION = 'v0.69';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -257,38 +257,62 @@ export const CHARACTERS = [
   },
   {
     id:'atu', name:'凸槌阿塗', species:'資深值班員',modelType:'veteran',furColor:'#efbd96',earColor:'#726567',
-    defaultUnlocked:false,voiceType:'yawn',skillName:'年資很深而已',
-    getSkillStats(){return {text:'沒有特殊能力，年資很深而已。'}},
+    defaultUnlocked:false,voiceType:'yawn',skillName:'資深直覺',
+    getSkillStats(stars = 1){
+      const sec = Math.max(12, 20 - (stars - 1) * 2);
+      const okPct = Math.min(92, 78 + (stars - 1) * 4);
+      return { atuAutoSec: sec, atuSuccessRate: okPct / 100, text: `每 ${sec} 秒憑直覺自動解 1 個警報（${okPct}% 成功，失手凸槌扣 5% 妥善率）` };
+    },
     quotes:['阿塗在這裡的時候，這台還沒搬進來咧。','阿塗記得是按這顆……欸，等一下！','問阿塗喔？阿塗年資很深而已啦。','阿塗剛剛有存檔……有吧？','阿塗沒有凸槌，是它換位置了。']
   },
   {
     id:'dakoa',name:'大摳仔',species:'資深值班員',modelType:'dispatcher',furColor:'#efb289',earColor:'#3b3034',
     defaultUnlocked:false,voiceType:'yawn',skillName:'這個叫 MAE 做',
-    getSkillStats(){return {startMae:1,text:'開場自帶 1 個 Call MAE。'}},
+    getSkillStats(stars = 1){
+      const startMae = 1 + Math.floor((stars - 1) / 2);
+      const maeHeal = 4 + (stars - 1) * 2;
+      return { startMae, maeHeal, text: `開場自帶 ${startMae} 個 Call MAE，且 Call MAE 額外回復 ${maeHeal}% 妥善率` };
+    },
     quotes:['這個叫 MAE 做就好。','MAE 喔？順路過來一下，對，還是我。','不是我不修，是 MAE 比較熟。','這個我知道怎麼處理。電話拿來。','你先不要動，我剛剛有叫 MAE 了。']
   },
   {
     id:'ada',name:'雷包新人阿達',species:'馬爾濟斯',modelType:'maltese',furColor:'#fffaf2',earColor:'#efe4d7',
     defaultUnlocked:false,voiceType:'bark_high',skillName:'新人光環',
-    getSkillStats(){return {shield:1,text:'每班抵銷首次小關卡失敗，不加分。'}},
+    getSkillStats(stars = 1){
+      const shield = 1 + Math.floor((stars - 1) / 2);
+      const keepComboOnShield = stars >= 3;
+      return { shield, keepComboOnShield, text: `每班抵銷 ${shield} 次小關卡失敗${keepComboOnShield ? '，並保留 Combo' : '（3★ 起可保留 Combo）'}` };
+    },
     quotes:['學長，我可以再問最後一個問題嗎？','那個……我好像按到兩次。','我有記在筆記本！筆記本呢？','剛剛那個紅燈，本來就有嗎？','學長你先不要下班好不好？']
   },
   {
     id:'alin',name:'阿霖',species:'草帽貓',modelType:'tabby',furColor:'#f3b267',earColor:'#ba6739',
     defaultUnlocked:false,voiceType:'purr',skillName:'巨集大師',
-    getSkillStats(){return {autoPassIds:['mail','test_setting'],autoName:'巨集大師',text:'寄出支援信、TEST 設定自動通過。'}},
+    getSkillStats(stars = 1){
+      const randPct = (stars - 1) * 4;
+      const extra = randPct > 0 ? `；其他關卡 ${randPct}% 機率巨集秒過` : '';
+      return { autoPassIds:['mail','test_setting'], autoName:'巨集大師', randomAutoPassRate: randPct / 100, text: `寄出支援信、TEST 設定自動通過${extra}` };
+    },
     quotes:['慢慢來，我陪你看一次。','這封信我幫你寄好了，喝口水吧。','TEST 我寫好巨集了，你下次也可以用。','沒事，第一次大家都會緊張。','你先去吃飯，剩下的我來。']
   },
   {
     id:'ahan',name:'背鍋俠阿翰',species:'柴犬',modelType:'shiba',furColor:'#d47a38',earColor:'#9a481d',
     defaultUnlocked:false,voiceType:'bark',skillName:'齁阿翰你很誇張ㄝ',
-    getSkillStats(){return {startHeal:2,text:'開場自帶 2 個補血道具。'}},
+    getSkillStats(stars = 1){
+      const startHeal = 2 + Math.floor((stars - 1) / 2);
+      const healAmount = 28 + (stars - 1) * 4;
+      return { startHeal, healAmount, text: `開場自帶 ${startHeal} 個補血道具，且分紅補血提升至 +${healAmount}%` };
+    },
     quotes:['齁阿翰你很誇張ㄝ！好啦好啦，我扛！','鍋給我，你去刷餐。','沒事，這班還救得回來！','我肩膀很寬，這點小事交給我。','再一鍋？可以啊，剛好湊一組。']
   },
   {
     id:'yige',name:'義哥',species:'臘腸狗',modelType:'dachshund',furColor:'#8c492d',earColor:'#4e2b25',
     defaultUnlocked:false,voiceType:'bark_low',skillName:'義哥口頭禪',
-    getSkillStats(){return {text:'沒有特殊能力，齁。'}},
+    getSkillStats(stars = 1){
+      const delaySec = +(3.5 + (stars - 1) * 1.5).toFixed(1);
+      const bonusPts = 150 * stars;
+      return { yigeDelaySec: delaySec, yigeBonusPts: bonusPts, text: `每達 5 連擊延後干擾來電 ${delaySec} 秒，並額外 +${bonusPts} 分，齁。` };
+    },
     quotes:['我跟你講齁，這台要有耐心。','齁，才剛坐下就叫。','你齁，交接要講清楚啦。','這個齁，我昨天就有說了齁。','齁，下班一起去吃麵啦！']
   }
 ];
@@ -513,6 +537,8 @@ export const STUDIO_POSES = [
 
 /* ==================== v2.0.0 更新日誌 ==================== */
 export const CHANGELOG_V2 = [
+ {title:'v0.69 驚喜大亂鬥',items:['新增 4 大局內高隨機性事件：綠色乖乖絕地鎖血顯靈、OHT 天車空投神秘盲盒、廠區 6 秒微壓降（分數 ×2.5）、29 款小遊戲隨機突變詞綴（黃金題／餘震／接觸不良／買一送一）。','新增 14 位同事局內隨機路過串場（阿霖／榮哥／旺哥救場、阿塗洗牌、DD 盯場 8 秒發獎金）。','新增二選一職場誘惑彈窗、標準模式最後 15 秒交接變數，以及下哨成功三選一分紅刮刮樂。']},
+ {title:'v0.68 玩法全面進化',items:['新增「每日挑戰任務」（每日 3 題＋全破加贈 150 幣與 CS 支援）與「FAB 福利社」（可消耗多餘扭蛋幣買下局點心、升星訓練券與永久工位升級）。','局內新增紅燈急件警報（高風險高報酬）、長關卡加分補血平衡、速解 PERFECT、10 連擊 FEVER 模式、負面輪盤加班費加成、快速滑掉來電續 Combo 與全道具缺貨吐槽。','無盡模式升級為每 60 秒換班三選一 Roguelike Buff；6 位新夥伴補齊 1★～5★ 升星成長與專屬技能。']},
  {title:'v0.67 值班大升級',items:['新增開場遊戲簡介、免責聲明與開啟聲音入口；主畫面夥伴可抓起來亂丟互動。','換裝室角色改依已解鎖與星等排序、強化已獲得／未獲得視覺對比，並新增「隨機搭配」按鈕。','新增 3 款小遊戲：晶圓定位 Mark 對準、開對機櫃門（含開錯門彩蛋）、手捏錫球拼圖；HOLD LOT 掉落略為加速；新人光環可保住連鎖事故。']},
  {title:'v0.66 短存檔碼',items:['繼承碼採無損壓縮，保留既有存檔及歷史紀錄，支援匯入舊版長存檔碼。']},
  {title:'v0.65 今天又出事了',items:['新增三種連鎖事故，每次值班最多一次。沿用現有 Alarm 小遊戲，完成三階段獲得分數獎勵；保留原本值班、音樂及存檔。']},

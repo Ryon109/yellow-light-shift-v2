@@ -1,4 +1,6 @@
 import {initLanguage, tr} from './i18n.js';
+import {ensureDailyState, trackDailyProgress, hasClaimableDaily, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, rollEndlessBuffChoices} from './daily-shop.js';
+import {rollMutation, rollOhtMysteryBox, rollCameo, rollTemptation, rollFinal15, rollScratchPrizes} from './chaos-events.js';
 import {planIncident,restoreIncident,nextIncidentStage,activateIncident,resolveIncident,incidentInfo,incidentDiary} from './incident-chain.js';
 import {rollShift, showWheel, showDiary, recordDiary, SHIFT_EVENTS, HAPPY_COINS, showHappy, initMarquee} from './shift-events.js';
 import {playShiftIntro} from './intro.js';
@@ -126,7 +128,8 @@ const distState = {
   dragging: false,
   ptrId: null,
   startX: 0,
-  dx: 0
+  dx: 0,
+  shownAt: 0
 };
 
 /* ==================== 4. 通知、氣泡與彩蛋彈窗 ==================== */
@@ -206,6 +209,8 @@ function refreshHomeUI() {
   $('home-coins').textContent = s.coins.toLocaleString();
   $('home-cs').textContent = s.csSupport;
   $('gacha-coins').textContent = s.coins.toLocaleString();
+  if ($('shop-coins')) $('shop-coins').textContent = s.coins.toLocaleString();
+  if ($('daily-dot')) $('daily-dot').classList.toggle('hidden', !hasClaimableDaily(s));
   $('btn-mute').innerHTML = s.muted ? `<svg aria-hidden="true"
   class="lucide lucide-volume-x"
   xmlns="http://www.w3.org/2000/svg"
@@ -316,7 +321,9 @@ let introRunning=false;
 function beginShift(mode){
  if(introRunning)return;
  introRunning=true;resetHomeIdle();$('screen-home').classList.add('hidden');$('modal-result').classList.add('hidden');
- const event=rollShift();
+ const s = getSave();
+ const safeRoll = Boolean(s.nextShiftBuffs?.charm);
+ const event=rollShift(Math.random(), safeRoll);
  showWheel(event,()=>{introRunning=false;startGame(mode,null,event.id);});
 }
 function startGame(mode = selectedMode, saved=null, eventId="normal") {
@@ -349,8 +356,29 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
     nextAlarmIn: 1.6,
     nextDistIn: 8.5,
     ahuangDistTimer: 0,
+    atuTimer: 0,
     rebootTimes: [],
     maeZeroClicks: 0,
+    shiftSnacks: { coffee: false, guaiguai: false, charm: false },
+    endlessShiftIdx: 0,
+    nextBuffAt: 60,
+    buffs: { extraSec: 0, dropBonus: 0, drainMult: 1, scoreMult: 1, perfectBonus: 0, comboBonus: 0 },
+    guaiguaiRevived: false,
+    powerDipTimer: 0,
+    nextDipIn: 28 + Math.random() * 18,
+    ohtDropTimer: 0,
+    nextOhtDropIn: 18 + Math.random() * 12,
+    nextCameoIn: 16 + Math.random() * 10,
+    ddWatchTimer: 0,
+    ddFailed: false,
+    temptCount: 0,
+    temptScoreMult: 1.0,
+    final15Triggered: false,
+    final15Id: null,
+    calmAlarmTimer: 0,
+    chaosBannerTimer: 0,
+    chaosBannerText: '',
+    chaosBannerKind: '',
     items: {
       call_mae: skill.startMae||0,
       bonus_heal: skill.startHeal||0,
@@ -371,6 +399,13 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
     run.items.cs_support=s.csSupport+(run.freeCS||0);
   }
   run.incident=saved?restoreIncident(saved.incident,run.alarms):planIncident(eventId);
+  if(!saved){
+    run.shiftSnacks = { ...(s.nextShiftBuffs || { coffee: false, guaiguai: false, charm: false }) };
+    if (s.nextShiftBuffs && (s.nextShiftBuffs.coffee || s.nextShiftBuffs.guaiguai || s.nextShiftBuffs.charm)) {
+      s.nextShiftBuffs = { coffee: false, guaiguai: false, charm: false };
+      persistSave();
+    }
+  }
   if(!saved&&eventId==='early'){for(const item of HELPER_ITEMS)if(item.id!=='cs_support')run.items[item.id]+=1;run.freeCS=1;run.items.cs_support+=1;}
   if(!saved&&eventId==='happy'){const lucky=run;run=null;const save=getSave();save.shift=null;save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;}
   checkpoint();
@@ -387,21 +422,25 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
   renderAlarmDock();
   updateHudUI();
 
+  scene.setPowerDip(false);
+  if ($('power-dip-veil')) $('power-dip-veil').hidden = true;
+  if ($('btn-oht-drop')) $('btn-oht-drop').classList.add('hidden');
+  if ($('chaos-strip')) $('chaos-strip').hidden = true;
+  if ($('modal-temptation')) $('modal-temptation').classList.add('hidden');
   scene.setMode('play');
   scene.setActiveAlarms(run.alarms);
   audio.playTrack('game');
-  showToast(saved?'已接續上次值班':mode === 'standard' ? `值班開始！撐過 1:30 守護${MACHINE_NAME}！` : '無盡模式啟動！能撐多久算多久！');
-
   if(!saved&&eventId==='quake'){for(let i=0;i<3;i++)spawnAlarm();checkpoint();}
-
-  showToast((SHIFT_EVENTS.find(e=>e.id===run.eventId)||SHIFT_EVENTS[0]).name);
+  const evDef = SHIFT_EVENTS.find(e=>e.id===run.eventId)||SHIFT_EVENTS[0];
+  const snackTag = (run.shiftSnacks?.coffee || run.shiftSnacks?.guaiguai || run.shiftSnacks?.charm) ? ' · 福利社點心生效中' : '';
+  showToast((saved ? '已接續上次值班' : `${evDef.icon} ${evDef.name}`) + snackTag, 2400);
   if (runRafId) cancelAnimationFrame(runRafId);
   runRafId = requestAnimationFrame(tickGame);
 }
 
 function updateSkill(){
   const def=run.charDef;
-  const text=run.skill.shield?(run.shields?'可抵銷 1 次小關卡失敗':'本班已使用'):run.skill.text;
+  const text=run.skill.shield?(run.shields?`剩餘 ${run.shields} 次新人光環護盾`:'本班已使用'):run.skill.text;
   $('hud-skill-pill').textContent=`${def.name} ${renderStars(run.stars)}｜${def.skillName}：${text}`;
 }
 function getDifficultyLevel() {
@@ -439,42 +478,164 @@ function tickGame(ts) {
   if (run.comboFreezeTimer > 0) run.comboFreezeTimer = Math.max(0, run.comboFreezeTimer - dt);
   if (run.sportsBuffTimer > 0) run.sportsBuffTimer = Math.max(0, run.sportsBuffTimer - dt);
 
-  // Combo 衰減
+  // 無盡模式每 60 秒換班＋三選一強化 Buff
+  if (run.mode === 'endless' && !inMinigame && run.elapsed >= (run.nextBuffAt || 60)) {
+    run.nextBuffAt = (run.nextBuffAt || 60) + 60;
+    run.endlessShiftIdx = (run.endlessShiftIdx || 0) + 1;
+    if (trackDailyProgress(getSave(), 'endless', Math.floor(run.elapsed))) persistSave();
+    openEndlessBuffModal();
+    return;
+  }
+
+  const upg = getUpgradeEffects(getSave());
+  const isFever = run.combo >= 10;
+
+  // Combo 衰減（吃無塵鞋升級延長）
   if (run.combo > 0 && run.comboFreezeTimer <= 0 && !inMinigame) {
-    run.comboDecay -= dt / 6.5;
+    run.comboDecay -= dt / (6.5 * upg.comboDecayMult);
     if (run.comboDecay <= 0) {
       run.combo = 0;
       run.comboDecay = 0;
     }
   }
 
-  // Alarm 生成（隨時間與難度愈來愈頻繁）
-  const maxAlarms = Math.min(5, 2 + Math.floor(diff));
-  run.nextAlarmIn -= dt * (run.skill.alarmRateMult || 1.0);
-  if (run.nextAlarmIn <= 0 && run.alarms.length < maxAlarms) {
-    const stage=nextIncidentStage(run.incident,{elapsed:run.elapsed,alarms:run.alarms,timeLeft:run.mode==='standard'?run.timeLeft:Infinity});
-    spawnAlarm(stage);
-    const baseGap = Math.max(2.1, 5.2 - (diff - 1) * 0.85);
-    run.nextAlarmIn = baseGap * (0.8 + Math.random() * 0.4);
+  // 凸槌阿塗被動：定時憑直覺自動幫忙點掉 1 個 Alarm（小機率凸槌）
+  if (run.skill.atuAutoSec && run.alarms.length > 0 && !inMinigame) {
+    run.atuTimer = (run.atuTimer || 0) + dt;
+    if (run.atuTimer >= run.skill.atuAutoSec) {
+      run.atuTimer = 0;
+      if (Math.random() < (run.skill.atuSuccessRate || 0.8)) {
+        const picked = run.alarms.shift();
+        const chainCompleted = updateIncidentOutcome(picked?.id, true, true);
+        scene.setActiveAlarms(run.alarms);
+        renderAlarmDock();
+        run.score += 360;
+        audio.playSfx('item');
+        showToast(chainCompleted ? '連鎖事故結案！ +' + run.incident.bonus + ' 分' : '👴 阿塗憑資深直覺按對了！自動排除 1 個 Alarm +360 分', 1800);
+      } else {
+        run.avl = Math.max(2, run.avl - 5);
+        audio.playSfx('fail');
+        showToast('👴 阿塗凸槌按錯顆了！妥善率 -5%「是它換位置了啦！」', 1900);
+      }
+    }
   }
 
-  // AVAILABILITY 妥善率消耗
+  // v0.69 最後 15 秒交接班隨機變數（標準模式）
+  if (run.mode === 'standard' && !run.final15Triggered && run.timeLeft <= 15) {
+    run.final15Triggered = true;
+    const ev = rollFinal15();
+    run.final15Id = ev.id;
+    if (ev.id === 'calm_tool') run.calmAlarmTimer = 6.0;
+    setChaosBanner(`${ev.icon} 最後 15 秒｜${ev.name}：${ev.desc}`, 'final', 6.5);
+    audio.playSfx('gacha_rare');
+    showToast(`${ev.icon} ${ev.name}！${ev.desc}`, 2600);
+  }
+
+  // v0.69 廠區微壓降（停電 6 秒，期間解警報 ×2.5 分）
+  if (run.powerDipTimer > 0) {
+    run.powerDipTimer = Math.max(0, run.powerDipTimer - dt);
+    if (run.powerDipTimer <= 0) {
+      scene.setPowerDip(false);
+      if ($('power-dip-veil')) $('power-dip-veil').hidden = true;
+      showToast('💡 廠區電力恢復正常！', 1400);
+    }
+  } else if (!inMinigame && run.elapsed > 14) {
+    run.nextDipIn = (run.nextDipIn ?? 34) - dt;
+    if (run.nextDipIn <= 0) {
+      run.powerDipTimer = 6.0;
+      run.nextDipIn = 34 + Math.random() * 20;
+      scene.setPowerDip(true);
+      if ($('power-dip-veil')) $('power-dip-veil').hidden = false;
+      setChaosBanner('⚡ 廠區微壓降！6 秒內排除警報分數 ×2.5！', 'dip', 6.0);
+      audio.playSfx('alarm');
+      showToast('⚡ 廠區壓降微停電！趁這 6 秒狂刷 ×2.5 分！', 2200);
+    }
+  }
+
+  // v0.69 OHT 天車神秘盲盒（限時 4.5 秒點擊）
+  if (run.ohtDropTimer > 0) {
+    run.ohtDropTimer = Math.max(0, run.ohtDropTimer - dt);
+    if (run.ohtDropTimer <= 0 && $('btn-oht-drop')) {
+      $('btn-oht-drop').classList.add('hidden');
+    }
+  } else if (!inMinigame && run.elapsed > 10) {
+    run.nextOhtDropIn = (run.nextOhtDropIn ?? 22) - dt;
+    if (run.nextOhtDropIn <= 0) {
+      run.ohtDropTimer = 4.5;
+      run.nextOhtDropIn = 22 + Math.random() * 14;
+      if ($('btn-oht-drop')) $('btn-oht-drop').classList.remove('hidden');
+      audio.playSfx('item');
+    }
+  }
+
+  // v0.69 同事隨機路過串場 & DD 盯場倒數
+  if (run.ddWatchTimer > 0) {
+    run.ddWatchTimer = Math.max(0, run.ddWatchTimer - dt);
+    if (run.ddWatchTimer <= 0) {
+      if (!run.ddFailed) {
+        run.score += 500;
+        audio.playSfx('success');
+        showToast('🕶️ DD 巡場滿意點頭！零失誤獎金 +500 分！', 2200);
+      }
+      run.ddFailed = false;
+    }
+  }
+  if (!inMinigame && run.elapsed > 12 && run.ddWatchTimer <= 0) {
+    run.nextCameoIn = (run.nextCameoIn ?? 20) - dt;
+    if (run.nextCameoIn <= 0) {
+      run.nextCameoIn = 18 + Math.random() * 12;
+      triggerColleagueCameo();
+    }
+  }
+
+  if (run.chaosBannerTimer > 0) {
+    run.chaosBannerTimer = Math.max(0, run.chaosBannerTimer - dt);
+    if (run.chaosBannerTimer <= 0 && run.ddWatchTimer <= 0 && $('chaos-strip')) {
+      $('chaos-strip').hidden = true;
+    }
+  }
+
+  if (run.calmAlarmTimer > 0) run.calmAlarmTimer = Math.max(0, run.calmAlarmTimer - dt);
+
+  // Alarm 生成（FEVER 1.25x、最後衝刺 1.5x、設備乖巧期暫停）
+  const maxAlarms = Math.min(5, 2 + Math.floor(diff));
+  const rushMult = run.final15Id === 'final_rush' ? 1.5 : 1.0;
+  if (run.calmAlarmTimer <= 0) {
+    run.nextAlarmIn -= dt * (run.skill.alarmRateMult || 1.0) * (isFever ? 1.25 : 1.0) * rushMult;
+    if (run.nextAlarmIn <= 0 && run.alarms.length < maxAlarms) {
+      const stage=nextIncidentStage(run.incident,{elapsed:run.elapsed,alarms:run.alarms,timeLeft:run.mode==='standard'?run.timeLeft:Infinity});
+      spawnAlarm(stage);
+      const baseGap = Math.max(2.1, 5.2 - (diff - 1) * 0.85);
+      run.nextAlarmIn = baseGap * (0.8 + Math.random() * 0.4);
+    }
+  }
+
+  // AVAILABILITY 妥善率消耗（紅燈急件 1.5x；乖乖點心 0.85x；提早接班 0.5x；無盡 Buff 疊乘）
   if (run.alarms.length > 0 && run.avlPauseTimer <= 0) {
-    const drainScale = inMinigame ? 0.45 : 1.0; // 專注解關時略緩，仍維持時間壓力
-    const perAlarmDrain = (2.15 + (diff - 1) * 0.42) * drainScale;
-    run.avl = Math.max(0, run.avl - run.alarms.length * perAlarmDrain * dt);
-    if (run.avl <= 0) {
+    const drainScale = inMinigame ? 0.45 : 1.0;
+    const snackMult = run.shiftSnacks?.guaiguai ? 0.85 : 1.0;
+    const reliefMult = run.final15Id === 'early_relief' ? 0.5 : 1.0;
+    const buffDrain = run.buffs?.drainMult || 1.0;
+    const alarmWeight = run.alarms.reduce((sum, a) => sum + (a.urgent ? 1.5 : 1.0), 0);
+    const perAlarmDrain = (2.15 + (diff - 1) * 0.42) * drainScale * snackMult * reliefMult * buffDrain;
+    run.avl = Math.max(0, run.avl - alarmWeight * perAlarmDrain * dt);
+    if (run.avl <= 0 && !tryGuaiguaiMiracle()) {
       finishRun({ cleared: false, failReason: 'AVAILABILITY 歸零，機台停機！' });
       return;
     }
   }
 
-  // 干擾彈窗排程與阿黃自動消除技能
+  // 干擾彈窗排程（30% 機率改跳「二選一職場誘惑」，最多 2 次）
   if (!distState.active && !inMinigame) {
     run.nextDistIn -= dt;
     if (run.nextDistIn <= 0) {
-      showDistraction();
-      run.nextDistIn = Math.max(6.0, 13.5 - diff * 1.4);
+      if ((run.temptCount || 0) < 2 && run.elapsed > 15 && Math.random() < 0.30) {
+        run.temptCount = (run.temptCount || 0) + 1;
+        openTemptationModal();
+      } else {
+        showDistraction();
+      }
+      run.nextDistIn = Math.max(6.0, 13.5 - diff * 1.4) * upg.distIntervalMult;
     }
   } else if (distState.active && run.skill.autoClearDistSec) {
     run.ahuangDistTimer += dt;
@@ -504,12 +665,14 @@ function spawnAlarm(incidentStage=null) {
 
   const id=`alm_${run.alarmSeq++}`;
   if(target)run.incident=activateIncident(run.incident,id);
+  const urgent = !target && run.elapsed > 6 && Math.random() < 0.28;
   run.alarms.push({
     id,
     gameId: def.id,
     name: def.name,
     alarmLabel: def.alarmLabel,
-    anchorIndex
+    anchorIndex,
+    urgent
   });
 
   audio.playSfx('alarm');
@@ -528,7 +691,7 @@ function openAlarmMinigame(alarmId) {
   minigames.start({
     gameId: alarm.gameId, station:1+alarm.anchorIndex%2,
     difficulty: getDifficultyLevel()+(run.eventId==='smelly'?1.5:0),
-    skill: run.skill,protect:run.shields>0,
+    skill: { ...run.skill, extraMgSec: (Number(run.skill.extraMgSec) || 0) + (run.shiftSnacks?.coffee ? 1.0 : 0) + (run.buffs?.extraSec || 0) }, protect: run.shields > 0, mutation: rollMutation(run.elapsed),
     onComplete: (res) => handleMinigameResult(alarm.id, res)
   });
 }
@@ -546,18 +709,21 @@ function handleMinigameResult(alarmId, res) {
   if (!run || !run.active) return;
 
   // A stale/duplicate callback must not score or award a chain twice.
-  if(!run.alarms.some(a=>a.id===alarmId))return;
+  const targetAlarm = run.alarms.find(a => a.id === alarmId);
+  if (!targetAlarm) return;
   const shielded = !res.success && run.shields > 0;
-  const chainCompleted=updateIncidentOutcome(alarmId,!!res.success,false,shielded);
-  if(res.success)run.solved=(run.solved||0)+1;else run.failed=(run.failed||0)+1;
+  const chainCompleted = updateIncidentOutcome(alarmId, !!res.success, false, shielded);
+  if (res.success) run.solved = (run.solved || 0) + 1; else run.failed = (run.failed || 0) + 1;
   // 移除該筆 Alarm（無論成敗避免死循環）
   run.alarms = run.alarms.filter(a => a.id !== alarmId);
   scene.setActiveAlarms(run.alarms);
   renderAlarmDock();
 
-  if(!res.success&&run.shields>0){
-    run.shields--;updateSkill();updateHudUI();checkpoint();audio.playSfx('item');
-    showToast('新人光環擋下失誤！本班已用完。',2000);
+  if (!res.success && run.shields > 0) {
+    run.shields--;
+    if (!run.skill.keepComboOnShield) { run.combo = 0; run.comboDecay = 0; }
+    updateSkill(); updateHudUI(); checkpoint(); audio.playSfx('item');
+    showToast(run.shields > 0 ? `🛡️ 新人光環擋下失誤！（剩餘 ${run.shields} 次）` : '🛡️ 新人光環擋下失誤！本班已用完。', 2000);
     return;
   }
   if (res.success) {
@@ -565,24 +731,65 @@ function handleMinigameResult(alarmId, res) {
     run.maxCombo = Math.max(run.maxCombo, run.combo);
     run.comboDecay = 1.0;
 
-    const basePts = 420 + Math.round((res.remainingTime || 0) * 65);
-    const comboPts = run.combo * 140;
-    const buffMult = run.sportsBuffTimer > 0 ? 2 : 1;
-    const gain = (basePts + comboPts) * buffMult;
+    const mgDef = MINIGAMES.find(m => m.id === targetAlarm.gameId);
+    const isLongGame = (mgDef?.time || 5) >= 7;
+    const isUrgent = Boolean(targetAlarm.urgent);
+    const isPerfect = !res.autoPassed && res.totalTime > 0 && ((res.remainingTime || 0) / res.totalTime) >= 0.55;
+    const isFever = run.combo >= 10;
+
+    const mut = res.mutation || null;
+    let basePts = 420 + (isLongGame ? 180 : 0) + Math.round((res.remainingTime || 0) * 65) + (mut?.bonusScore || 0);
+    if (isPerfect) basePts += 250 + (run.buffs?.perfectBonus || 0);
+    const comboPts = run.combo * (140 + (run.buffs?.comboBonus || 0));
+    const urgentMult = isUrgent ? 1.6 : 1.0;
+    const feverMult = isFever ? 1.4 : 1.0;
+    const dipMult = run.powerDipTimer > 0 ? 2.5 : 1.0;
+    const rushScoreMult = run.final15Id === 'final_rush' ? 2.0 : 1.0;
+    const mutMult = mut?.scoreMult || 1.0;
+    const buffMult = (run.sportsBuffTimer > 0 ? 2 : 1) * (run.buffs?.scoreMult || 1.0) * (run.temptScoreMult || 1.0);
+    const gain = Math.round((basePts + comboPts) * urgentMult * feverMult * dipMult * rushScoreMult * mutMult * buffMult);
     run.score += gain;
 
-    // 微幅回復 AVL 與旺哥技能暫停掉血
-    run.avl = Math.min(100, run.avl + 3.5);
+    // 回復 AVL（長關卡 +5.5%、一般 +3.5%、Perfect +2%、PM 升級額外回復）
+    const upg = getUpgradeEffects(getSave());
+    const healAmt = (isLongGame ? 5.5 : 3.5) + (isPerfect ? 2.0 : 0) + (mut?.bonusHeal || 0) + upg.extraHealPerClear;
+    run.avl = Math.min(100, run.avl + healAmt);
     if (run.skill.comboPauseAvlSec) {
       run.avlPauseTimer = Math.max(run.avlPauseTimer, run.skill.comboPauseAvlSec);
     }
 
-    audio.playSfx('success');
-    scene.spawnSparks(0, 1.8, -1.6, 14, 0x4ade80);
-    showToast(`${res.autoPassed ? '⚡ '+run.charDef.skillName+'！' : '✅ 排除成功！'} +${gain} 分（${run.combo} Combo）`, 1400);
+    // 義哥口頭禪被動：每滿 5 連擊延後干擾來電並加分
+    if (run.skill.yigeDelaySec && run.combo % 5 === 0) {
+      run.nextDistIn += run.skill.yigeDelaySec;
+      run.score += run.skill.yigeBonusPts || 150;
+      showToast(`🌭 義哥「齁」發動！來電延後 ${run.skill.yigeDelaySec} 秒 ＋${run.skill.yigeBonusPts} 分`, 1800);
+    }
 
-    // 較低掉落率隨機給予 5 種局內道具之一
-    if (Math.random() < 0.28) {
+    // 每日任務追蹤
+    const sv = getSave();
+    let dailyDirty = trackDailyProgress(sv, 'solve', 1);
+    if (isPerfect) dailyDirty = trackDailyProgress(sv, 'perfect', 1) || dailyDirty;
+    if (isUrgent) dailyDirty = trackDailyProgress(sv, 'urgent', 1) || dailyDirty;
+    dailyDirty = trackDailyProgress(sv, 'combo', run.combo) || dailyDirty;
+    if (dailyDirty) persistSave();
+
+    audio.playSfx('success');
+    scene.spawnSparks(0, 1.8, -1.6, isPerfect ? 22 : 14, isFever ? 0xfacc15 : 0x4ade80);
+    const tag = res.autoPassed ? `⚡ ${run.charDef.skillName}！` : isPerfect ? '⚡ PERFECT！' : isUrgent ? '🚨 急件排除！' : '✅ 排除成功！';
+    const feverTag = isFever ? ' 🔥FEVER' : '';
+    showToast(`${tag} +${gain} 分（${run.combo} Combo${feverTag}）`, 1450);
+
+    // 買一送一詞綴：順手再消 1 個 Alarm
+    if (mut?.extraClear && run.alarms.length > 0) {
+      const extraRem = run.alarms.shift();
+      updateIncidentOutcome(extraRem?.id, true, true);
+      scene.setActiveAlarms(run.alarms);
+      renderAlarmDock();
+      showToast('🎁 買一送一！順手多修好 1 個 Alarm！', 1700);
+    }
+    // 掉落率（黃金題必掉、急件 45%、一般 28%、加上無盡外包 Buff）
+    const dropRate = mut?.guaranteeDrop ? 1.0 : Math.min(0.85, (isUrgent ? 0.45 : 0.28) + (run.buffs?.dropBonus || 0));
+    if (Math.random() < dropRate) {
       const dropPool = ['call_mae', 'bonus_heal', 'meal_card', 'charity_gift', 'sports_bonus'];
       const dropId = pickRandom(dropPool);
       run.items[dropId] += 1;
@@ -590,7 +797,7 @@ function handleMinigameResult(alarmId, res) {
       audio.playSfx('item');
       showToast(`🎁 掉落幫手道具：${itemDef.icon} ${itemDef.name}！`, 1800);
     }
-    if(chainCompleted)showToast('連鎖事故結案！ +'+run.incident.bonus+' 分',2400);
+    if (chainCompleted) showToast('連鎖事故結案！ +' + run.incident.bonus + ' 分', 2400);
     renderItemBar();
     updateHudUI();
     checkpoint();
@@ -662,12 +869,15 @@ function handleMinigameResult(alarmId, res) {
     return;
   }
 
-  // 一般失誤或逾時
-  run.avl = Math.max(0, run.avl - 16);
-  showToast(`❌ ${res.reason}（AVL -16%）`, 1700);
+  // 一般失誤或逾時（若 DD 正在盯場則額外多扣 6%）
+  const ddExtra = run.ddWatchTimer > 0 ? 6 : 0;
+  if (ddExtra) run.ddFailed = true;
+  const dmg = 16 + ddExtra;
+  run.avl = Math.max(0, run.avl - dmg);
+  showToast(`❌ ${res.reason}（AVL -${dmg}%${ddExtra ? ' · DD 皺眉' : ''}）`, 1800);
   renderItemBar();
   updateHudUI();
-  if (run.avl <= 0) {
+  if (run.avl <= 0 && !tryGuaiguaiMiracle()) {
     finishRun({ cleared: false, failReason: 'Alarm 排除失敗，妥善率歸零' });
   }
 }
@@ -930,7 +1140,14 @@ function useHelperItem(itemId) {
 
   if (count <= 0) {
     audio.playSfx('fail');
-    showToast('目前沒有此道具庫存！', 1200);
+    const quips = {
+      bonus_heal: '💰 分紅還沒開獎，先吃主管畫的大餅吧！',
+      meal_card: '🍱 餐補餘額 0 元，今天只能喝無塵室空氣！',
+      charity_gift: '🎁 愛心市集已經收攤了，明天請早！',
+      sports_bonus: '🏅 運動會還沒辦，先去走廊跑兩圈！',
+      cs_support: '🛠️ 原廠 CS 在路上塞車，可到「福利社」直接叫人！'
+    };
+    showToast(quips[itemId] || '目前沒有此道具庫存！', 1700);
     return;
   }
 
@@ -955,7 +1172,8 @@ function useHelperItem(itemId) {
         run.comboDecay = 1.0;
         run.score += 380;
         audio.playSfx('item');
-        showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':'📞 MAE 支援到位！已秒消最急的 1 個 Alarm（保留 Combo）', 1800);
+        if (run.skill.maeHeal) run.avl = Math.min(100, run.avl + run.skill.maeHeal);
+        showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`📞 MAE 支援到位！秒消 1 個 Alarm${run.skill.maeHeal ? ` ＋回血 ${run.skill.maeHeal}%` : '（保留 Combo）'}`, 1800);
       } else {
         run.avl = Math.min(100, run.avl + 8);
         audio.playSfx('item');
@@ -963,11 +1181,13 @@ function useHelperItem(itemId) {
       }
       break;
 
-    case 'bonus_heal':
-      run.avl = Math.min(100, run.avl + 28);
+    case 'bonus_heal': {
+      const heal = run.skill.healAmount || 28;
+      run.avl = Math.min(100, run.avl + heal);
       audio.playSfx('success');
-      showToast('💰 分紅入帳精神百倍！AVAILABILITY +28%', 1800);
+      showToast(`💰 分紅入帳精神百倍！AVAILABILITY +${heal}%`, 1800);
       break;
+    }
 
     case 'meal_card':
       if (Math.random() < 0.25) {
@@ -1061,6 +1281,15 @@ function initDistractionSwipe() {
       card.style.transform = `translateX(${dir * 320}px) rotate(${dir * 16}deg)`;
       card.style.opacity = '0';
       audio.playSfx('swipe');
+      if (run && run.active) {
+        const fast = (performance.now() - (distState.shownAt || 0)) <= 1800;
+        const pts = fast ? 150 : 50;
+        run.score += pts;
+        if (run.combo > 0) run.comboDecay = fast ? 1.0 : Math.min(1.0, run.comboDecay + 0.35);
+        if (trackDailyProgress(getSave(), 'swipe', 1)) persistSave();
+        showToast(fast ? '⚡ 秒掛來電！+150 分＋續滿 Combo！' : '📵 掛斷干擾來電！+50 分', 1300);
+        updateHudUI();
+      }
       setTimeout(() => hideDistraction(), 170);
     } else {
       // 輕點或位移不足 34px：彈回原位
@@ -1171,6 +1400,7 @@ function showDistraction() {
   card.style.opacity = '1';
 
   distState.active = true;
+  distState.shownAt = performance.now();
   if (run) run.ahuangDistTimer = 0;
   $('distraction-layer').classList.remove('hidden');
   audio.playSfx('alarm');
@@ -1215,6 +1445,11 @@ function renderAlarmDock() {
     if(run.incident?.status==='active'&&run.incident.activeId===a.id){
       btn.classList.add('incident-chip');
       btn.querySelector('span').prepend(document.createTextNode('連鎖 '+(run.incident.stage+1)+'/3｜'));
+    } else if (a.urgent) {
+      btn.classList.add('urgent-alarm');
+      const tag = document.createElement('em');
+      tag.textContent = '急件';
+      btn.prepend(tag);
     }
     btn.dataset.machine='0'+(side+1);
     btn.addEventListener('click', () => openAlarmMinigame(a.id));
@@ -1249,6 +1484,7 @@ function updateHudUI() {
   $('screen-hud').classList.toggle('warning',run.avl<35);
   $('hud-alarm-count').classList.toggle('ok',!run.alarms.length);
   $('screen-hud').classList.toggle('streak',run.combo>=5);
+  $('screen-hud').classList.toggle('fever',run.combo>=10);
   $('avl-val').textContent = `${Math.ceil(run.avl)}%`;
   $('avl-bar-fill').style.width = `${Math.max(0, Math.min(100, run.avl))}%`;
   $('combo-decay-fill').style.width = `${Math.max(0, Math.min(100, run.comboDecay * 100))}%`;
@@ -1266,6 +1502,11 @@ function abortRunToHome(keep=false) {
   $('screen-hud').classList.add('hidden');
   $('modal-result').classList.add('hidden');
   $('screen-home').classList.remove('hidden');
+  scene.setPowerDip(false);
+  if ($('power-dip-veil')) $('power-dip-veil').hidden = true;
+  if ($('btn-oht-drop')) $('btn-oht-drop').classList.add('hidden');
+  if ($('chaos-strip')) $('chaos-strip').hidden = true;
+  if ($('modal-temptation')) $('modal-temptation').classList.add('hidden');
   scene.setActiveAlarms([]);
   scene.setMode('home');
   audio.playTrack('lobby');
@@ -1285,13 +1526,14 @@ function finishRun({ cleared, failReason = '' }) {
   const finishedRun = run;
   run = null;
 
-  // 套用阿嘟最終分數倍率
-  const scoreMult = finishedRun.skill.scoreMultiplier || 1.0;
+  // 套用阿嘟最終分數倍率與負面輪盤加班加成
+  const evDef = SHIFT_EVENTS.find(e => e.id === finishedRun.eventId) || SHIFT_EVENTS[0];
+  const scoreMult = (finishedRun.skill.scoreMultiplier || 1.0) * (evDef.scoreMult || 1.0);
   const finalScore = Math.round(finishedRun.score * scoreMult);
   const elapsedSec = Math.floor(finishedRun.elapsed);
   const isEndless = finishedRun.mode === 'endless';
 
-  // 考績與扭蛋幣結算
+  // 考績與扭蛋幣結算（負面輪盤提供加班費倍率）
   const gradeObj = isEndless
     ? { grade: '∞', label: `無盡撐班 ${formatClock(elapsedSec)}` }
     : evaluateGrade(finalScore, cleared);
@@ -1300,7 +1542,7 @@ function finishRun({ cleared, failReason = '' }) {
   if (!isEndless) {
     const baseCoins = cleared ? GAME_RULES.CLEAR_COINS : GAME_RULES.FAIL_COINS;
     const sportsExtra = (cleared && finishedRun.usedSportsBonus) ? 30 : 0;
-    const coinMult = finishedRun.skill.coinMultiplier || 1.0;
+    const coinMult = (finishedRun.skill.coinMultiplier || 1.0) * (evDef.coinMult || 1.0);
     earnedCoins = Math.round((baseCoins + sportsExtra) * coinMult);
     addCoins(earnedCoins);
   }
@@ -1328,10 +1570,17 @@ function finishRun({ cleared, failReason = '' }) {
       ? evaluateGrade(s.stats.bestClearedScore, true).grade
       : 'I';
   }
+  if (!isEndless && cleared) trackDailyProgress(s, 'clear', 1);
+  if (isEndless) trackDailyProgress(s, 'endless', elapsedSec);
   persistSave();
   const newlyUnlocked = checkProgressAchievements();
 
   // 切換介面與音效
+  scene.setPowerDip(false);
+  if ($('power-dip-veil')) $('power-dip-veil').hidden = true;
+  if ($('btn-oht-drop')) $('btn-oht-drop').classList.add('hidden');
+  if ($('chaos-strip')) $('chaos-strip').hidden = true;
+  if ($('modal-temptation')) $('modal-temptation').classList.add('hidden');
   $('screen-hud').classList.add('hidden');
   scene.setActiveAlarms([]);
   audio.playSfx(cleared ? 'success' : 'fail');
@@ -1379,6 +1628,7 @@ function finishRun({ cleared, failReason = '' }) {
     abortRunToHome();
   };
 
+  renderResultScratch(!isEndless && cleared);
   $('modal-result').classList.remove('hidden');
   refreshHomeUI();
   notifyAchievements(newlyUnlocked);
@@ -1667,6 +1917,16 @@ function bindUIEvents() {
     renderAchievementsModal();
     $('modal-ach').classList.remove('hidden');
   });
+  $('btn-daily')?.addEventListener('click', () => {
+    audio.playSfx('click');
+    renderDailyModal();
+    $('modal-daily').classList.remove('hidden');
+  });
+  $('btn-shop')?.addEventListener('click', () => {
+    audio.playSfx('click');
+    renderShopModal();
+    $('modal-shop').classList.remove('hidden');
+  });
   $('btn-guide').addEventListener('click', () => {
     audio.playSfx('click');
     renderGuideModal();
@@ -1710,6 +1970,7 @@ function bindUIEvents() {
   });
 
   // 局內按鈕
+  $('btn-oht-drop')?.addEventListener('click', handleOhtDropClick);
   $('btn-reboot').addEventListener('click', handleRebootClick);
   $('btn-emo').addEventListener('click', handleEmoClick);
   $('btn-hud-quit').addEventListener('click', handleHudQuitClick);
@@ -1837,6 +2098,7 @@ function bootstrap() {
     onSpeech: (txt) => showSpeech(txt, 2600),
     onUnlockAchievement: (achId) => triggerAchievement(achId),
     onLegendReward: (id)=>{if(getSave().unlockedAccs.includes(id))return false;grantAccessory(id);refreshHomeUI();return true;},
+    onSmash: ()=>{if(trackDailyProgress(getSave(),'smash',1))persistSave();},
     onExit: () => {
       $('screen-home').classList.remove('hidden');
       audio.playTrack('lobby');
@@ -1985,4 +2247,436 @@ function checkHonorCelebration(){
  for(let i=0;i<36;i++){const p=document.createElement('i');p.style.setProperty('--x',((i*137.5)%360)+'deg');p.style.setProperty('--d',(i%9)*.09+'s');overlay.append(p)}
  document.body.append(overlay);audio.playSfx('success');
  overlay.querySelector('button').onclick=()=>{s.honorCelebrated=true;persistSave();overlay.remove();refreshHomeUI();};
+}
+
+/* ==================== 14. 每日挑戰、FAB 福利社與無盡換班 Buff ==================== */
+function renderDailyModal() {
+  const s = getSave();
+  const { state, defs } = ensureDailyState(s);
+  persistSave();
+  if ($('daily-date-label')) $('daily-date-label').textContent = state.date;
+
+  const list = $('daily-list');
+  list.innerHTML = '';
+  let completedCount = 0;
+
+  state.quests.forEach((q, idx) => {
+    const def = defs[idx];
+    const done = q.progress >= def.target;
+    if (done) completedCount++;
+    const pct = Math.min(100, Math.round((q.progress / def.target) * 100));
+    const card = document.createElement('div');
+    card.className = `daily-card${done ? ' done' : ''}`;
+    card.innerHTML = `
+      <div style="flex:1;min-width:0;">
+        <div class="ach-title">${done ? '✅' : '📋'} ${def.title}</div>
+        <div class="ach-desc">${def.desc}（${q.progress} / ${def.target}）</div>
+        <div class="daily-prog"><i style="width:${pct}%"></i></div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = q.claimed ? 'btn-ghost-ps1' : 'btn-primary-ps1 compact';
+    btn.textContent = q.claimed ? '已領取' : done ? `領 +${def.reward} 🪙` : `+${def.reward} 🪙`;
+    btn.disabled = q.claimed || !done;
+    btn.onclick = () => {
+      if (q.claimed || q.progress < def.target) return;
+      q.claimed = true;
+      addCoins(def.reward);
+      audio.playSfx('gacha_rare');
+      showToast(`🎉 領取每日獎勵 +${def.reward} 🪙！`, 2000);
+      renderDailyModal();
+      refreshHomeUI();
+    };
+    card.appendChild(btn);
+    list.appendChild(card);
+  });
+
+  const allBtn = $('btn-daily-all');
+  const allDesc = $('daily-all-desc');
+  if (allBtn && allDesc) {
+    allDesc.textContent = `今日進度：${completedCount} / 3`;
+    if (state.allClaimed) {
+      allBtn.textContent = '已領取 ✓';
+      allBtn.disabled = true;
+    } else if (completedCount >= 3) {
+      allBtn.textContent = '領取大獎';
+      allBtn.disabled = false;
+      allBtn.onclick = () => {
+        if (state.allClaimed) return;
+        state.allClaimed = true;
+        addCoins(DAILY_ALL_BONUS.coins);
+        addCsSupport(DAILY_ALL_BONUS.cs);
+        audio.playSfx('gacha_rare');
+        showToast(`🎁 每日全破！獲得 +${DAILY_ALL_BONUS.coins} 🪙 ＋ 原廠 CS 支援 ×1！`, 2600);
+        renderDailyModal();
+        refreshHomeUI();
+      };
+    } else {
+      allBtn.textContent = `${completedCount}/3`;
+      allBtn.disabled = true;
+    }
+  }
+}
+
+function renderShopModal() {
+  const s = getSave();
+  if ($('shop-coins')) $('shop-coins').textContent = s.coins.toLocaleString();
+  const wrap = $('shop-content');
+  if (!wrap) return;
+  wrap.innerHTML = '';
+
+  const sec1 = document.createElement('div');
+  sec1.className = 'shop-sec-title';
+  sec1.textContent = '⚡ 即時補給與下局點心';
+  wrap.appendChild(sec1);
+
+  const activeSpec = getActiveCharSpec();
+
+  SHOP_CONSUMABLES.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'shop-card';
+    const ownedSnack = item.singleUse && Boolean(s.nextShiftBuffs?.[item.id]);
+    const isMaxStar = item.id === 'star_ticket' && activeSpec.stars >= GAME_RULES.MAX_CHAR_STARS;
+    const subDesc = item.id === 'star_ticket'
+      ? `目前出勤：${activeSpec.def.name} ${renderStars(activeSpec.stars)}（${isMaxStar ? '已滿 5★' : '購買後立刻升星'}）`
+      : item.desc;
+
+    card.innerHTML = `
+      <div style="flex:1;min-width:0;">
+        <div class="ach-title">${item.icon} ${item.name}</div>
+        <div class="ach-desc">${subDesc}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = ownedSnack ? '已備妥 ✓' : isMaxStar ? '已滿星' : `${item.cost} 🪙`;
+    btn.disabled = ownedSnack || isMaxStar || s.coins < item.cost;
+    btn.onclick = () => {
+      if (!spendCoins(item.cost)) { audio.playSfx('fail'); showToast('扭蛋幣不足！'); return; }
+      if (item.id === 'cs_pack') {
+        addCsSupport(1);
+        showToast('🛠️ 已購買原廠 CS 支援 ×1！');
+      } else if (item.id === 'star_ticket') {
+        const res = grantCharacter(activeSpec.def.id);
+        showToast(`⭐ ${activeSpec.def.name} 升星至 ${res.stars}★！`);
+      } else if (item.singleUse) {
+        s.nextShiftBuffs[item.id] = true;
+        persistSave();
+        showToast(`${item.icon} 已購入「${item.name}」，下場值班自動生效！`);
+      }
+      audio.playSfx('success');
+      renderShopModal();
+      refreshHomeUI();
+    };
+    card.appendChild(btn);
+    wrap.appendChild(card);
+  });
+
+  const sec2 = document.createElement('div');
+  sec2.className = 'shop-sec-title';
+  sec2.textContent = '🏗️ 永久工位保養升級（最高 Lv.5）';
+  wrap.appendChild(sec2);
+
+  SHOP_UPGRADES.forEach(upg => {
+    const lv = Math.min(5, Math.max(0, Number(s.shopUpgrades?.[upg.id]) || 0));
+    const isMax = lv >= 5;
+    const cost = isMax ? 0 : upg.costs[lv];
+    const card = document.createElement('div');
+    card.className = 'shop-card';
+    card.innerHTML = `
+      <div style="flex:1;min-width:0;">
+        <div class="ach-title">${upg.icon} ${upg.name} <small style="color:#a75b07;">Lv.${lv} / 5</small></div>
+        <div class="ach-desc">目前：${upg.effectText(lv)}${isMax ? '（已滿級）' : ` → 下一級：${upg.effectText(lv + 1)}`}</div>
+      </div>
+    `;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = isMax ? 'MAX' : `升級 ${cost} 🪙`;
+    btn.disabled = isMax || s.coins < cost;
+    btn.onclick = () => {
+      if (isMax || !spendCoins(cost)) return;
+      s.shopUpgrades[upg.id] = lv + 1;
+      persistSave();
+      audio.playSfx('gacha_rare');
+      showToast(`🏗️ ${upg.name} 升級至 Lv.${lv + 1}！`);
+      renderShopModal();
+      refreshHomeUI();
+    };
+    card.appendChild(btn);
+    wrap.appendChild(card);
+  });
+}
+
+function openEndlessBuffModal() {
+  if (!run || !run.active) return;
+  run.paused = true;
+  const shiftIdx = run.endlessShiftIdx || 1;
+  const shiftName = ENDLESS_SHIFT_NAMES[Math.min(ENDLESS_SHIFT_NAMES.length - 1, shiftIdx)];
+  $('buff-shift-badge').textContent = `無盡換班 · 進入${shiftName}`;
+  $('buff-shift-title').textContent = `撐過 ${shiftIdx * 60} 秒！選擇一項交接強化`;
+
+  const wrap = $('buff-choices');
+  wrap.innerHTML = '';
+  const choices = rollEndlessBuffChoices(3);
+  choices.forEach(b => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'buff-card';
+    btn.innerHTML = `<span class="buff-icon">${b.icon}</span><div><strong>${b.name}</strong><small>${b.desc}</small></div>`;
+    btn.onclick = () => {
+      applyEndlessBuff(b);
+      $('modal-endless-buff').classList.add('hidden');
+      if (run) {
+        run.paused = false;
+        run.lastTs = performance.now();
+        checkpoint();
+      }
+    };
+    wrap.appendChild(btn);
+  });
+  audio.playSfx('gacha_rare');
+  $('modal-endless-buff').classList.remove('hidden');
+}
+
+function applyEndlessBuff(b) {
+  if (!run) return;
+  audio.playSfx('success');
+  switch (b.id) {
+    case 'iced_coffee': run.buffs.extraSec += 1.5; break;
+    case 'outsource': run.buffs.dropBonus += 0.18; break;
+    case 'handover':
+      run.avl = Math.min(100, run.avl + 30);
+      if (run.alarms.length > 0) {
+        const rem = run.alarms.shift();
+        updateIncidentOutcome(rem?.id, true, true);
+        scene.setActiveAlarms(run.alarms);
+        renderAlarmDock();
+      }
+      break;
+    case 'overtime':
+      run.buffs.drainMult *= 1.2;
+      run.buffs.scoreMult *= 1.45;
+      break;
+    case 'gold_hands':
+      run.buffs.perfectBonus += 300;
+      run.buffs.comboBonus += 60;
+      break;
+    case 'call_center':
+      run.items.call_mae += 1;
+      run.items.bonus_heal += 1;
+      renderItemBar();
+      break;
+    case 'iron_liver':
+      run.buffs.drainMult *= 0.82;
+      break;
+  }
+  showToast(`✨ 已套用換班強化：${b.icon} ${b.name}！`, 2200);
+  updateHudUI();
+}
+
+/* ==================== 15. v0.69 局內隨機驚喜事件函式 ==================== */
+function setChaosBanner(text, kind = '', sec = 4.0) {
+  if (!run) return;
+  run.chaosBannerText = text;
+  run.chaosBannerKind = kind;
+  run.chaosBannerTimer = sec;
+  const el = $('chaos-strip');
+  if (el) {
+    el.textContent = text;
+    el.dataset.kind = kind;
+    el.hidden = false;
+  }
+}
+
+function tryGuaiguaiMiracle() {
+  if (!run || run.guaiguaiRevived) return false;
+  const chance = run.shiftSnacks?.guaiguai ? 0.20 : 0.08;
+  if (Math.random() >= chance) return false;
+  run.guaiguaiRevived = true;
+  run.avl = 18;
+  audio.playSfx('gacha_rare');
+  scene.spawnSparks(0, 1.8, -1.6, 30, 0x4ade80);
+  const hud = $('screen-hud');
+  if (hud) {
+    hud.classList.remove('guaiguai-miracle');
+    void hud.offsetWidth;
+    hud.classList.add('guaiguai-miracle');
+    setTimeout(() => hud.classList.remove('guaiguai-miracle'), 1500);
+  }
+  setChaosBanner('🟩 綠色乖乖顯靈！絕地鎖血彈回 18%！', '', 4.0);
+  showToast('🟩 奇蹟！機台上的綠色乖乖發光鎖血，硬生生救回 18% 妥善率！', 2600);
+  updateHudUI();
+  return true;
+}
+
+function handleOhtDropClick() {
+  if (!run || !run.active || run.paused || run.ohtDropTimer <= 0) return;
+  run.ohtDropTimer = 0;
+  if ($('btn-oht-drop')) $('btn-oht-drop').classList.add('hidden');
+  const res = rollOhtMysteryBox();
+  if (res.id === 'gold_wafer') {
+    run.score += 1500;
+    run.avl = Math.min(100, run.avl + 15);
+    audio.playSfx('gacha_rare');
+    scene.spawnSparks(0, 2.2, -1.2, 26, 0xfacc15);
+  } else if (res.id === 'boba') {
+    const dropPool = ['call_mae', 'bonus_heal', 'meal_card', 'charity_gift', 'sports_bonus'];
+    run.items[pickRandom(dropPool)] += 1;
+    run.items[pickRandom(dropPool)] += 1;
+    audio.playSfx('item');
+    renderItemBar();
+  } else {
+    spawnAlarm();
+    const last = run.alarms[run.alarms.length - 1];
+    if (last) { last.urgent = true; renderAlarmDock(); }
+    audio.playSfx('fail');
+  }
+  showToast(`${res.icon} OHT 盲盒【${res.title}】${res.desc}`, 2400);
+  updateHudUI();
+}
+
+function triggerColleagueCameo() {
+  if (!run || !run.active) return;
+  const c = rollCameo(run.charDef.id);
+  if (c.id === 'alin') {
+    if (run.alarms.length > 0) {
+      const rem = run.alarms.shift();
+      updateIncidentOutcome(rem?.id, true, true);
+      scene.setActiveAlarms(run.alarms);
+      renderAlarmDock();
+      audio.playSfx('item');
+      setChaosBanner(`${c.icon} ${c.name}：${c.text}`, '', 3.6);
+      showToast(`${c.icon} ${c.name}！${c.text}`, 2000);
+    }
+  } else if (c.id === 'rong') {
+    if (run.mode === 'standard') addCoins(30);
+    else run.score += 400;
+    audio.playSfx('item');
+    const txt = run.mode === 'standard' ? c.text : '「辛苦啦！」無盡加分 +400 分';
+    setChaosBanner(`${c.icon} ${c.name}：${txt}`, '', 3.6);
+    showToast(`${c.icon} ${c.name}！${txt}`, 2000);
+  } else if (c.id === 'wang') {
+    run.avlPauseTimer = Math.max(run.avlPauseTimer, 3.0);
+    audio.playSfx('item');
+    setChaosBanner(`${c.icon} ${c.name}：${c.text}`, '', 3.6);
+    showToast(`${c.icon} ${c.name}！${c.text}`, 2000);
+  } else if (c.id === 'atu') {
+    if (run.alarms.length >= 2) {
+      run.alarms.reverse();
+      renderAlarmDock();
+      audio.playSfx('click');
+      setChaosBanner(`${c.icon} ${c.name}：${c.text}`, '', 3.6);
+      showToast(`${c.icon} ${c.name}！${c.text}`, 2000);
+    }
+  } else if (c.id === 'dd') {
+    run.ddWatchTimer = 8.0;
+    run.ddFailed = false;
+    audio.playSfx('alarm');
+    setChaosBanner(`${c.icon} ${c.name}（8 秒）：${c.text}`, 'dd', 8.0);
+    showToast(`${c.icon} ${c.name}！8 秒內別失誤就有 +500 分！`, 2200);
+  }
+  updateHudUI();
+}
+
+function openTemptationModal() {
+  if (!run || !run.active || run.paused) return;
+  const ev = rollTemptation();
+  run.paused = true;
+  $('tempt-badge').textContent = ev.badge;
+  $('tempt-title').textContent = ev.title;
+  $('tempt-body').textContent = ev.body;
+  const riskBtn = $('btn-tempt-risk');
+  const safeBtn = $('btn-tempt-safe');
+  riskBtn.textContent = ev.riskLabel;
+  safeBtn.textContent = ev.safeLabel;
+  audio.playSfx('phone');
+
+  const closeTempt = () => {
+    $('modal-temptation').classList.add('hidden');
+    if (run) {
+      run.paused = false;
+      run.lastTs = performance.now();
+    }
+    updateHudUI();
+  };
+
+  riskBtn.onclick = () => {
+    if (!run) return;
+    if (ev.id === 'help_senior') {
+      run.temptScoreMult = +(run.temptScoreMult * 1.25).toFixed(2);
+      if (run.mode === 'standard') addCoins(30);
+      else run.score += 500;
+      spawnAlarm();
+      const last = run.alarms[run.alarms.length - 1];
+      if (last) { last.urgent = true; renderAlarmDock(); }
+      audio.playSfx('gacha_rare');
+      showToast('💪 義氣相挺！多 1 個急件，但本局分數 ×1.25！', 2200);
+    } else {
+      const dropPool = ['call_mae', 'bonus_heal', 'meal_card', 'charity_gift', 'sports_bonus'];
+      run.items[pickRandom(dropPool)] += 1;
+      run.score += 400;
+      run.avl = Math.max(5, run.avl - 8);
+      renderItemBar();
+      audio.playSfx('item');
+      showToast('🧋 珍奶真香！+1 道具 ＋400 分（妥善率 -8%）', 2000);
+    }
+    closeTempt();
+  };
+
+  safeBtn.onclick = () => {
+    if (!run) return;
+    if (ev.id === 'help_senior') {
+      run.comboDecay *= 0.5;
+      audio.playSfx('click');
+      showToast('🙈 裝死成功！平安無事（Combo 條減半）', 1600);
+    } else {
+      run.avl = Math.min(100, run.avl + 5);
+      audio.playSfx('success');
+      showToast('📋 照排程穩健作業！妥善率 +5%', 1600);
+    }
+    closeTempt();
+  };
+
+  $('modal-temptation').classList.remove('hidden');
+}
+
+function renderResultScratch(eligible) {
+  const box = $('res-scratch');
+  if (!box) return;
+  if (!eligible) {
+    box.classList.add('hidden');
+    box.innerHTML = '';
+    return;
+  }
+  const prizes = rollScratchPrizes();
+  let picked = false;
+  box.classList.remove('hidden');
+  box.innerHTML = '<div class="res-scratch-title">🧧 下哨分紅三選一！挑一包試手氣</div><div class="res-scratch-grid"></div>';
+  const grid = box.querySelector('.res-scratch-grid');
+
+  prizes.forEach((p, idx) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'scratch-card';
+    btn.innerHTML = `<span style="font-size:20px;">🧧</span><span>分紅 #${idx + 1}</span>`;
+    btn.onclick = () => {
+      if (picked) return;
+      picked = true;
+      if (p.coins > 0) addCoins(p.coins);
+      if (p.cs > 0) addCsSupport(p.cs);
+      audio.playSfx(p.coins > 0 || p.cs > 0 ? 'gacha_rare' : 'click');
+      Array.from(grid.children).forEach((el, j) => {
+        const pj = prizes[j];
+        el.disabled = true;
+        el.className = `scratch-card ${j === idx ? 'picked' : 'missed'}`;
+        el.innerHTML = `<span style="font-size:20px;">${pj.icon}</span><span>${pj.label}</span>`;
+      });
+      box.querySelector('.res-scratch-title').textContent = p.coins > 0 || p.cs > 0
+        ? `🎉 恭喜抽中：${p.icon} ${p.label}！`
+        : '👏 抽中「主管口頭嘉獎」…明年繼續加油！';
+      refreshHomeUI();
+    };
+    grid.appendChild(btn);
+  });
 }

@@ -57,6 +57,9 @@ export function createDefaultSave() {
     unlockedSuits: ['suit_white'],
     unlockedAccs: [],
     training: [], shift:null,
+    daily: null,
+    shopUpgrades: { shoes: 0, headset: 0, pm: 0 },
+    nextShiftBuffs: { coffee: false, guaiguai: false, charm: false },
     achievements: {}, // achId -> timestamp
     stats: {
       plays: 0,
@@ -110,6 +113,9 @@ function sanitizeSave(parsed) {
     unlockedChars: { rookie: 1, ...(parsed.unlockedChars || {}) },
     unlockedSuits: Array.from(new Set(['suit_white', ...(Array.isArray(parsed.unlockedSuits) ? parsed.unlockedSuits : [])])),
     unlockedAccs: Array.from(new Set(Array.isArray(parsed.unlockedAccs) ? parsed.unlockedAccs : [])),
+    daily: parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : null,
+    shopUpgrades: { shoes: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.shoes) || 0))), headset: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.headset) || 0))), pm: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.pm) || 0))) },
+    nextShiftBuffs: { coffee: Boolean(parsed.nextShiftBuffs?.coffee), guaiguai: Boolean(parsed.nextShiftBuffs?.guaiguai), charm: Boolean(parsed.nextShiftBuffs?.charm) },
     achievements: parsed.achievements && typeof parsed.achievements === 'object' ? { ...parsed.achievements } : {},
     stats: { ...base.stats, ...(parsed.stats || {}) }
   };

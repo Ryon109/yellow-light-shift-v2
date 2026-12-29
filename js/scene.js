@@ -51,6 +51,7 @@ export class CleanroomScene {
     this.wardrobeYaw = 0;
     this.sleeping = false;
     this.emoFlash = false;
+    this.powerDip = false;
     this.exploded = false;
     this.activeAlarms = []; // [{ id, anchorIndex, color }]
 
@@ -671,6 +672,22 @@ export class CleanroomScene {
   setEmoFlash(flag) {
     this.emoFlash = Boolean(flag);
     if (!flag && this.emoLight) this.emoLight.intensity = 0;
+  }
+
+  setPowerDip(flag) {
+    this.powerDip = Boolean(flag);
+    if (this.use2D || !this.ambientLight) return;
+    if (this.powerDip) {
+      this.ambientLight.intensity = 0.08;
+      this.mainDirLight.intensity = 0.12;
+      this.fillLight.intensity = 0.08;
+      if (this.emoLight) this.emoLight.intensity = 1.4;
+    } else {
+      this.ambientLight.intensity = this.inBay ? 0.33 : 0.72;
+      this.mainDirLight.intensity = this.inBay ? 0.54 : 0.9;
+      this.fillLight.intensity = this.inBay ? 0.26 : 0.75;
+      if (this.emoLight && !this.emoFlash) this.emoLight.intensity = 0;
+    }
   }
 
   setDreamPlayer(x, z, yaw, moving = false, sitting = false) {

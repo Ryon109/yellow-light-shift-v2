@@ -31,6 +31,7 @@ export class MinigameManager {
     this.descEl = document.getElementById('mg-desc');
     this.stageEl = document.getElementById('mg-stage');
     this.achengFxEl = document.getElementById('mg-acheng-fx');
+    this.mutPillEl = document.getElementById('mg-mut-pill');
 
     this.active = false;
     this.finished = false;
@@ -51,7 +52,7 @@ export class MinigameManager {
    * 啟動一款小遊戲
    * @param {{ gameId: string, difficulty?: number, skill?: object, onComplete: Function }} opts
    */
-  start({ gameId,practice=false,protect=false, station=1, difficulty = 1, skill = {}, onComplete }) {
+  start({ gameId,practice=false,protect=false, station=1, difficulty = 1, skill = {}, mutation = null, onComplete }) {
     this.forceAbort();
 
     const def = MINIGAMES.find(m => m.id === gameId) || MINIGAMES[0];
@@ -59,14 +60,23 @@ export class MinigameManager {
     this.finished = false;
     this.onComplete = onComplete || (() => {});
 
+    this.mutation = practice ? null : mutation;
     const baseTime = def.time || GAME_RULES.DEFAULT_MG_TIME;
     const extraSec = Number(skill.extraMgSec) || 0;
-    this.totalTime = Math.max(3.5, baseTime + extraSec);
+    const mutDelta = Number(this.mutation?.timeDelta) || 0;
+    this.totalTime = Math.max(3.2, baseTime + extraSec + mutDelta);
     this.remainingTime = this.totalTime;
 
     this.practice=practice;this.protect=protect;
     this.modal.classList.toggle('practice',practice);
     this.modal.dataset.kind=def.id;
+    if (this.mutation) {
+      this.modal.dataset.mut = this.mutation.id;
+      if (this.mutPillEl) { this.mutPillEl.textContent = `${this.mutation.badge}｜${this.mutation.desc}`; this.mutPillEl.classList.remove('hidden'); }
+    } else {
+      delete this.modal.dataset.mut;
+      if (this.mutPillEl) this.mutPillEl.classList.add('hidden');
+    }
     this.modal.firstElementChild.style.zoom=1;
     document.getElementById('taskIcon').textContent=String(MINIGAMES.indexOf(def)+1).padStart(2,'0');
     document.getElementById('station').textContent=practice?'新人認證': '機台 0'+station+'   /   異常排除';
@@ -163,14 +173,15 @@ export class MinigameManager {
     this.finished = true;
     const cb = this.onComplete;
     const remain = this.remainingTime;
+    const total = this.totalTime;
     this._teardown();
     if(this.practice){cb({success:result.success,reason:result.success?'通過':'請重新練習，注意操作範圍與提示。'});return}
-    if(this.protect&&!result.success){cb({...result,remainingTime:remain});return}
+    if(this.protect&&!result.success){cb({...result,remainingTime:remain,totalTime:total});return}
     const el=document.getElementById('taskFeedback');
     clearTimeout(this.feedbackTimer);el.hidden=false;el.className=result.success?'pass':'miss';
     el.textContent=result.success?'✓ 排除成功':'✕  '+result.reason;
     this.feedbackTimer=setTimeout(()=>el.hidden=true,900);
-    cb({ ...result, remainingTime: remain });
+    cb({ ...result, remainingTime: remain, totalTime: total, mutation: this.mutation });
   }
 
   forceAbort() {
@@ -197,7 +208,8 @@ export class MinigameManager {
       this.stageEl.style.borderColor = '';
     }
     if (this.achengFxEl) this.achengFxEl.classList.add('hidden');
-    if (this.modal) this.modal.classList.add('hidden');
+    if (this.mutPillEl) this.mutPillEl.classList.add('hidden');
+    if (this.modal) { delete this.modal.dataset.mut; this.modal.classList.add('hidden'); }
   }
 }
 
