@@ -1688,3 +1688,47 @@ html[lang=en] .modal-head h2,html[lang=en] .hud-skill-pill,html[lang=en] .alarm-
 .audio-volume-panel label{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:700}
 .audio-volume-panel output{font-variant-numeric:tabular-nums;color:#765633}
 .audio-volume-panel input[type=range]{width:100%;min-width:0;height:36px;margin:0;accent-color:#c78714;touch-action:pan-y;font-size:16px;cursor:pointer}
+
+/* v0.67: welcome gate, wardrobe clarity & randomizer, 3 new minigames */
+#welcome-gate{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:16px;background:radial-gradient(circle at 50% 25%,#4b3610 0%,#1a1205 78%);touch-action:pan-y}
+#welcome-gate[hidden]{display:none!important}
+.welcome-card{width:min(92vw,440px);max-height:92dvh;overflow:auto;background:var(--paper);color:var(--ink);border:3px solid var(--edge);border-radius:24px;padding:22px 18px;box-shadow:0 8px 0 var(--edge),0 18px 42px #0008;text-align:center;display:grid;gap:12px;animation:popIn .24s}
+.welcome-badge{justify-self:center;background:#282e38;color:#ffd36a;font:900 11px monospace;letter-spacing:.12em;padding:4px 10px;border-radius:999px}
+.welcome-card h1{margin:0;font-size:clamp(22px,6vw,28px);color:#2a2219}
+.welcome-intro{margin:0;font-size:14px;line-height:1.6;color:#3d342a;font-weight:700}
+.welcome-disclaimer{background:#fff8e6;border:2px dashed #c8963e;border-radius:14px;padding:10px 12px;text-align:left;font-size:12px;line-height:1.55;color:#5b4628}
+.welcome-disclaimer strong{display:block;margin-bottom:3px;color:#9a3412;font-size:13px}
+.welcome-disclaimer p{margin:0}
+.welcome-actions{display:grid;gap:8px;margin-top:4px}
+.welcome-actions .btn-primary-ps1{background:linear-gradient(#ffda6b,#ffb525);border:2px solid var(--edge);border-radius:14px;color:var(--ink);font-size:16px;padding:13px 10px;box-shadow:inset 0 -3px #ee8d21,0 3px var(--edge)}
+.welcome-actions .btn-ghost-ps1{background:#fffdf5;border:2px solid var(--edge);border-radius:13px;color:#52463a;font-size:13px;padding:9px}
+
+/* Wardrobe random button & stronger owned/locked contrast */
+.wardrobe-top-btns{display:flex;align-items:center;gap:8px}
+.wardrobe-rand-btn{border:2px solid var(--edge);background:linear-gradient(#ffda6b,#ffb525);color:var(--ink);border-radius:11px;padding:7px 11px;font-size:13px;font-weight:900;box-shadow:0 2px var(--edge);cursor:pointer;min-height:38px}
+#wardrobe-grid .w-item{position:relative;transition:transform .12s,box-shadow .12s}
+#wardrobe-grid .w-item:not(.locked){background:#fffdf5;border:2px solid #b58938;box-shadow:0 3px 0 #8a642340}
+#wardrobe-grid .w-item.equipped{background:#d4f7e4;border:2.5px solid #1f7a53;box-shadow:0 0 0 2px #4ade8066,0 3px 0 #1f7a5360}
+#wardrobe-grid .w-item.locked,#wardrobe-grid .w-item[data-person].locked,#wardrobe-grid .w-item[data-tier].locked{background:#e2ddd2;border:2px dashed #9c9282;color:#6b6358;filter:grayscale(.72);opacity:.78;box-shadow:none}
+#wardrobe-grid .w-item.locked:hover{filter:grayscale(.25);opacity:.94}
+.own-pill{display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:900;letter-spacing:.03em}
+.own-pill.owned{background:#dcfce7;color:#166534;border:1px solid #86efac}
+.own-pill.equip{background:#15803d;color:#fff}
+.own-pill.lock{background:#d6d0c4;color:#575046;border:1px solid #b8b0a0}
+
+/* New minigames: wafer_mark, cabinet_door, solder_ball */
+.markDial{position:relative;width:210px;height:210px;border-radius:50%;background:#1a2232;border:3px solid #59657a;display:grid;place-items:center;cursor:grab;box-shadow:inset 0 0 20px #0008}
+.markLaser{position:absolute;inset:0;pointer-events:none}
+.markLaser i{position:absolute;left:50%;top:50%;width:4px;height:102px;background:linear-gradient(#ff3b30,#ff9500);transform-origin:50% 0;box-shadow:0 0 10px #ff3b30}
+.markLaser b{position:absolute;left:50%;top:50%;width:18px;height:18px;border-radius:50%;border:2px solid #4ade80;background:#4ade8033;transform:translate(-50%,-50%)}
+.markWafer{width:154px;height:154px;border-radius:50%;position:relative;background:repeating-linear-gradient(90deg,#ffffff18 0 1px,transparent 1px 12px),repeating-linear-gradient(#ffffff18 0 1px,transparent 1px 12px),linear-gradient(135deg,#38bdf8,#818cf8,#34d399);border:3px solid #e2e8f0;box-shadow:0 4px 12px #0006}
+.markNotch{position:absolute;left:50%;bottom:-4px;width:22px;height:22px;transform:translateX(-50%);background:#ffd24c;border:3px solid #1e293b;border-radius:4px;box-shadow:0 0 10px #ffd24c}
+.cabDoors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.cabDoors button{display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:142px;padding:10px 6px!important;background:linear-gradient(180deg,#d8dce2,#adb5c0)!important;border:2px solid #475569!important;position:relative}
+.cabDoors .cabTag{background:#1e293b;color:#fde047;font:900 12px monospace;padding:5px 4px;width:100%;text-align:center;border:1px solid #94a3b8;letter-spacing:.04em}
+.cabDoors .cabHandle{width:10px;height:36px;background:#334155;border-radius:3px;align-self:flex-end;margin-right:6px;border:1px solid #e2e8f0}
+.cabDoors .cabVent{width:76%;height:20px;background:repeating-linear-gradient(#475569 0 3px,transparent 3px 6px)}
+.solderGrid{display:grid;grid-template-columns:repeat(2,96px);grid-template-rows:repeat(2,96px);gap:4px;background:#1e2430;padding:8px;border:2px solid #585969}
+.solderGrid button{width:96px;height:96px;padding:0!important;background:#2a3140!important;border:1px solid #475569!important;display:grid;place-items:center;overflow:hidden;position:relative}
+.solderGrid button.aligned{background:#1c3b2e!important;border-color:#4ade80!important}
+.solderGrid .solderArc{width:88px;height:88px;background:radial-gradient(circle at 100% 100%,#fff8dc 0%,#d1d5db 45%,#64748b 85%,#334155 100%);border-top-left-radius:88px;border-top:3px solid #f8fafc;border-left:3px solid #f8fafc;transition:transform .12s ease-out;pointer-events:none}
