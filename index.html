@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>黃光值班大作戰 v0.67</title>
+  <title>黃光值班大作戰 v0.69</title>
   <link rel="preload" href="./assets/bay.glb" as="fetch" crossorigin />
-  <link rel="stylesheet" href="./css/style.css?v=067" />
+  <link rel="stylesheet" href="./css/style.css?v=069" />
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
-  <link rel="stylesheet" href="./css/incident-chain.css?v=067" />
+  <link rel="stylesheet" href="./css/incident-chain.css?v=069" />
 </head>
 <body>
 <div id="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
   <div class="welcome-card">
-    <div class="welcome-badge">YELLOW LIGHT SHIFT · v0.67</div>
+    <div class="welcome-badge">YELLOW LIGHT SHIFT · v0.69</div>
     <h1 id="welcome-title">黃光值班大作戰</h1>
     <p class="welcome-intro">化身黃光無塵室值班工程師，在 1:30 內排除層出不窮的機台 Alarm、閃避緊急來電、體驗連鎖事故與夢境探索，拼出傳說考績 O！</p>
     <div class="welcome-disclaimer">
@@ -28,7 +28,7 @@
     </div>
   </div>
 </div>
-<div id="boot6" hidden><div><b>黃光值班大作戰　/　v0.67</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
+<div id="boot6" hidden><div><b>黃光值班大作戰　/　v0.69</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -278,52 +278,7 @@
 >
   <path d="m9 18 6-6-6-6" />
 </svg></button>
-      <nav class="bottomLinks"><button id="btn-wardrobe"><svg aria-hidden="true"
-  class="lucide lucide-shirt"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2.4"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
-</svg> 換裝</button><button id="btn-guide"><svg aria-hidden="true"
-  class="lucide lucide-backpack"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2.4"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
-  <path d="M8 10h8" />
-  <path d="M8 18h8" />
-  <path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6" />
-  <path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
-</svg> 道具</button><button id="more"><svg aria-hidden="true"
-  class="lucide lucide-ellipsis"
-  xmlns="http://www.w3.org/2000/svg"
-  width="24"
-  height="24"
-  viewBox="0 0 24 24"
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2.4"
-  stroke-linecap="round"
-  stroke-linejoin="round"
->
-  <circle cx="12" cy="12" r="1" />
-  <circle cx="19" cy="12" r="1" />
-  <circle cx="5" cy="12" r="1" />
-</svg> 更多</button></nav>
+      <nav class="bottomLinks"><button id="btn-wardrobe"><svg aria-hidden="true" class="lucide lucide-shirt" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg> 換裝</button><button id="btn-shop"><svg aria-hidden="true" class="lucide lucide-store" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg> 福利社</button><button id="btn-daily" style="position:relative;"><svg aria-hidden="true" class="lucide lucide-calendar-check" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg> 每日<span id="daily-dot" class="red-dot hidden"></span></button><button id="btn-guide"><svg aria-hidden="true" class="lucide lucide-backpack" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 10h8"/><path d="M8 18h8"/><path d="M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg> 道具</button><button id="more"><svg aria-hidden="true" class="lucide lucide-ellipsis" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg> 更多</button></nav>
     </footer>
   </section>
   <div class="modal-backdrop hidden" id="modal-tools"><div class="modal-box options">
@@ -437,7 +392,10 @@
 
       <div id="hud-skill-pill" class="hud-skill-pill">角色技能</div>
       <div id="incident-strip" role="status" aria-live="polite" hidden></div>
+      <div id="chaos-strip" role="status" aria-live="polite" hidden></div>
     </header>
+    <div id="power-dip-veil" aria-hidden="true" hidden></div>
+    <button id="btn-oht-drop" class="oht-drop-btn hidden" type="button">📦 OHT 空投神秘盒！快點！</button>
 
     <!-- 進行中 Alarm 快速列表（點機台或點按鈕皆可解） -->
     <div id="alarm-dock" class="alarm-dock"></div>
@@ -551,6 +509,7 @@
         <div class="mg-timer-track">
           <div id="mg-timer-fill" class="mg-timer-fill"></div>
         </div>
+        <div id="mg-mut-pill" class="mg-mut-pill hidden"></div>
         <p id="mg-desc" class="mg-desc">請依指示排除異常</p>
       </div>
       <div id="mg-stage" class="mg-stage"></div>
@@ -572,6 +531,7 @@
       <canvas id="rest-art-canvas" class="rest-art-canvas" width="480" height="240"></canvas>
 
       <div id="res-stats" class="res-stats-grid"></div>
+      <div id="res-scratch" class="res-scratch hidden"></div>
 
       <div class="res-actions">
         <button id="btn-res-studio" class="btn-secondary-ps1" type="button">合照攝影棚</button>
@@ -812,6 +772,61 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=067"></script>
+  <!-- ==================== 15. 每日挑戰任務 ==================== -->
+  <div id="modal-daily" class="modal-backdrop hidden">
+    <div class="modal-box tall-modal">
+      <div class="modal-head">
+        <h2>📋 每日挑戰任務</h2>
+        <span id="daily-date-label" class="muted-text"></span>
+        <button class="modal-close-btn" data-close="modal-daily" type="button">✕</button>
+      </div>
+      <div id="daily-all-banner" class="comp-banner">
+        <div>
+          <strong>🎁 每日全破大獎（+150 🪙 ＋ 原廠 CS 支援 ×1）</strong>
+          <p id="daily-all-desc">完成今日全部 3 項任務即可領取！</p>
+        </div>
+        <button id="btn-daily-all" class="btn-primary-ps1 compact" type="button">未完成</button>
+      </div>
+      <div id="daily-list" class="ach-list scrollable"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 16. FAB 福利社（扭蛋幣消費站） ==================== -->
+  <div id="modal-shop" class="modal-backdrop hidden">
+    <div class="modal-box tall-modal">
+      <div class="modal-head">
+        <h2>🛒 FAB 福利社</h2>
+        <div class="res-pill">🪙 <span id="shop-coins">0</span></div>
+        <button class="modal-close-btn" data-close="modal-shop" type="button">✕</button>
+      </div>
+      <p class="muted-text">扭蛋幣太多花不完？這裡可買下局點心 Buff、角色升星訓練券與永久工位升級！</p>
+      <div id="shop-content" class="ach-list scrollable"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 17. 無盡模式：換班三選一 Buff ==================== -->
+  <div id="modal-endless-buff" class="modal-backdrop hidden">
+    <div class="modal-box buff-modal">
+      <div class="easter-badge" id="buff-shift-badge">換班交接</div>
+      <h2 id="buff-shift-title" style="margin:0;text-align:center;">撐過 60 秒！選擇一項交接強化</h2>
+      <p class="muted-text" style="text-align:center;">以下強化將套用於本場無盡模式剩餘時間</p>
+      <div id="buff-choices" class="buff-choices"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 18. 二選一職場誘惑彈窗 ==================== -->
+  <div id="modal-temptation" class="modal-backdrop hidden">
+    <div class="modal-box easter-modal">
+      <div id="tempt-badge" class="easter-badge">職場誘惑</div>
+      <h2 id="tempt-title">突發抉擇</h2>
+      <div id="tempt-body" class="easter-body"></div>
+      <div class="easter-actions">
+        <button id="btn-tempt-risk" class="btn-primary-ps1" type="button"></button>
+        <button id="btn-tempt-safe" class="btn-secondary-ps1" type="button"></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js?v=069"></script>
 </body>
 </html>
