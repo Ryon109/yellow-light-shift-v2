@@ -5,13 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>黃光值班大作戰 v0.64</title>
+  <title>黃光值班大作戰 v0.66</title>
   <link rel="stylesheet" href="./css/style.css?v=064vol" />
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
+<link rel="stylesheet" href="./css/incident-chain.css?v=065chain">
 </head>
 <body>
-<div id="boot6"><div><b>黃光值班大作戰　/　v0.64</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
+<div id="boot6"><div><b>黃光值班大作戰　/　v0.66</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -419,6 +420,7 @@
       </div>
 
       <div id="hud-skill-pill" class="hud-skill-pill">角色技能</div>
+      <div id="incident-strip" role="status" aria-live="polite" hidden></div>
     </header>
 
     <!-- 進行中 Alarm 快速列表（點機台或點按鈕皆可解） -->
@@ -784,6 +786,7 @@
         <button class="modal-close-btn" data-close="modal-save-io" type="button">✕</button>
       </div>
       <p class="muted-text">換手機或清快取前可複製下方存檔碼備份；貼上存檔碼即可還原進度。</p>
+      <p id="save-code-status" class="muted-text" aria-live="polite">支援新版短存檔碼與舊版存檔碼</p>
       <textarea id="save-code-area" class="save-code-area" rows="4" placeholder="在此貼上存檔繼承碼..."></textarea>
       <div class="save-io-actions">
         <button id="btn-save-copy" class="btn-secondary-ps1" type="button">複製目前存檔碼</button>
@@ -793,6 +796,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=064vol"></script>
+  <script type="module" src="./js/main.js?v=066save"></script>
 </body>
 </html>
