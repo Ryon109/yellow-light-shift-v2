@@ -5,14 +5,30 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>黃光值班大作戰 v0.66</title>
-  <link rel="stylesheet" href="./css/style.css?v=064vol" />
+  <title>黃光值班大作戰 v0.67</title>
+  <link rel="preload" href="./assets/bay.glb" as="fetch" crossorigin />
+  <link rel="stylesheet" href="./css/style.css?v=067" />
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
-<link rel="stylesheet" href="./css/incident-chain.css?v=065chain">
+  <link rel="stylesheet" href="./css/incident-chain.css?v=067" />
 </head>
 <body>
-<div id="boot6"><div><b>黃光值班大作戰　/　v0.66</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
+<div id="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+  <div class="welcome-card">
+    <div class="welcome-badge">YELLOW LIGHT SHIFT · v0.67</div>
+    <h1 id="welcome-title">黃光值班大作戰</h1>
+    <p class="welcome-intro">化身黃光無塵室值班工程師，在 1:30 內排除層出不窮的機台 Alarm、閃避緊急來電、體驗連鎖事故與夢境探索，拼出傳說考績 O！</p>
+    <div class="welcome-disclaimer">
+      <strong>⚠️ 免責聲明</strong>
+      <p>本遊戲純屬虛構娛樂與職場趣味創作，畫面、機台名稱、事件與作業流程皆不代表任何真實企業、廠區或標準作業程序（SOP）。</p>
+    </div>
+    <div class="welcome-actions">
+      <button id="btn-welcome-enter" class="btn-primary-ps1" type="button">🔊 開啟聲音並進入遊戲</button>
+      <button id="btn-welcome-mute" class="btn-ghost-ps1" type="button">🔇 靜音進入</button>
+    </div>
+  </div>
+</div>
+<div id="boot6" hidden><div><b>黃光值班大作戰　/　v0.67</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -522,7 +538,7 @@
   <!-- ==================== 5. 小遊戲彈窗（純淨無道具列） ==================== -->
   <div id="academy" class="modal-backdrop hidden"><section class="academy">
   <header>新人 Skill 認證<button data-close="academy" aria-label="關閉">×</button></header>
-  <div class="record6"><strong id="trainingCount"></strong><progress max="26" id="trainingBar"></progress></div>
+  <div class="record6"><strong id="trainingCount"></strong><progress max="29" id="trainingBar"></progress></div>
   <p id="coach">不限時，不計分，不觸發事故彩蛋。每關通過後自動存檔。</p>
   <div id="courses"></div><button id="next6">繼續練習</button></section></div>
   <div id="modal-minigame"  class="modal-backdrop hidden">
@@ -570,7 +586,7 @@
     <div id="wardrobe-stage-touch" class="wardrobe-touch-area">
       <div class="wardrobe-top-bar">
         <span class="wardrobe-hint">AIR SHOWER　↔ 旋轉角色</span>
-        <button class="modal-close-btn" data-close="modal-wardrobe" type="button">✕ 關閉</button>
+        <div class="wardrobe-top-btns"><button id="btn-wardrobe-random" class="wardrobe-rand-btn" type="button">🎲 隨機搭配</button><button class="modal-close-btn" data-close="modal-wardrobe" type="button">✕ 關閉</button></div>
       </div>
       <div id="wardrobe-char-info" class="wardrobe-char-info"></div>
     </div>
@@ -578,8 +594,8 @@
     <div class="wardrobe-sheet">
       <div class="tabs-row" id="wardrobe-tabs">
         <button class="tab-btn active" data-wtab="chars" type="button">角色 (14)</button>
-        <button class="tab-btn" data-wtab="suits" type="button">無塵服色 (6)</button>
-        <button class="tab-btn" data-wtab="accs" type="button">配件 (35)</button>
+        <button class="tab-btn" data-wtab="suits" type="button">無塵服色 (7)</button>
+        <button class="tab-btn" data-wtab="accs" type="button">配件 (39)</button>
       </div>
       <div id="wardrobe-grid" class="wardrobe-grid scrollable"></div>
     </div>
@@ -796,6 +812,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/main.js?v=066save"></script>
+  <script type="module" src="./js/main.js?v=067"></script>
 </body>
 </html>
