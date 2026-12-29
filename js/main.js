@@ -1,4 +1,5 @@
 import {initLanguage, tr} from './i18n.js';
+import {planIncident,restoreIncident,nextIncidentStage,activateIncident,resolveIncident,incidentInfo,incidentDiary} from './incident-chain.js';
 import {rollShift, showWheel, showDiary, recordDiary, SHIFT_EVENTS, HAPPY_COINS, showHappy, initMarquee} from './shift-events.js';
 import {playShiftIntro} from './intro.js';
 /* =====================================================================
@@ -369,6 +370,7 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
     Object.assign(run,saved,{charDef:def,stars:rank,skill:def.getSkillStats(rank),paused:false,lastTs:performance.now()});
     run.items.cs_support=s.csSupport+(run.freeCS||0);
   }
+  run.incident=saved?restoreIncident(saved.incident,run.alarms):planIncident(eventId);
   if(!saved&&eventId==='early'){for(const item of HELPER_ITEMS)if(item.id!=='cs_support')run.items[item.id]+=1;run.freeCS=1;run.items.cs_support+=1;}
   if(!saved&&eventId==='happy'){const lucky=run;run=null;const save=getSave();save.shift=null;save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;}
   checkpoint();
@@ -450,7 +452,8 @@ function tickGame(ts) {
   const maxAlarms = Math.min(5, 2 + Math.floor(diff));
   run.nextAlarmIn -= dt * (run.skill.alarmRateMult || 1.0);
   if (run.nextAlarmIn <= 0 && run.alarms.length < maxAlarms) {
-    spawnAlarm();
+    const stage=nextIncidentStage(run.incident,{elapsed:run.elapsed,alarms:run.alarms,timeLeft:run.mode==='standard'?run.timeLeft:Infinity});
+    spawnAlarm(stage);
     const baseGap = Math.max(2.1, 5.2 - (diff - 1) * 0.85);
     run.nextAlarmIn = baseGap * (0.8 + Math.random() * 0.4);
   }
@@ -486,11 +489,12 @@ function tickGame(ts) {
   updateHudUI();
 }
 
-function spawnAlarm() {
+function spawnAlarm(incidentStage=null) {
   if (!run) return;
   const activeIds = new Set(run.alarms.map(a => a.gameId));
   const pool = MINIGAMES.filter(m => !activeIds.has(m.id));
-  const def = pickRandom(pool.length > 0 ? pool : MINIGAMES);
+  const target=incidentStage&&!activeIds.has(incidentStage.gameId)?MINIGAMES.find(m=>m.id===incidentStage.gameId):null;
+  const def = target||pickRandom(pool.length > 0 ? pool : MINIGAMES);
 
   const usedAnchors = new Set(run.alarms.map(a => a.anchorIndex));
   let anchorIndex = Math.floor(Math.random() * 6);
@@ -498,8 +502,10 @@ function spawnAlarm() {
     if (!usedAnchors.has(i)) { anchorIndex = i; break; }
   }
 
+  const id=`alm_${run.alarmSeq++}`;
+  if(target)run.incident=activateIncident(run.incident,id);
   run.alarms.push({
-    id: `alm_${run.alarmSeq++}`,
+    id,
     gameId: def.id,
     name: def.name,
     alarmLabel: def.alarmLabel,
@@ -510,6 +516,7 @@ function spawnAlarm() {
   scene.setActiveAlarms(run.alarms);
   renderAlarmDock();
   renderItemBar();
+  if(target)checkpoint();
 }
 
 function openAlarmMinigame(alarmId) {
@@ -526,9 +533,21 @@ function openAlarmMinigame(alarmId) {
   });
 }
 
+// Only the active linked alarm can advance a chain. Existing score and helper effects remain intact.
+function updateIncidentOutcome(alarmId,success,assisted=false){
+  if(!run||!alarmId)return false;
+  const outcome=resolveIncident(run.incident,alarmId,{success,assisted,elapsed:run.elapsed});
+  if(!outcome.changed)return false;
+  run.incident=outcome.state;
+  if(outcome.bonus)run.score+=outcome.bonus;
+  return outcome.bonus>0
+}
 function handleMinigameResult(alarmId, res) {
   if (!run || !run.active) return;
 
+  // A stale/duplicate callback must not score or award a chain twice.
+  if(!run.alarms.some(a=>a.id===alarmId))return;
+  const chainCompleted=updateIncidentOutcome(alarmId,!!res.success);
   if(res.success)run.solved=(run.solved||0)+1;else run.failed=(run.failed||0)+1;
   // 移除該筆 Alarm（無論成敗避免死循環）
   run.alarms = run.alarms.filter(a => a.id !== alarmId);
@@ -570,8 +589,10 @@ function handleMinigameResult(alarmId, res) {
       audio.playSfx('item');
       showToast(`🎁 掉落幫手道具：${itemDef.icon} ${itemDef.name}！`, 1800);
     }
+    if(chainCompleted)showToast('連鎖事故結案！ +'+run.incident.bonus+' 分',2400);
     renderItemBar();
     updateHudUI();
+    checkpoint();
     return;
   }
 
@@ -678,13 +699,15 @@ function handleRebootClick() {
 
   const chance = run.skill.rebootChance || GAME_RULES.BASE_REBOOT_CHANCE;
   if (Math.random() < chance) {
-    run.alarms.shift();
+    const removedAlarm=run.alarms.shift();
+    const chainCompleted=updateIncidentOutcome(removedAlarm?.id,true,true);
     scene.setActiveAlarms(run.alarms);
     renderAlarmDock();
     run.score += 260;
     audio.playSfx('reboot_ok');
     scene.spawnSparks(0, 2.2, -1.8, 12, 0x38bdf8);
-    showToast('🔄 重開機奇蹟生效！直接消掉 1 個 Alarm！', 1700);
+    showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':'🔄 重開機奇蹟生效！直接消掉 1 個 Alarm！', 1700);
+    if(chainCompleted||run.incident)checkpoint();
   } else {
     run.avl = Math.max(0, run.avl - 6);
     audio.playSfx('reboot_fail');
@@ -911,7 +934,8 @@ function useHelperItem(itemId) {
   switch (itemId) {
     case 'call_mae':
       if (run.alarms.length > 0) {
-        run.alarms.shift();
+        const removedAlarm=run.alarms.shift();
+        const chainCompleted=updateIncidentOutcome(removedAlarm?.id,true,true);
         scene.setActiveAlarms(run.alarms);
         renderAlarmDock();
         run.combo += 1;
@@ -919,7 +943,7 @@ function useHelperItem(itemId) {
         run.comboDecay = 1.0;
         run.score += 380;
         audio.playSfx('item');
-        showToast('📞 MAE 支援到位！已秒消最急的 1 個 Alarm（保留 Combo）', 1800);
+        showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':'📞 MAE 支援到位！已秒消最急的 1 個 Alarm（保留 Combo）', 1800);
       } else {
         run.avl = Math.min(100, run.avl + 8);
         audio.playSfx('item');
@@ -970,14 +994,16 @@ function useHelperItem(itemId) {
 
     case 'cs_support': {
       const removed = Math.min(3, run.alarms.length);
-      run.alarms.splice(0, removed);
+      const removedAlarms=run.alarms.splice(0, removed);
+      let chainCompleted=false;
+      for(const a of removedAlarms){if(updateIncidentOutcome(a.id,true,true))chainCompleted=true}
       scene.setActiveAlarms(run.alarms);
       renderAlarmDock();
       run.avl = Math.min(100, run.avl + 18);
       run.score += removed * 500 + 300;
       audio.playSfx('acheng');
       scene.spawnSparks(0, 2.0, -1.6, 26, 0x38bdf8);
-      showToast(`🛠️ 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
+      showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`🛠️ 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
       break;
     }
 
@@ -987,6 +1013,7 @@ function useHelperItem(itemId) {
 
   renderItemBar();
   updateHudUI();
+  checkpoint();
 }
 
 /* ==================== 9. 干擾彈窗（僅純左右拖曳 > 34px 消除） ==================== */
@@ -1173,14 +1200,30 @@ function renderAlarmDock() {
   <path d="M12 9v4" />
   <path d="M12 17h.01" />
 </svg> <span>${a.alarmLabel}</span>`;
+    if(run.incident?.status==='active'&&run.incident.activeId===a.id){
+      btn.classList.add('incident-chip');
+      btn.querySelector('span').prepend(document.createTextNode('連鎖 '+(run.incident.stage+1)+'/3｜'));
+    }
     btn.dataset.machine='0'+(side+1);
     btn.addEventListener('click', () => openAlarmMinigame(a.id));
     dock.appendChild(btn);
   });
 }
 
+function updateIncidentHud(){
+  const strip=$('incident-strip');if(!strip)return;
+  const info=incidentInfo(run?.incident);
+  strip.hidden=!info;
+  if(!info){strip.dataset.content='';return}
+  const label='連鎖事故｜'+info.title+' · '+info.text;
+  if(strip.dataset.content!==label){
+    strip.dataset.content=label;strip.textContent=label;strip.title=label;
+  }
+  strip.dataset.status=info.status;
+}
 function updateHudUI() {
   if (!run) return;
+  updateIncidentHud();
   $('hud-timer').textContent = run.mode === 'standard'
     ? formatClock(run.timeLeft)
     : formatClock(run.elapsed);
@@ -1252,7 +1295,8 @@ function finishRun({ cleared, failReason = '' }) {
 
   // 更新存檔統計與成就
   const s = getSave();
-  recordDiary(s,finishedRun,{finalScore,elapsedSec,grade:gradeObj.grade,earnedCoins,cleared});
+  const incidentRecord=incidentDiary(finishedRun.incident);
+  recordDiary(s,finishedRun,{finalScore,elapsedSec,grade:gradeObj.grade,earnedCoins,cleared,...(incidentRecord||{})});
   s.stats.plays += 1;
   s.stats.maxCombo = Math.max(s.stats.maxCombo, finishedRun.maxCombo);
 
@@ -1292,6 +1336,12 @@ function finishRun({ cleared, failReason = '' }) {
     <div class="stat-cell"><span>獲得扭蛋幣</span><strong>${isEndless && finishedRun.eventId!=='happy' ? '0（無盡模式）' : `+${earnedCoins} 🪙`}</strong></div>
   `;
 
+  if(incidentRecord){
+    const cell=document.createElement('div');cell.className='stat-cell';
+    const label=document.createElement('span');label.textContent=incidentRecord.incidentTitle;
+    const value=document.createElement('strong');value.textContent=incidentRecord.incidentResult;
+    cell.append(label,value);statsEl.append(cell);
+  }
   const diaryButton=document.createElement('button');diaryButton.className='btn-secondary-ps1';diaryButton.textContent='查看值班日記';diaryButton.onclick=()=>showDiary(getSave().shiftDiary);statsEl.append(diaryButton);
   $('btn-res-studio').onclick = () => {
     audio.playSfx('click');
@@ -1557,6 +1607,7 @@ function bindUIEvents() {
   document.querySelectorAll('[data-close]').forEach(btn => {
     btn.addEventListener('click', () => {
       const targetId = btn.getAttribute('data-close');
+      if(targetId==='modal-save-io'&&saveBusy)return;
       audio.playSfx('click');
       if(targetId==='modal-studio'&&!$('modal-ach').classList.contains('hidden'))renderAchievementsModal();
       if (targetId === 'modal-wardrobe') {
@@ -1667,37 +1718,58 @@ function bindUIEvents() {
     renderAchievementsModal();
   });
 
-  // 存檔繼承碼備份與匯入
-  $('btn-save-io').addEventListener('click', () => {
+  // 存檔繼承碼：先產生壓縮碼，再由玩家主動複製（保留 iOS 點擊手勢）。
+  const saveArea=$('save-code-area'),saveCopy=$('btn-save-copy'),saveImport=$('btn-save-import'),saveReset=$('btn-save-reset');
+  let currentSaveCode='',saveBusy=false;
+  function setSaveBusy(busy){
+    saveBusy=busy;saveCopy.disabled=busy;saveImport.disabled=busy;saveReset.disabled=busy;saveArea.readOnly=busy;document.querySelector('[data-close="modal-save-io"]').disabled=busy
+  }
+  $('btn-save-io').addEventListener('click', async () => {
+    if(saveBusy)return;
     audio.playSfx('click');
-    $('save-code-area').value = exportSaveCode();
+    currentSaveCode='';setSaveBusy(true);
+    saveArea.value=tr('正在壓縮存檔碼…');
+    $('save-code-status').textContent='正在壓縮存檔碼…';
     $('modal-save-io').classList.remove('hidden');
+    try{
+      currentSaveCode=await exportSaveCode();
+      saveArea.value=currentSaveCode;
+      $('save-code-status').textContent='存檔碼長度：'+currentSaveCode.length.toLocaleString()+' 字元';
+    }catch(err){
+      saveArea.value='';$('save-code-status').textContent='無法產生存檔碼';
+      showToast('存檔碼產生失敗：'+err.message)
+    }finally{setSaveBusy(false)}
   });
-  $('btn-save-copy').addEventListener('click', async () => {
-    const code = exportSaveCode();
-    $('save-code-area').value = code;
+  saveCopy.addEventListener('click', async () => {
+    if(saveBusy||!currentSaveCode)return;
+    const code=currentSaveCode;
+    saveArea.value=code;
     try {
       await navigator.clipboard.writeText(code);
       showToast('💾 已複製存檔繼承碼到剪貼簿！');
     } catch (_) {
-      $('save-code-area').select();
+      saveArea.select();
       showToast('請長按上方文字框手動複製存檔碼');
     }
   });
-  $('btn-save-import').addEventListener('click', () => {
+  saveImport.addEventListener('click', async () => {
+    if(saveBusy)return;
+    const code=saveArea.value;setSaveBusy(true);
     try {
-      importSaveCode($('save-code-area').value);
+      await importSaveCode(code);
       wardrobe.refreshSceneCharacter();
       refreshHomeUI();
       audio.playSfx('success');
       showToast('✅ 存檔還原成功！');
       $('modal-save-io').classList.add('hidden');
+      currentSaveCode='';
     } catch (err) {
       audio.playSfx('fail');
       showToast(`匯入失敗：${err.message}`);
-    }
+    }finally{setSaveBusy(false)}
   });
   $('btn-save-reset').addEventListener('click', () => {
+    if(saveBusy)return;
     if (!window.confirm('確定要清空本機所有紀錄嗎？建議先複製存檔碼備份。')) return;
     resetSave();
     wardrobe.refreshSceneCharacter();

@@ -1,3 +1,4 @@
+import {encodeSave,decodeSave} from './save-codec.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — safeStorage、存檔管理、舊版遷移預留與繼承碼
    ===================================================================== */
@@ -260,22 +261,17 @@ export function checkProgressAchievements() {
   return newlyUnlocked;
 }
 
-export function exportSaveCode() {
-  const json = JSON.stringify(getSave());
-  const bytes = new TextEncoder().encode(json);
-  let bin = '';
-  bytes.forEach(b => { bin += String.fromCharCode(b); });
-  return 'YLS2:' + btoa(bin);
+export async function exportSaveCode() {
+  // Snapshot before awaiting compression, so all fields belong to the same save.
+  const snapshot=JSON.parse(JSON.stringify(getSave()));
+  return encodeSave(snapshot);
 }
 
-export function importSaveCode(code) {
-  const trimmed = String(code || '').trim();
-  if (!trimmed.startsWith('YLS2:')) throw new Error('存檔碼格式不符');
-  const bin = atob(trimmed.slice(5));
-  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
-  const json = new TextDecoder().decode(bytes);
-  const parsed = JSON.parse(json);
-  _save = sanitizeSave(parsed);
+export async function importSaveCode(code) {
+  // Decode and sanitize completely before replacing the old in-memory or local save.
+  const parsed=await decodeSave(code);
+  const next=sanitizeSave(parsed);
+  _save=next;
   persistSave();
   return _save;
 }
