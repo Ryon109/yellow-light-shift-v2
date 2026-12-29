@@ -50,9 +50,12 @@ export function activateIncident(state,alarmId){
   if(!state||!['scheduled','waiting'].includes(state.status)||!alarmId)return state;
   return {...state,status:'active',activeId:alarmId};
 }
-export function resolveIncident(state,alarmId,{success,assisted=false,elapsed=0}={}){
+export function resolveIncident(state,alarmId,{success,assisted=false,shielded=false,elapsed=0}={}){
   if(!state||state.status!=='active'||state.activeId!==alarmId)return {state,bonus:0,changed:false};
-  if(!success)return {state:{...state,status:'failed',activeId:null},bonus:0,changed:true};
+  if(!success){
+    if(shielded)return {state:{...state,status:'waiting',activeId:null,dueAt:elapsed+1.5},bonus:0,changed:true};
+    return {state:{...state,status:'failed',activeId:null},bonus:0,changed:true};
+  }
   const stage=state.stage+1,assists=state.assisted+(assisted?1:0);
   const complete=stage===byId(state.id).stages.length;
   const bonus=complete?1200-200*assists:0;

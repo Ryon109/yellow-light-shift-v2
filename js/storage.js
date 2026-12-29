@@ -62,6 +62,7 @@ export function createDefaultSave() {
       plays: 0,
       clears: 0,
       bestStdScore: 0,
+      bestClearedScore: 0,
       bestStdGrade: 'I',
       bestEndlessScore: 0,
       bestEndlessTime: 0,
@@ -117,7 +118,13 @@ function sanitizeSave(parsed) {
   if (!merged.unlockedSuits.includes(merged.selectedSuit)) merged.selectedSuit = 'suit_white';
   merged.training=MINIGAMES.filter(m=>Array.isArray(parsed.training)&&parsed.training.includes(m.id)).map(m=>m.id);
   if(!merged.shift||!Array.isArray(merged.shift.alarms)||!merged.shift.items||!['standard','endless'].includes(merged.shift.mode)||!merged.unlockedChars[merged.shift.charId]||!Number.isFinite(merged.shift.elapsed))merged.shift=null;
-  if(merged.stats.bestStdGrade!=='I')merged.stats.bestStdGrade=evaluateGrade(merged.stats.bestStdScore,true).grade;
+  merged.stats.bestClearedScore = Math.max(0, Math.floor(Number(merged.stats.bestClearedScore) || 0));
+  if (!merged.stats.bestClearedScore && merged.stats.clears > 0 && merged.stats.bestStdGrade !== 'I') {
+    merged.stats.bestClearedScore = merged.stats.bestStdScore;
+  }
+  merged.stats.bestStdGrade = merged.stats.bestClearedScore > 0
+    ? evaluateGrade(merged.stats.bestClearedScore, true).grade
+    : 'I';
   return merged;
 }
 

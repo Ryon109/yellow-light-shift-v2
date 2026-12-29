@@ -17,9 +17,9 @@ function label(g,text,w,h,x,y,z,bg='#242834',fg='#fff0a8'){
 }
 export function relic(type){
  const g=new T.Group();
- if(type==='report'||type==='resign'){
+ if(type==='report'||type==='wrong_door'||type==='resign'){
   box(g,ink,0,0,0,.48,.61,.035);box(g,0xfff8df,0,0,.021,.43,.55,.014);
-  label(g,type==='report'?'檢討書':'離職單',.37,.14,0,.16,.032,'#fff8df','#302d3a');
+  label(g,type==='resign'?'離職單':type==='wrong_door'?'REPORT':'檢討書',.37,.14,0,.16,.032,'#fff8df','#302d3a');
   for(let i=0;i<5;i++)box(g,0x777789,-.025,.047-.045*i,.034,.3-(i%3)*.05,.012,.005);
   box(g,0xaab1ba,0,.28,.04,.18,.073,.025);
   label(g,'退件',.17,.088,.09,-.18,.041,'#c23d2e','#fff6d3').rotation.z=.23;
@@ -41,7 +41,7 @@ function pose(actor,id){
  repair:[-1.1,.68,.09],cheer:[-2.19,2.19,.11],resign:[-.36,1.01,.13],
  longdown:[-2.5,2.5,-.2],mae_angry:[-1.6,2.45,-.16],dd_teach:[-.2,.18,-.12],
  emo_boom:[-1.38,1.65,-.27],shatter:[-.91,.93,-.16],damage:[-1.44,1.05,.21],
- dream_eat:[-.66,.66,.12],report:[-.66,.68,-.17],light:[-1.31,1.14,.24]
+ dream_eat:[-.66,.66,.12],report:[-.66,.68,-.17],wrong_door:[-.66,.68,-.17],light:[-1.31,1.14,.24]
  }[id]||[-.27,.27,0];
  l.rotation.z=angles[0];r.rotation.z=angles[1];h.rotation.z=angles[2];
  actor.rotation.y=-.19;
@@ -80,7 +80,7 @@ function item(scene,id,x,y,z){
   for(let i=0;i<8;i++)disc(g,ink,0,i*.064-.29,0,.108,.025);
   mesh(g,new T.CylinderGeometry(.195,.195,.16,6),ink,0,.344,0);g.rotation.z=-.6;break;
 
- case 'report':case 'resign':case 'light':
+ case 'report':case 'wrong_door':case 'resign':case 'light':
   g.add(relic(id));g.rotation.z=id==='light'?.85:.12;break;
  case 'dream_eat':
   for(const [dy,r,c] of [[0,.24,0xe59339],[.06,.26,0x633421],[.105,.27,0x8bc444],[.16,.24,0xffba45]])disc(g,c,0,dy,0,r,.062);

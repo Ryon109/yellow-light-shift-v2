@@ -35,20 +35,54 @@ function formatTimeSec(sec) {
   return `${m}:${r}`;
 }
 
-/* ==================== 共用 2D 精緻角色繪製（套用當前角色、服色與配件） ==================== */
+/* ==================== 共用 2D 精緻角色繪製（完整支援 14 位角色、服色與配件） ==================== */
 function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs = {}, pose = 'salute' }) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  const isChubby = charDef.modelType === 'snorlax_human';
-  const bodyW = isChubby ? 68 : 54;
+  const type = charDef.modelType;
+  const isHuman = type === 'snorlax_human' || type === 'veteran' || type === 'dispatcher';
+  const isBig = type === 'dispatcher';
+  const isChubby = type === 'snorlax_human';
+  const isDachshund = type === 'dachshund';
+  const isShiba = type === 'shiba';
+  const isTabby = type === 'tabby';
+  const isMaltese = type === 'maltese';
+
+  const bodyW = isBig ? 74 : isChubby ? 68 : (isShiba || type === 'rhino' || type === 'bulldog') ? 60 : 54;
   const suitHex = suitDef.hex;
   const trimHex = suitDef.accent;
   const accValues = Object.values(equippedAccs || {});
 
-  // 1. 背部配件（乖乖背包 / 迷你 FOUP / 板凳）
-  if (accValues.includes('acc_guaiguai_bag')) {
+  // 1. 背部配件（極光羽翼 / 雙推進背包 / 乖乖背包 / 迷你 FOUP / 板凳）
+  if (accValues.includes('acc_wings')) {
+    ctx.save();
+    [-1, 1].forEach(side => {
+      ctx.fillStyle = 'rgba(197, 236, 255, 0.85)';
+      ctx.strokeStyle = '#597ddf';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(side * (bodyW / 2 + 18), -22, 22, 11, side * -0.45, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 157, 205, 0.72)';
+      ctx.beginPath();
+      ctx.ellipse(side * (bodyW / 2 + 15), -6, 17, 8, side * -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+  } else if (accValues.includes('acc_rocket')) {
+    ctx.fillStyle = '#c5ecff';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    [-1, 1].forEach(side => {
+      drawRoundRect(ctx, side * (bodyW / 2 + 2) - (side < 0 ? 12 : 0), -40, 12, 34, 4);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff625d';
+      ctx.fillRect(side * (bodyW / 2 + 2) - (side < 0 ? 12 : 0), -44, 12, 6);
+      ctx.fillStyle = '#c5ecff';
+    });
+  } else if (accValues.includes('acc_guaiguai_bag')) {
     ctx.fillStyle = '#16a34a';
     ctx.strokeStyle = '#14532d';
     ctx.lineWidth = 2;
@@ -68,8 +102,8 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.fillRect(-bodyW / 2 - 12, -38, 16, 32);
   }
 
-  // 榮哥劍龍尾巴
-  if (charDef.modelType === 'stegosaurus') {
+  // 尾巴（榮哥劍龍 / 阿霖草帽貓 / 阿翰柴犬）
+  if (type === 'stegosaurus') {
     ctx.fillStyle = charDef.furColor;
     ctx.beginPath();
     ctx.moveTo(-bodyW / 2 + 4, 8);
@@ -77,32 +111,48 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.lineTo(-bodyW / 2 + 4, 22);
     ctx.closePath();
     ctx.fill();
+  } else if (isTabby) {
+    ctx.strokeStyle = charDef.furColor;
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bodyW / 2 - 4, 8);
+    ctx.quadraticCurveTo(bodyW / 2 + 22, 6, bodyW / 2 + 18, -16);
+    ctx.stroke();
+    ctx.lineCap = 'butt';
+  } else if (isShiba) {
+    ctx.strokeStyle = charDef.furColor;
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.arc(bodyW / 2 + 8, 2, 10, -Math.PI * 0.6, Math.PI * 1.1);
+    ctx.stroke();
   }
 
-  // 2. 雙腿與無塵長靴（趴桌姿態不畫腿）
+  // 2. 雙腿與無塵長靴（趴桌姿態不畫腿；臘腸狗腿較短）
   if (pose !== 'slump') {
+    const legH = isDachshund ? 18 : 26;
+    const bootY = isDachshund ? 26 : 34;
+    const soleY = isDachshund ? 38 : 46;
     ctx.fillStyle = suitHex;
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 2;
-    ctx.fillRect(-20, 14, 16, 26); ctx.strokeRect(-20, 14, 16, 26);
-    ctx.fillRect(4, 14, 16, 26); ctx.strokeRect(4, 14, 16, 26);
-    // 長靴
+    ctx.fillRect(-20, 14, 16, legH); ctx.strokeRect(-20, 14, 16, legH);
+    ctx.fillRect(4, 14, 16, legH); ctx.strokeRect(4, 14, 16, legH);
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(-22, 34, 20, 14); ctx.strokeRect(-22, 34, 20, 14);
-    ctx.fillRect(2, 34, 20, 14); ctx.strokeRect(2, 34, 20, 14);
+    ctx.fillRect(-22, bootY, 20, 14); ctx.strokeRect(-22, bootY, 20, 14);
+    ctx.fillRect(2, bootY, 20, 14); ctx.strokeRect(2, bootY, 20, 14);
     ctx.fillStyle = '#1e293b';
-    ctx.fillRect(-24, 46, 23, 5);
-    ctx.fillRect(1, 46, 23, 5);
+    ctx.fillRect(-24, soleY, 23, 5);
+    ctx.fillRect(1, soleY, 23, 5);
   }
 
-  // 3. 無塵服軀幹 + 中央縫線拉鍊 + 識別證 + 對講機
+  // 3. 無塵服軀幹 + 中央縫線拉鍊 + 領口 + 識別證 + 對講機
   ctx.fillStyle = suitHex;
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2.5;
   drawRoundRect(ctx, -bodyW / 2, -46, bodyW, 64, 10);
   ctx.fill(); ctx.stroke();
 
-  // 中央拉鍊與領口
   ctx.strokeStyle = trimHex;
   ctx.lineWidth = 3;
   ctx.beginPath();
@@ -110,18 +160,39 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   ctx.lineTo(0, 16);
   ctx.stroke();
 
-  ctx.fillStyle = trimHex;
-  ctx.fillRect(-18, -50, 36, 9);
+  ctx.fillStyle = isShiba ? '#d0643a' : trimHex;
+  ctx.fillRect(-20, -50, 40, 9);
 
-  // 胸前識別證
-  ctx.fillStyle = '#2563eb';
+  // 胸前識別證（裝備金色工牌時改金卡）
+  const goldBadge = accValues.includes('acc_gold_honor');
+  ctx.fillStyle = goldBadge ? '#d97706' : '#2563eb';
   ctx.fillRect(10, -42, 3, 12);
-  ctx.fillStyle = '#fef9c3';
-  ctx.strokeStyle = '#334155';
-  ctx.lineWidth = 1.2;
+  ctx.fillStyle = goldBadge ? '#ffd34f' : '#fef9c3';
+  ctx.strokeStyle = goldBadge ? '#92400e' : '#334155';
+  ctx.lineWidth = 1.5;
   ctx.fillRect(5, -31, 14, 17); ctx.strokeRect(5, -31, 14, 17);
-  ctx.fillStyle = '#38bdf8';
+  ctx.fillStyle = goldBadge ? '#fff8dc' : '#38bdf8';
   ctx.fillRect(8, -28, 8, 7);
+
+  // 阿達新人綠葉胸章
+  if (isMaltese) {
+    ctx.fillStyle = '#62bd82';
+    ctx.beginPath();
+    ctx.ellipse(-12, -22, 6, 8, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 胸前 EX 異界星徽 / 櫻花胸針
+  if (accValues.includes('acc_dream_star')) {
+    ctx.fillStyle = '#8c7aff';
+    ctx.beginPath(); ctx.arc(-14, -22, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#e2e1ff'; ctx.lineWidth = 1.5; ctx.stroke();
+  } else if (accValues.includes('acc_flower')) {
+    ctx.fillStyle = '#ff9dcd';
+    ctx.beginPath(); ctx.arc(-14, -22, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffbf48';
+    ctx.beginPath(); ctx.arc(-14, -22, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
 
   // 腰帶與腰掛對講機
   ctx.fillStyle = '#1f2937';
@@ -129,7 +200,6 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   ctx.fillRect(-bodyW / 2 - 6, -4, 9, 16);
   ctx.fillRect(-bodyW / 2 - 4, -14, 2, 10);
 
-  // 胸前／腰間配件裝飾
   if (accValues.includes('acc_loto_lock')) {
     ctx.fillStyle = '#dc2626';
     ctx.fillRect(-18, -28, 11, 11);
@@ -149,13 +219,11 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.lineWidth = 2;
     drawRoundRect(ctx, -7, 0, 14, 34, 6);
     ctx.fill(); ctx.stroke();
-    // 手套
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
     ctx.arc(0, 36, 7, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
 
-    // 右手姿勢道具或手持配件
     if (isRight) {
       if (pose === 'victory') {
         ctx.strokeStyle = '#f8fafc';
@@ -165,13 +233,19 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
         ctx.moveTo(2, 36); ctx.lineTo(7, 48);
         ctx.stroke();
       } else if (pose === 'repair') {
-        // 扳手
         ctx.fillStyle = '#cbd5e1';
         ctx.fillRect(-3, 35, 6, 22);
         ctx.beginPath();
         ctx.arc(0, 58, 7, 0.3, Math.PI * 2 - 0.3);
         ctx.fill();
-      } else if (accValues.includes('acc_wafer_12')) {
+      } else if (accValues.includes('acc_dream_ghost')) {
+        ctx.fillStyle = '#9effed';
+        ctx.strokeStyle = '#2b3252';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(4, 42, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2b3252';
+        ctx.fillRect(-2, 38, 3, 3); ctx.fillRect(7, 38, 3, 3);
+      } else if (accValues.includes('acc_wafer_12') || accValues.includes('acc_orbit')) {
         const gr = ctx.createLinearGradient(-14, 28, 14, 56);
         gr.addColorStop(0, '#38bdf8');
         gr.addColorStop(0.5, '#c084fc');
@@ -182,8 +256,8 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
         ctx.fill();
         ctx.strokeStyle = '#fff';
         ctx.stroke();
-      } else if (accValues.includes('acc_tumbler')) {
-        ctx.fillStyle = '#94a3b8';
+      } else if (accValues.includes('acc_tumbler') || accValues.includes('acc_coffee')) {
+        ctx.fillStyle = accValues.includes('acc_coffee') ? '#c67b45' : '#94a3b8';
         ctx.fillRect(-6, 30, 12, 22);
       } else if (accValues.includes('acc_reticle_pod')) {
         ctx.fillStyle = '#1e293b';
@@ -207,7 +281,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   drawArm(-bodyW / 2 - 2, -36, leftAng, false);
   drawArm(bodyW / 2 + 2, -36, rightAng, true);
 
-  // 5. 頭部（無塵頭套 + 各物種五官與高光）
+  // 5. 頭部（無塵頭套 + 14 位角色專屬特徵與五官）
   ctx.save();
   ctx.translate(0, pose === 'tired' ? -68 : -74);
   if (pose === 'tired') ctx.rotate(0.08);
@@ -225,12 +299,12 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   drawRoundRect(ctx, -24, -21, 48, 42, 12);
   ctx.stroke();
 
-  // 耳朵／頭冠特徵
+  // 耳朵／頭冠／毛絨輪廓
   ctx.fillStyle = charDef.earColor;
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2;
-  if (charDef.modelType === 'dog_basic' || charDef.modelType === 'dog_tw') {
-    const eh = charDef.modelType === 'dog_tw' ? 24 : 18;
+  if (type === 'dog_basic' || type === 'dog_tw') {
+    const eh = type === 'dog_tw' ? 24 : 18;
     [-18, 18].forEach(ex => {
       ctx.beginPath();
       ctx.moveTo(ex - 9, -24);
@@ -239,17 +313,47 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.closePath();
       ctx.fill(); ctx.stroke();
     });
-  } else if (charDef.modelType === 'golden' || charDef.modelType === 'snoopy_dog') {
+  } else if (isTabby || isShiba) {
+    const eh = isTabby ? 19 : 22;
+    const innerCol = isTabby ? '#f7aba2' : '#9c4831';
+    [-18, 18].forEach(ex => {
+      ctx.fillStyle = charDef.furColor;
+      ctx.beginPath();
+      ctx.moveTo(ex - 10, -24);
+      ctx.lineTo(ex + (ex > 0 ? 3 : -3), -24 - eh);
+      ctx.lineTo(ex + 10, -24);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = innerCol;
+      ctx.beginPath();
+      ctx.moveTo(ex - 5, -24);
+      ctx.lineTo(ex + (ex > 0 ? 2 : -2), -24 - eh * 0.62);
+      ctx.lineTo(ex + 5, -24);
+      ctx.closePath();
+      ctx.fill();
+    });
+  } else if (type === 'golden' || type === 'snoopy_dog' || isDachshund) {
+    const eh = isDachshund ? 36 : 32;
     [-34, 24].forEach(ex => {
-      drawRoundRect(ctx, ex, -14, 11, 32, 5);
+      drawRoundRect(ctx, ex, -14, 11, eh, 5);
       ctx.fill(); ctx.stroke();
     });
-  } else if (charDef.modelType === 'bulldog') {
+  } else if (isMaltese) {
+    // 馬爾濟斯蓬鬆垂耳
+    ctx.fillStyle = charDef.earColor;
+    [-30, 30].forEach(ex => {
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(ex, -8 + i * 10, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  } else if (type === 'bulldog') {
     [-30, 20].forEach(ex => {
       drawRoundRect(ctx, ex, -28, 10, 12, 4);
       ctx.fill(); ctx.stroke();
     });
-  } else if (charDef.modelType === 'stegosaurus') {
+  } else if (type === 'stegosaurus') {
     [-12, 0, 12].forEach(cx => {
       ctx.beginPath();
       ctx.moveTo(cx - 5, -27);
@@ -258,7 +362,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.closePath();
       ctx.fill(); ctx.stroke();
     });
-  } else if (charDef.modelType === 'snorlax_human') {
+  } else if (type === 'snorlax_human') {
     [-18, 18].forEach(ex => {
       ctx.beginPath();
       ctx.moveTo(ex - 8, -26);
@@ -274,11 +378,74 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   drawRoundRect(ctx, -23, -20, 46, 40, 10);
   ctx.fill();
 
+  // 角色臉部細節（柴犬白頰、虎斑額紋、人類瀏海、馬爾濟斯毛團與蝴蝶結、阿程眼斑）
+  if (isShiba) {
+    ctx.fillStyle = '#fff1d6';
+    drawRoundRect(ctx, -21, 1, 42, 18, 8);
+    ctx.fill();
+    [-10, 10].forEach(bx => {
+      ctx.beginPath(); ctx.ellipse(bx, -11, 3.8, 2, bx > 0 ? 0.25 : -0.25, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (isDachshund) {
+    ctx.fillStyle = '#c68857';
+    [-10, 10].forEach(bx => {
+      ctx.beginPath(); ctx.ellipse(bx, -11, 3.6, 2, 0, 0, Math.PI * 2); ctx.fill();
+    });
+  } else if (isTabby) {
+    ctx.fillStyle = charDef.earColor;
+    [-6, 0, 6].forEach(sx => ctx.fillRect(sx - 1.5, -19, 3, 7));
+  } else if (type === 'snoopy_dog') {
+    ctx.fillStyle = '#464152';
+    ctx.beginPath(); ctx.ellipse(-10, -3, 7.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (isMaltese) {
+    // 臉周蓬鬆捲毛 + 頭頂薄荷蝴蝶結
+    ctx.fillStyle = charDef.furColor;
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 22, Math.sin(a) * 18, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#4da69f';
+    ctx.beginPath(); ctx.ellipse(-6, -21, 5.5, 3.8, -0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, -21, 5.5, 3.8, 0.25, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#87cecd';
+    ctx.beginPath(); ctx.arc(0, -21, 3.6, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'veteran' || type === 'dispatcher') {
+    // 人類資深值班員髮際瀏海與眉毛
+    ctx.fillStyle = charDef.earColor;
+    if (type === 'dispatcher') {
+      for (let i = -3; i <= 3; i++) {
+        ctx.beginPath(); ctx.arc(i * 6.2, -18, 6.2, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(-22, -13); ctx.quadraticCurveTo(-8, -23, 22, -14);
+      ctx.lineTo(22, -21); ctx.lineTo(-22, -21); ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = charDef.earColor;
+    ctx.lineWidth = 2.2;
+    [-10, 10].forEach(bx => {
+      ctx.beginPath();
+      ctx.moveTo(bx - 5, -10);
+      ctx.quadraticCurveTo(bx, -13, bx + 5, -10);
+      ctx.stroke();
+    });
+  }
+
   // 眼睛與高光
-  const sleepy = charDef.modelType === 'snorlax_human' || pose === 'tired';
-  const bigEye = charDef.modelType === 'snoopy_dog';
+  const sleepy = type === 'snorlax_human' || pose === 'tired';
+  const bigEye = type === 'snoopy_dog';
   [-10, 10].forEach(ex => {
-    if (sleepy) {
+    if (type === 'dispatcher' && pose !== 'tired') {
+      // 大摳仔招牌笑瞇眼（^ ^）
+      ctx.strokeStyle = '#382433';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.arc(ex, -1, 5, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (sleepy) {
       ctx.strokeStyle = '#111827';
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -286,7 +453,6 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.lineTo(ex + 5, -3);
       ctx.stroke();
       if (pose === 'tired') {
-        // 黑眼圈
         ctx.strokeStyle = 'rgba(71,85,105,0.6)';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -294,53 +460,162 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
         ctx.stroke();
       }
     } else {
-      const r = bigEye ? 5.2 : 3.8;
+      const r = bigEye ? 5.2 : type === 'veteran' ? 3.2 : 3.8;
       ctx.fillStyle = '#111827';
       ctx.beginPath();
       ctx.arc(ex, -4, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(ex + 1.5, -5.5, r * 0.36, 0, Math.PI * 2);
+      ctx.arc(ex + 1.4, -5.4, r * 0.36, 0, Math.PI * 2);
       ctx.fill();
     }
   });
 
-  // 吻部／鼻頭高光／犀牛角／腮紅
-  if (charDef.modelType === 'rhino') {
+  // 凸槌阿塗圓框眼鏡與魚尾紋；大摳仔耳麥
+  if (type === 'veteran') {
+    ctx.strokeStyle = '#594435';
+    ctx.lineWidth = 1.8;
+    [-10, 10].forEach(gx => {
+      ctx.beginPath(); ctx.arc(gx, -4, 7.2, 0, Math.PI * 2); ctx.stroke();
+    });
+    ctx.beginPath(); ctx.moveTo(-2.8, -4); ctx.lineTo(2.8, -4); ctx.stroke();
+    ctx.strokeStyle = '#ba826a';
+    ctx.lineWidth = 1.2;
+    [-18, 18].forEach(cx => {
+      ctx.beginPath(); ctx.moveTo(cx - 2, 3); ctx.lineTo(cx + 2, 3); ctx.stroke();
+    });
+  } else if (type === 'dispatcher') {
+    ctx.strokeStyle = '#382433';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(22, -2);
+    ctx.quadraticCurveTo(22, 10, 10, 12);
+    ctx.stroke();
+    ctx.fillStyle = '#382433';
+    ctx.beginPath(); ctx.ellipse(9, 12, 3.8, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 吻部／鼻頭／嘴部（明確區分人類、犀牛、貓、臘腸與一般犬）
+  if (type === 'rhino') {
     ctx.fillStyle = charDef.earColor;
     ctx.strokeStyle = '#1e293b';
     ctx.beginPath();
     ctx.moveTo(-6, 6); ctx.lineTo(0, -14); ctx.lineTo(6, 6);
     ctx.closePath(); ctx.fill(); ctx.stroke();
-  } else if (charDef.modelType === 'snorlax_human') {
-    ctx.fillStyle = '#fda4af';
-    ctx.fillRect(-18, 2, 7, 4);
-    ctx.fillRect(11, 2, 7, 4);
-    ctx.strokeStyle = '#111827';
+  } else if (isHuman) {
+    // 腮紅
+    ctx.fillStyle = 'rgba(253, 164, 175, 0.72)';
+    ctx.fillRect(-19, 2, 7, 4);
+    ctx.fillRect(12, 2, 7, 4);
+    // 人類小鼻
+    ctx.fillStyle = type === 'snorlax_human' ? '#ee9381' : '#dd8966';
+    ctx.beginPath();
+    ctx.ellipse(0, 3, 3.2, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // 人類嘴型
+    ctx.strokeStyle = '#382433';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(0, 7, 5, 0.1, Math.PI - 0.1);
+    ctx.arc(0, 8, type === 'dispatcher' ? 6 : 4.8, 0.15, Math.PI - 0.15);
     ctx.stroke();
+  } else if (isDachshund) {
+    // 臘腸狗立體淺棕長吻
+    ctx.fillStyle = '#dfa271';
+    ctx.beginPath(); ctx.ellipse(0, 7, 11, 7.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1e1b18';
+    ctx.beginPath(); ctx.ellipse(0, 5, 5.2, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(1, 3.2, 2, 1.4);
+    ctx.fillStyle = '#fc9389';
+    ctx.beginPath(); ctx.ellipse(0, 13, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
+  } else if (isTabby) {
+    // 貓鼻、貓嘴與鬍鬚
+    ctx.fillStyle = '#aa5557';
+    ctx.beginPath(); ctx.ellipse(0, 4.5, 4.2, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#382433';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-6, 9); ctx.quadraticCurveTo(-3, 12, 0, 8.5);
+    ctx.quadraticCurveTo(3, 12, 6, 9);
+    ctx.stroke();
+    ctx.lineWidth = 1.2;
+    [-1, 1].forEach(s => {
+      ctx.beginPath();
+      ctx.moveTo(s * 12, 4); ctx.lineTo(s * 24, 2);
+      ctx.moveTo(s * 12, 7); ctx.lineTo(s * 24, 9);
+      ctx.stroke();
+    });
   } else {
+    // 犬科／劍龍預設鼻頭與嘴
     ctx.fillStyle = '#1e1b18';
     ctx.beginPath();
     ctx.ellipse(0, 5, 5, 3.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#fff';
     ctx.fillRect(1, 3, 2, 1.5);
-    if (charDef.modelType === 'bulldog') {
+    if (type === 'bulldog') {
       ctx.fillStyle = '#fff';
       ctx.fillRect(-8, 10, 3, 5);
       ctx.fillRect(5, 10, 3, 5);
     }
+    if (type === 'golden' || type === 'bulldog' || isShiba || isMaltese) {
+      ctx.fillStyle = '#ec7c85';
+      ctx.beginPath(); ctx.ellipse(0, 11.5, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+    }
   }
 
-  // 頭部與臉部配件
+  // 阿霖草帽（未戴其他頭部配件時預設顯示，與 chars.js 一致）
+  if (isTabby && !equippedAccs.head) {
+    ctx.fillStyle = '#e2ae50';
+    ctx.strokeStyle = '#8b5e1a';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, -25, 36, 7, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f4ca78';
+    ctx.beginPath(); ctx.arc(0, -26, 20, Math.PI, 0); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#2c8583';
+    ctx.fillRect(-19, -30, 38, 5);
+  }
+
+  // 頭部與臉部配件（原配件 + 新版 EX / UR / SR / R 配件）
   if (accValues.includes('acc_snorlax_hood')) {
     ctx.fillStyle = '#1e5c6b';
     drawRoundRect(ctx, -33, -34, 66, 16, 6);
     ctx.fill();
+  }
+  if (accValues.includes('acc_bunny')) {
+    ctx.fillStyle = '#ff9dcd';
+    ctx.strokeStyle = '#9d174d';
+    ctx.lineWidth = 1.5;
+    [-12, 12].forEach(ex => {
+      ctx.beginPath(); ctx.ellipse(ex, -42, 6, 14, ex > 0 ? 0.15 : -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    });
+  }
+  if (accValues.includes('acc_sprout')) {
+    ctx.fillStyle = '#37b778';
+    ctx.beginPath(); ctx.ellipse(-6, -34, 7, 3.5, -0.45, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(6, -34, 7, 3.5, 0.45, 0, Math.PI * 2); ctx.fill();
+  }
+  if (accValues.includes('acc_crown')) {
+    ctx.fillStyle = '#ffbf48';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-16, -26); ctx.lineTo(-14, -40); ctx.lineTo(-5, -32);
+    ctx.lineTo(0, -43); ctx.lineTo(5, -32); ctx.lineTo(14, -40); ctx.lineTo(16, -26);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (accValues.includes('acc_halo')) {
+    ctx.strokeStyle = '#ffdf70';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.ellipse(0, -39, 20, 6, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (accValues.includes('acc_dream_moon')) {
+    ctx.strokeStyle = '#c7b5ff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath(); ctx.arc(0, -40, 13, 0.3, Math.PI * 1.9); ctx.stroke();
+    ctx.fillStyle = '#ffefbb';
+    ctx.beginPath(); ctx.arc(10, -47, 4, 0, Math.PI * 2); ctx.fill();
   }
   if (accValues.includes('acc_laser_goggle')) {
     ctx.fillStyle = 'rgba(34, 197, 94, 0.72)';
@@ -348,6 +623,12 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.lineWidth = 2;
     drawRoundRect(ctx, -22, -11, 44, 13, 4);
     ctx.fill(); ctx.stroke();
+  }
+  if (accValues.includes('acc_round')) {
+    ctx.strokeStyle = '#d99a1e';
+    ctx.lineWidth = 2;
+    [-10, 10].forEach(gx => { ctx.beginPath(); ctx.arc(gx, -4, 7.5, 0, Math.PI * 2); ctx.stroke(); });
+    ctx.beginPath(); ctx.moveTo(-2.5, -4); ctx.lineTo(2.5, -4); ctx.stroke();
   }
   if (accValues.includes('acc_respirator')) {
     ctx.fillStyle = '#334155';
@@ -389,6 +670,15 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   }
 
   ctx.restore();
+
+  // 金色榮譽無塵服星光粒子
+  if (suitDef.honor) {
+    ctx.fillStyle = '#fff2a0';
+    [[-42, -54], [44, -46], [-38, 10], [42, 4], [0, -118]].forEach(([sx, sy]) => {
+      ctx.beginPath(); ctx.arc(sx, sy, 3.2, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
   ctx.restore();
 }
 
@@ -575,7 +865,7 @@ import {shoot} from './booth.js';
 const $=id=>document.getElementById(id);
 const caption={
  ipa:'一塊無塵布，扛不住整瓶 IPA。',screw:'螺絲滑牙，黃光一號也下班了。',cert:'全數通過，今天起獨立值班！',
- gate:'忘了刷卡，直接被送回現實。',corner:'咖啡還是熱的，學長剛走。',claw:'目的地選廠外，謝謝。',report:'檢討原因：學長把檢討書弄丟了。',light:'照了半天，原來就在腳邊。',resign:'離職單退件，明天照常打卡。',longdown:'再按一次，直接放長假。',mae_angry:'電話那頭的學長，已經站在我旁邊。',dd_teach:'說好要下班，結果多上一堂課。',emo_boom:'我只按了一下。',shatter:'一片進去，七片出來。',damage:'光罩很乾淨，只是不能用了。',dream_eat:'這一口，醒來就沒了。'
+ gate:'忘了刷卡，直接被送回現實。',corner:'咖啡還是熱的，學長剛走。',claw:'目的地選廠外，謝謝。',report:'檢討原因：學長把檢討書弄丟了。',light:'照了半天，原來就在腳邊。',resign:'離職單退件，明天照常打卡。',longdown:'再按一次，直接放長假。',mae_angry:'電話那頭的學長，已經站在我旁邊。',dd_teach:'說好要下班，結果多上一堂課。',emo_boom:'我只按了一下。',shatter:'一片進去，七片出來。',damage:'光罩很乾淨，只是不能用了。',dream_eat:'這一口，醒來就沒了。',wrong_door:'標籤明明看過了，怎麼還是開錯門。'
 };
 export class StudioController {
   constructor({ onExport, view } = {}) {
@@ -829,7 +1119,9 @@ export class StudioController {
       const badge=egg?'SECRET   /   '+String(ACHIEVEMENTS.filter(a=>a.hidden).indexOf(egg)+1).padStart(2,'0'):'FAB   /   01';
       g.fillStyle='#252333';drawRoundRect(g,69,68,egg?258:201,63,16);g.fill();txt(badge,91,111,30,'#ffda79',222);
       txt(egg?egg.name:def.name+'  ·  '+STUDIO_POSES.find(p=>p.id===id).label,54,921,51,'#262331',692);
-      txt(egg?caption[id]:(endless?'無盡':'標準')+'  /  '+(this.context.score==null?'最高分 ':'本局 ')+score.toLocaleString()+' 分  '+(this.context.grade||'')+(this.context.timeSec==null?'':'  '+formatTimeSec(this.context.timeSec)),55,987,33,'#736353',695);
+      const showGrade = this.context.grade || (!endless ? (stats.bestStdGrade || 'I') : '');
+      const showTime = this.context.timeSec ?? (endless ? stats.bestEndlessTime : null);
+      txt(egg?caption[id]:(endless?'無盡':'標準')+'  /  '+(this.context.score==null?'最高分 ':'本局 ')+score.toLocaleString()+' 分  '+(showGrade?showGrade+' ':'')+(showTime==null?'':' '+formatTimeSec(showTime)),55,987,33,'#736353',695);
       g.textAlign='right';txt('黃光值班大作戰',984,920,30,'#a65a22',233);txt(stamp.toLocaleDateString('sv-SE'),984,983,26,'#63544a',215);
       g.textAlign='left';
     }

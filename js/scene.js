@@ -29,10 +29,11 @@ function makeCanvasTexture(THREE, width, height, drawFn) {
 }
 
 export class CleanroomScene {
-  constructor({ canvas, fallbackCanvas, onCharClick, onAlarmClick } = {}) {
+  constructor({ canvas, fallbackCanvas, onCharClick, onCharThrow, onAlarmClick } = {}) {
     this.canvas = canvas;
     this.fallbackCanvas = fallbackCanvas;
     this.onCharClick = onCharClick || (() => {});
+    this.onCharThrow = onCharThrow || (() => {});
     this.onAlarmClick = onAlarmClick || (() => {});
 
     this.use2D = false;
@@ -44,6 +45,7 @@ export class CleanroomScene {
     // 狀態同步欄位
     this.charGroup = null;
     this.charPos = { x: 0, z: 1.4, yaw: 0 };
+    this.toss = { dragging: false, ptrId: null, startX: 0, startY: 0, lastX: 0, lastY: 0, lastT: 0, moved: false, active: false, y: 0, vx: 0, vy: 0, vz: 0, rx: 0, rz: 0, spinX: 0, spinZ: 0, settle: 0 };
     this.patrolTarget = { x: 0, z: 1.4 };
     this.patrolWait = 0;
     this.wardrobeYaw = 0;
@@ -75,10 +77,15 @@ export class CleanroomScene {
     // 綁定監聽器以便清理
     this._onResize = this.resize.bind(this);
     this._onPointerDown = this._handlePointerDown.bind(this);
+    this._onPointerMove = this._handlePointerMove.bind(this);
+    this._onPointerUp = this._handlePointerUp.bind(this);
 
     this._initRenderer();
     window.addEventListener('resize', this._onResize);
     (this.use2D ? this.fallbackCanvas : this.canvas).addEventListener('pointerdown', this._onPointerDown);
+    window.addEventListener('pointermove', this._onPointerMove);
+    window.addEventListener('pointerup', this._onPointerUp);
+    window.addEventListener('pointercancel', this._onPointerUp);
 
     this.resize();
     this.lastFrameTs = performance.now();
@@ -635,6 +642,7 @@ export class CleanroomScene {
       else {this.caught=this.gateOpening=false;this.first=false;if(this.charGroup)this.charGroup.visible=true;}
     }
     if(this.syncBay)this.syncBay();
+    if (mode !== 'home') { this.toss.dragging = false; this.toss.active = false; this.toss.y = 0; this.toss.rx = 0; this.toss.rz = 0; }
     if (mode === 'home') {
       this.charPos = { x: 0, z: 1.35, yaw: 0 };
       this.sleeping = false;
@@ -750,12 +758,18 @@ export class CleanroomScene {
     const THREE = window.THREE;
     const validIds = new Set(this.activeAlarms.map(a => a.id));
 
-    // 移除已解除的 Alarm 標記
+    // 移除已解除的 Alarm 標記並釋放獨立材質
     for (const [id, mesh] of this._alarmMeshes.entries()) {
       if (!validIds.has(id)) {
         this.scene.remove(mesh);
+        mesh.material?.dispose();
         this._alarmMeshes.delete(id);
       }
+    }
+
+    // 共用同一份圓錐幾何體，減少反覆配置與 GC
+    if (!this._alarmConeGeo) {
+      this._alarmConeGeo = new THREE.ConeGeometry(0.28, 0.55, 6);
     }
 
     // 建立新 Alarm 浮動三角警標
@@ -763,10 +777,11 @@ export class CleanroomScene {
       if (this._alarmMeshes.has(a.id)) return;
       const pt = (this.inBay ? markers : ALARM_ANCHORS)[a.anchorIndex % ALARM_ANCHORS.length];
       const cone = new THREE.Mesh(
-        new THREE.ConeGeometry(0.28, 0.55, 6),
+        this._alarmConeGeo,
         new THREE.MeshBasicMaterial({ color: a.color })
       );
       cone.rotation.x = Math.PI;
+      cone.visible = !this.inBay;
       cone.position.set(pt.x, pt.y + 0.55, pt.z + 0.4);
       cone.userData.alarmId = a.id;
       this.scene.add(cone);
@@ -945,9 +960,52 @@ export class CleanroomScene {
     let waving = false;
 
     if (this.mode === 'home') {
-      this.charPos.x += (0 - this.charPos.x) * Math.min(1, dt * 6);
-      this.charPos.z += (1.35 - this.charPos.z) * Math.min(1, dt * 6);
-      this.charPos.yaw = Math.sin(this.time * 0.9) * 0.14;
+      const t = this.toss;
+      if (t.dragging) {
+        t.y += (0.85 - t.y) * Math.min(1, dt * 14);
+        t.rx += (0.18 - t.rx) * Math.min(1, dt * 10);
+        t.rz = Math.sin(this.time * 18) * 0.18;
+      } else if (t.active) {
+        t.vy -= 18 * dt;
+        this.charPos.x += t.vx * dt;
+        this.charPos.z += t.vz * dt;
+        t.y += t.vy * dt;
+        t.rx += t.spinX * dt;
+        t.rz += t.spinZ * dt;
+        if (this.charPos.x < -4.8) { this.charPos.x = -4.8; t.vx = Math.abs(t.vx) * 0.65; this.spawnSparks(-4.8, t.y + 0.5, this.charPos.z, 6, 0xffd24c); }
+        if (this.charPos.x > 4.8) { this.charPos.x = 4.8; t.vx = -Math.abs(t.vx) * 0.65; this.spawnSparks(4.8, t.y + 0.5, this.charPos.z, 6, 0xffd24c); }
+        if (this.charPos.z < -0.6) { this.charPos.z = -0.6; t.vz = Math.abs(t.vz) * 0.65; this.spawnSparks(this.charPos.x, t.y + 0.5, -0.6, 6, 0xffd24c); }
+        if (this.charPos.z > 3.6) { this.charPos.z = 3.6; t.vz = -Math.abs(t.vz) * 0.65; }
+        if (t.y <= 0) {
+          t.y = 0;
+          if (Math.abs(t.vy) > 1.8) {
+            t.vy = -t.vy * 0.45;
+            t.vx *= 0.72;
+            t.vz *= 0.72;
+            t.spinX *= 0.6;
+            t.spinZ *= 0.6;
+            this.spawnSparks(this.charPos.x, 0.2, this.charPos.z, 8, 0xffe066);
+          } else {
+            t.vy = 0;
+            t.vx *= Math.pow(0.05, dt);
+            t.vz *= Math.pow(0.05, dt);
+            t.spinX *= Math.pow(0.05, dt);
+            t.spinZ *= Math.pow(0.05, dt);
+            t.settle += dt;
+            if (t.settle > 1.15) {
+              t.active = false;
+              t.settle = 0;
+            }
+          }
+        }
+      } else {
+        this.charPos.x += (0 - this.charPos.x) * Math.min(1, dt * 5);
+        this.charPos.z += (1.35 - this.charPos.z) * Math.min(1, dt * 5);
+        this.charPos.yaw = Math.sin(this.time * 0.9) * 0.14;
+        t.y *= Math.pow(0.01, dt);
+        t.rx *= Math.pow(0.01, dt);
+        t.rz *= Math.pow(0.01, dt);
+      }
     } else if (this.mode === 'wardrobe') {
       this.charPos.x = 0;
       this.charPos.z = 1.5;
@@ -990,8 +1048,9 @@ export class CleanroomScene {
     if (!this.use2D && this.charGroup) {
       const bob = walking ? Math.abs(Math.sin(this.time * 12)) * 0.085 : Math.sin(this.time * 2.6) * 0.03;
       const sitOffset = this.mode === 'dream' && this._dreamSitting ? .64 : 0;
-      this.charGroup.position.set(this.charPos.x, this.caught?Math.max(0,2.59-this.ohtState.cableLen):sitOffset||Math.max(0,bob), this.charPos.z);
-      this.charGroup.rotation.y = this.charPos.yaw;
+      const tossY = this.mode === 'home' ? (this.toss.y || 0) : 0;
+      this.charGroup.position.set(this.charPos.x, this.caught?Math.max(0,2.59-this.ohtState.cableLen):sitOffset||(tossY > 0.01 ? tossY : Math.max(0,bob)), this.charPos.z);
+      this.charGroup.rotation.set(this.mode === 'home' ? this.toss.rx : 0, this.charPos.yaw, this.mode === 'home' ? this.toss.rz : 0);
 
       // 驅動角色肢體（若 chars.js 有掛載 animRefs）
       this.charGroup.userData.effects?.forEach(effect=>effect(this.time));
@@ -1324,23 +1383,84 @@ export class CleanroomScene {
     this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
 
-    // 1. 優先檢測 Alarm 警標點擊
-    if (this.mode === 'play' && this._alarmMeshes.size > 0) {
-      const cones = Array.from(this._alarmMeshes.values());
-      const hits = this.raycaster.intersectObjects(cones, true);
-      if (hits.length > 0 && hits[0].object.userData.alarmId) {
-        this.onAlarmClick(hits[0].object.userData.alarmId);
-        return;
+    // 1. 優先檢測可見 Alarm 警標點擊（inBay 時圓錐隱藏，改由 HUD 警報按鈕操作）
+    if (this.mode === 'play' && !this.inBay && this._alarmMeshes.size > 0) {
+      const cones = Array.from(this._alarmMeshes.values()).filter(m => m.visible);
+      if (cones.length > 0) {
+        const hits = this.raycaster.intersectObjects(cones, true);
+        if (hits.length > 0 && hits[0].object.userData.alarmId) {
+          this.onAlarmClick(hits[0].object.userData.alarmId);
+          return;
+        }
       }
     }
 
-    // 2. 檢測角色點擊（觸發黑雞湯與聲線）
+    // 2. 檢測角色點擊（主畫面可抓起亂丟；輕點觸發黑雞湯與聲線）
     if (this.charGroup) {
       const hits = this.raycaster.intersectObject(this.charGroup, true);
       if (hits.length > 0) {
-        this.onCharClick();
+        if (this.mode === 'home' && !this.introPose) {
+          const t = this.toss;
+          t.dragging = true;
+          t.active = false;
+          t.moved = false;
+          t.settle = 0;
+          t.ptrId = e.pointerId;
+          t.startX = t.lastX = e.clientX;
+          t.startY = t.lastY = e.clientY;
+          t.lastT = performance.now();
+          t.vx = t.vy = t.vz = 0;
+        } else {
+          this.onCharClick();
+        }
       }
     }
+  }
+
+  _handlePointerMove(e) {
+    const t = this.toss;
+    if (!t.dragging || (t.ptrId !== null && e.pointerId !== t.ptrId)) return;
+    if (this.mode !== 'home') { t.dragging = false; return; }
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - t.lastT) / 1000);
+    const dx = e.clientX - t.lastX;
+    const dy = e.clientY - t.lastY;
+    if (!t.moved && Math.hypot(e.clientX - t.startX, e.clientY - t.startY) > 10) {
+      t.moved = true;
+    }
+    if (t.moved) {
+      const scaleX = 9.0 / Math.max(320, window.innerWidth);
+      const scaleZ = 6.5 / Math.max(480, window.innerHeight);
+      const nx = Math.max(-4.5, Math.min(4.5, this.charPos.x + dx * scaleX));
+      const nz = Math.max(-0.4, Math.min(3.4, this.charPos.z + dy * scaleZ));
+      t.vx = Math.max(-14, Math.min(14, (nx - this.charPos.x) / dt));
+      t.vz = Math.max(-12, Math.min(12, (nz - this.charPos.z) / dt));
+      this.charPos.x = nx;
+      this.charPos.z = nz;
+      t.y = Math.max(0.55, Math.min(2.6, 0.85 - (e.clientY - t.startY) * 0.006));
+    }
+    t.lastX = e.clientX;
+    t.lastY = e.clientY;
+    t.lastT = now;
+  }
+
+  _handlePointerUp(e) {
+    const t = this.toss;
+    if (!t.dragging || (t.ptrId !== null && e.pointerId !== t.ptrId)) return;
+    t.dragging = false;
+    t.ptrId = null;
+    if (!t.moved) {
+      t.y = 0; t.rx = 0; t.rz = 0;
+      this.onCharClick();
+      return;
+    }
+    const speed = Math.hypot(t.vx, t.vz);
+    t.active = true;
+    t.settle = 0;
+    t.vy = Math.min(10.5, 4.2 + speed * 0.45);
+    t.spinX = (t.vz >= 0 ? 1 : -1) * (4 + Math.random() * 4);
+    t.spinZ = (t.vx >= 0 ? -1 : 1) * (5 + Math.random() * 5);
+    this.onCharThrow();
   }
 
   resize() {
@@ -1359,11 +1479,20 @@ export class CleanroomScene {
   }
 
   dispose() {
-    this.disposed=true;
+    this.disposed = true;
     if (this.rafId) cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('pointermove', this._onPointerMove);
+    window.removeEventListener('pointerup', this._onPointerUp);
+    window.removeEventListener('pointercancel', this._onPointerUp);
     if (this.canvas) this.canvas.removeEventListener('pointerdown', this._onPointerDown);
     if (this.fallbackCanvas) this.fallbackCanvas.removeEventListener('pointerdown', this._onPointerDown);
+    for (const mesh of this._alarmMeshes.values()) {
+      this.scene?.remove(mesh);
+      mesh.material?.dispose();
+    }
+    this._alarmMeshes.clear();
+    this._alarmConeGeo?.dispose();
     if (this.renderer) this.renderer.dispose();
   }
 }

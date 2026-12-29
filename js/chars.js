@@ -303,6 +303,7 @@ export class WardrobeController {
     this.charInfoEl = document.getElementById('wardrobe-char-info');
     this.tabsEl = document.getElementById('wardrobe-tabs');
     this.gridEl = document.getElementById('wardrobe-grid');
+    this.randomBtn = document.getElementById('btn-wardrobe-random');
 
     this.activeTab = 'chars';
     this.yaw = 0.35;
@@ -340,6 +341,8 @@ export class WardrobeController {
       this.dragging = false;
     };
 
+    this._onRandomClick = () => this.randomizeOutfit();
+    if (this.randomBtn) this.randomBtn.addEventListener('click', this._onRandomClick);
     if (this.tabsEl) this.tabsEl.addEventListener('click', this._onTabClick);
     if (this.touchArea) {
       this.touchArea.addEventListener('pointerdown', this._onPtrDown);
@@ -359,6 +362,34 @@ export class WardrobeController {
     }
     this.renderCharBanner();
     this.renderGrid();
+  }
+
+  randomizeOutfit() {
+    this.clearPreview();
+    const s = getSave();
+    const suits = SUIT_COLORS.filter(u => s.unlockedSuits.includes(u.id));
+    if (suits.length > 0) {
+      s.selectedSuit = suits[Math.floor(Math.random() * suits.length)].id;
+    }
+    const nextAccs = {};
+    const slots = Object.keys(SLOT_LABELS);
+    slots.forEach(slot => {
+      const pool = ACCESSORIES.filter(a => a.slot === slot && s.unlockedAccs.includes(a.id));
+      if (pool.length > 0 && Math.random() < 0.85) {
+        nextAccs[slot] = pool[Math.floor(Math.random() * pool.length)].id;
+      }
+    });
+    s.equippedAccs = nextAccs;
+    persistSave();
+    audio.playSfx('item');
+    this.refreshSceneCharacter();
+    this.renderCharBanner();
+    this.renderGrid();
+    if (this.charInfoEl) {
+      const suitObj = SUIT_COLORS.find(u => u.id === s.selectedSuit) || SUIT_COLORS[0];
+      const count = Object.keys(nextAccs).length;
+      this.charInfoEl.innerHTML = `<strong>🎲 隨機搭配完成！</strong><br/><span>${suitObj.name} ＋ ${count} 件裝備</span>`;
+    }
   }
 
   clearPreview(){
@@ -401,20 +432,33 @@ export class WardrobeController {
     this.gridEl.innerHTML = '';
 
     if (this.activeTab === 'chars') {
-      [...CHARACTERS.slice(8),...CHARACTERS.slice(0,8)].forEach(c => {
+      const sortedChars = [...CHARACTERS].sort((a, b) => {
+        const sa = s.unlockedChars[a.id] || 0;
+        const sb = s.unlockedChars[b.id] || 0;
+        if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
+        if (sb !== sa) return sb - sa;
+        return 0;
+      });
+      sortedChars.forEach(c => {
         const stars = s.unlockedChars[c.id] || 0;
         const unlocked = stars > 0;
         const equipped = s.selectedChar === c.id;
         const skill = c.getSkillStats(stars || 1);
+        const badgeHtml = equipped
+          ? '<span class="own-pill equip">出勤中</span>'
+          : unlocked
+            ? '<span class="own-pill owned">已獲得</span>'
+            : '<span class="own-pill lock">🔒 未獲得</span>';
 
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
-        btn.dataset.person=c.id;
+        btn.dataset.person = c.id;
         btn.innerHTML = `
+          ${badgeHtml}
           <strong>${c.name}</strong>
           <span class="muted-text">${c.species}</span>
-          <span class="star-text">${unlocked ? renderStars(stars) : '預覽 · 池 A 解鎖'}</span>
+          <span class="star-text">${unlocked ? renderStars(stars) : '點擊預覽 · 池 A 解鎖'}</span>
           <small style="font-size:10px;color:#fde68a;line-height:1.25;">${skill.text}</small>
         `;
         btn.addEventListener('click', () => {
@@ -446,9 +490,10 @@ export class WardrobeController {
         btn.type = 'button';
         btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
         btn.innerHTML = `
+          <span class="own-pill ${equipped ? 'equip' : unlocked ? 'owned' : 'lock'}">${equipped ? '穿戴中' : unlocked ? '已獲得' : '🔒 未獲得'}</span>
           <span class="suit-swatch" style="background:${suit.hex};border-color:${suit.accent};"></span>
           <strong>${suit.name}</strong>
-          <span class="muted-text">${unlocked ? (equipped ? '穿戴中' : '純外觀') : (suit.honor?'🔒 全成就獎勵':'🔒 池A解鎖')}</span>
+          <span class="muted-text">${unlocked ? '點擊穿戴' : (suit.honor ? '全成就獎勵' : '池 A 解鎖')}</span>
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
@@ -466,25 +511,35 @@ export class WardrobeController {
       return;
     }
 
-    // 23 種配件（依部位混搭，再點一次可卸下）
+    // 39 種配件（依部位混搭，再點一次可卸下）
     ACCESSORIES.forEach(acc => {
       const unlocked = s.unlockedAccs.includes(acc.id);
       const equipped = s.equippedAccs[acc.slot] === acc.id;
+      const shortSource = acc.tier === 'EX'
+        ? (acc.honor ? '值班 50 次' : '夢境傳說')
+        : '池 B';
+      const hintText = acc.unlockHint || '池 B 解鎖';
 
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
-      btn.dataset.tier=acc.tier;btn.dataset.gear=acc.id;
+      btn.dataset.tier = acc.tier;
+      btn.dataset.gear = acc.id;
       btn.innerHTML = `
+        <span class="own-pill ${equipped ? 'equip' : unlocked ? 'owned' : 'lock'}">${equipped ? '已裝備' : unlocked ? '已獲得' : '🔒 未獲得'}</span>
         <span style="font-size:20px;">${acc.icon}</span>
         <strong><small class="tierMark">${acc.tier}</small> ${acc.name}</strong>
-        <span class="muted-text">${SLOT_LABELS[acc.slot] || acc.slot}｜${unlocked ? (equipped ? '已裝備' : '點擊穿戴') : '試戴'}</span>
+        <span class="muted-text">${SLOT_LABELS[acc.slot] || acc.slot}｜${unlocked ? (equipped ? '再點卸下' : '點擊穿戴') : `試戴 · ${shortSource}`}</span>
       `;
       btn.addEventListener('click', () => {
-        if(!unlocked){
-          this.preview=true;
-          this.scene.setCharacterMesh(buildCharacter3D({charId:s.selectedChar,suitId:s.selectedSuit,equippedAccs:{...s.equippedAccs,[acc.slot]:acc.id}}));
-          this.charInfoEl.textContent='試戴中  ·  '+acc.tier+' '+acc.name+(acc.honor?'　／　值班50次獎勵':'　／　池 B 解鎖');
+        if (!unlocked) {
+          this.preview = true;
+          this.scene.setCharacterMesh(buildCharacter3D({
+            charId: s.selectedChar,
+            suitId: s.selectedSuit,
+            equippedAccs: { ...s.equippedAccs, [acc.slot]: acc.id }
+          }));
+          this.charInfoEl.textContent = `試戴中 · ${acc.tier} ${acc.name}　／　${hintText}`;
           return;
         }
         this.clearPreview();
@@ -503,6 +558,7 @@ export class WardrobeController {
   }
 
   dispose() {
+    if (this.randomBtn) this.randomBtn.removeEventListener('click', this._onRandomClick);
     if (this.tabsEl) this.tabsEl.removeEventListener('click', this._onTabClick);
     if (this.touchArea) this.touchArea.removeEventListener('pointerdown', this._onPtrDown);
     window.removeEventListener('pointermove', this._onPtrMove);

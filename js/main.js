@@ -290,7 +290,7 @@ function startIdleMonitor() {
     lastHomeTick = ts;
 
     const onHome = !$('screen-home').classList.contains('hidden');
-    if (!$('boot6').hidden || !onHome || run || isAnyModalOpen() || (dream && dream.active)) {
+    if (($('welcome-gate') && !$('welcome-gate').hidden) || !$('boot6').hidden || !onHome || run || isAnyModalOpen() || (dream && dream.active)) {
       idleSeconds = 0;
       return;
     }
@@ -534,9 +534,9 @@ function openAlarmMinigame(alarmId) {
 }
 
 // Only the active linked alarm can advance a chain. Existing score and helper effects remain intact.
-function updateIncidentOutcome(alarmId,success,assisted=false){
+function updateIncidentOutcome(alarmId,success,assisted=false,shielded=false){
   if(!run||!alarmId)return false;
-  const outcome=resolveIncident(run.incident,alarmId,{success,assisted,elapsed:run.elapsed});
+  const outcome=resolveIncident(run.incident,alarmId,{success,assisted,shielded,elapsed:run.elapsed});
   if(!outcome.changed)return false;
   run.incident=outcome.state;
   if(outcome.bonus)run.score+=outcome.bonus;
@@ -547,7 +547,8 @@ function handleMinigameResult(alarmId, res) {
 
   // A stale/duplicate callback must not score or award a chain twice.
   if(!run.alarms.some(a=>a.id===alarmId))return;
-  const chainCompleted=updateIncidentOutcome(alarmId,!!res.success);
+  const shielded = !res.success && run.shields > 0;
+  const chainCompleted=updateIncidentOutcome(alarmId,!!res.success,false,shielded);
   if(res.success)run.solved=(run.solved||0)+1;else run.failed=(run.failed||0)+1;
   // 移除該筆 Alarm（無論成敗避免死循環）
   run.alarms = run.alarms.filter(a => a.id !== alarmId);
@@ -601,6 +602,17 @@ function handleMinigameResult(alarmId, res) {
   run.comboDecay = 0;
   audio.playSfx('fail');
 
+  if (res.eggType === 'wrong_door') {
+    run.avl = 0; run.paused = true; clearShift(); scene.setEmoFlash(true);
+    triggerAchievement('egg_wrong_door');
+    showEasterModal({
+      badge: 'WRONG CABINET DOOR',
+      title: '📋 開錯門了寫report囉！',
+      bodyHtml: '機櫃門標籤沒看清楚就一把拉開！<br/>警報瞬間大響，準備乖乖寫 8D Report 吧…',
+      actions: [{ label: '含淚看考績', primary: true, onClick: () => { scene.setEmoFlash(false); finishRun({ cleared: false, failReason: '開錯門了寫report囉' }); } }]
+    });
+    return;
+  }
   if(['ipa','screw'].includes(res.eggType)){
     const ipa=res.eggType==='ipa',title=ipa?'ISEP HL 空氣逸散超標':'大力出奇蹟';
     run.avl=0;run.paused=true;clearShift();scene.setEmoFlash(true);
@@ -1304,11 +1316,17 @@ function finishRun({ cleared, failReason = '' }) {
     if (finalScore > s.stats.bestEndlessScore) s.stats.bestEndlessScore = finalScore;
     if (elapsedSec > s.stats.bestEndlessTime) s.stats.bestEndlessTime = elapsedSec;
   } else {
-    if(cleared){s.stats.clears++;s.stats.bestClearedScore=Math.max(s.stats.bestClearedScore||0,finalScore)}
+    if (cleared) {
+      s.stats.clears += 1;
+      s.stats.bestClearedScore = Math.max(s.stats.bestClearedScore || 0, finalScore);
+    }
     if (finalScore > s.stats.bestStdScore) {
       s.stats.bestStdScore = finalScore;
-      s.stats.bestStdGrade = gradeObj.grade;
     }
+    // 最高考績獨立以通關最高分計算，避免高分翻車將歷史最佳考績覆寫成 I
+    s.stats.bestStdGrade = s.stats.bestClearedScore > 0
+      ? evaluateGrade(s.stats.bestClearedScore, true).grade
+      : 'I';
   }
   persistSave();
   const newlyUnlocked = checkProgressAchievements();
@@ -1798,6 +1816,12 @@ function bootstrap() {
       showSpeech(pickRandom(def.quotes));
       notifyAchievements(checkProgressAchievements());
     },
+    onCharThrow: () => {
+      const { def } = getActiveCharSpec();
+      audio.playVoice(def.voiceType);
+      audio.playSfx('kick');
+      showSpeech(pickRandom(['哇啊啊別亂丟我！', '我在無塵室飛起來了！', '放我下來！還要值班啦！', '救命喔～OHT 都沒我飛得高！']), 2000);
+    },
     onAlarmClick: (alarmId) => openAlarmMinigame(alarmId)
   });
 
@@ -1830,9 +1854,9 @@ function bootstrap() {
 
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
-  bindUIEvents();setupShift();setupTraining();startLoading();
+  bindUIEvents();setupShift();setupTraining();
   refreshHomeUI();
-  audio.playTrack('lobby');
+  setupWelcomeGate();
   startIdleMonitor();
   setInterval(checkHonorCelebration, 700);
 
@@ -1901,6 +1925,24 @@ function setupTraining(){
  }
  $('training').onclick=()=>{note.textContent='不限時、不計分、不觸發事故彩蛋。每關通過後自動存檔。';refresh();panel.classList.remove('hidden')};
  $('endPractice').onclick=()=>{minigames.forceAbort();panel.classList.remove('hidden')}
+}
+function setupWelcomeGate(){
+  const gate = $('welcome-gate');
+  if (!gate) { $('boot6').hidden = false; startLoading(); audio.playTrack('lobby'); return; }
+  const enter = (mute) => {
+    const s = getSave();
+    s.muted = mute;
+    persistSave();
+    audio.setMuted(mute);
+    audio._handleFirstGesture?.();
+    if (!mute) audio.playSfx('click');
+    gate.hidden = true;
+    $('boot6').hidden = false;
+    audio.playTrack('lobby');
+    startLoading();
+  };
+  $('btn-welcome-enter').onclick = () => enter(false);
+  $('btn-welcome-mute').onclick = () => enter(true);
 }
 function startLoading(){
  const el=$('boot6'),bar=$('bootBar'),message=$('bootText');let ended=false;

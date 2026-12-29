@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.66';
+export const APP_VERSION = 'v0.67';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -306,44 +306,59 @@ export const SUIT_COLORS = [
   { id: 'suit_black',  name: '闇影黑', hex: '#334155', accent: '#f59e0b', defaultUnlocked: false }
 ];
 
-/* ==================== 23 種外觀配件（純外觀，分部位自由混搭） ==================== */
+/* ==================== 39 種外觀配件（35 款池 B + 4 款 EX 限定） ==================== */
+const TIER_ORDER = ['EX', 'UR', 'SR', 'R', 'N'];
+
 export const ACCESSORIES = [
-  {id:'acc_dream_moon',name:'夢境月輪',slot:'head',icon:'🌙',tier:'EX'},
-  {id:'acc_dream_ghost',name:'幽靈晶圓',slot:'hand',icon:'👻',tier:'EX'},
-  {id:'acc_dream_star',name:'異界星徽',slot:'chest',icon:'🌌',tier:'EX'},
-  {id: 'acc_gold_honor', name: '閃亮亮金色工牌', slot: 'chest', icon: '✨', tier: 'EX', honor: true},
-  // 指定必備 3 種
-  { id: 'acc_snorlax_hood', name: '卡比獸風格連帽', slot: 'head',  icon: '🧢', required: true },
-  { id: 'acc_duty_phone',   name: '值班機',         slot: 'waist', icon: '📱', required: true },
-  { id: 'acc_wafer_12',     name: '12吋反光晶圓',   slot: 'hand',  icon: '💿', required: true },
-  // 科技業／Fab 配備 20 種
-  { id: 'acc_guaiguai_bag', name: '綠色乖乖背包',       slot: 'back',  icon: '🎒' },
-  { id: 'acc_laser_goggle', name: '雷射防護目鏡',       slot: 'face',  icon: '🥽' },
-  { id: 'acc_led_headlamp', name: '無塵室 LED 頭燈',    slot: 'head',  icon: '🔦' },
-  { id: 'acc_radio_set',    name: '雙天線無線電＋耳麥', slot: 'head',  icon: '📻' },
-  { id: 'acc_dual_badge',   name: '識別證雙卡套',       slot: 'chest', icon: '🪪' },
-  { id: 'acc_esd_strap',    name: '防靜電捲線手環',     slot: 'hand',  icon: '⌚' },
-  { id: 'acc_mini_foup',    name: '迷你 FOUP 背包',     slot: 'back',  icon: '📦' },
-  { id: 'acc_reticle_pod',  name: '光罩提箱（Pod）',    slot: 'hand',  icon: '💼' },
-  { id: 'acc_loto_lock',    name: 'LOTO 紅鎖掛牌',      slot: 'chest', icon: '🔒' },
-  { id: 'acc_clean_note',   name: '無塵紙筆記本＋筆',   slot: 'hand',  icon: '📓' },
-  { id: 'acc_barcode_gun',  name: '手持條碼掃描槍',     slot: 'hand',  icon: '🔫' },
-  { id: 'acc_tool_belt',    name: '工具腰帶',           slot: 'waist', icon: '🧰' },
-  { id: 'acc_earmuffs',     name: '抗噪工程耳罩',       slot: 'head',  icon: '🎧' },
-  { id: 'acc_respirator',   name: '防毒半面罩',         slot: 'face',  icon: '😷' },
-  { id: 'acc_talisman',     name: '「機台乖乖」黃符',   slot: 'head',  icon: '🧧' },
-  { id: 'acc_tumbler',      name: '超大容量冰霸杯',     slot: 'hand',  icon: '🥤' },
-  { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑️' },
-  { id: 'acc_stool',        name: '折疊小板凳',         slot: 'back',  icon: '🪑' },
-  { id: 'acc_tablet_arm',   name: '無塵平板臂夾',       slot: 'hand',  icon: '📟' },
-  { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡' },
- ...[
- ['bear','奶茶熊吊飾','waist','🐻','N'],['coffee','早班咖啡','hand','☕','N'],['kit','急修手提箱','hand','🧰','N'],
- ['sprout','新芽小帽','head','🌱','R'],['round','金框圓眼鏡','face','👓','R'],['flower','櫻花胸針','chest','🌸','R'],
- ['bunny','草莓兔耳帽','head','🐰','SR'],['rocket','雙推進背包','back','🚀','SR'],['crown','金晶皇冠','head','👑','SR'],
- ['halo','星河光環','head','✨','UR'],['wings','極光羽翼','back','🪽','UR'],['orbit','星軌晶圓','hand','🪐','UR']
- ].map(([key,name,slot,icon,tier])=>({id:'acc_'+key,name,slot,icon,tier}))
-].map((a,i)=>({...a,tier:a.tier||(a.required||i===19?'SR':[3,4,6,9,10,15,17].includes(i)?'R':'N')})).sort((a,b)=>['UR','SR','R','N'].indexOf(a.tier)-['UR','SR','R','N'].indexOf(b.tier));
+  // EX 限定（不進扭蛋池）
+  { id: 'acc_dream_moon',   name: '夢境月輪',         slot: 'head',  icon: '🌙', tier: 'EX', unlockHint: '夢境傳說：左牆管制門附近觸發' },
+  { id: 'acc_dream_ghost',  name: '幽靈晶圓',         slot: 'hand',  icon: '👻', tier: 'EX', unlockHint: '夢境傳說：OHT 軌道下方觸發' },
+  { id: 'acc_dream_star',   name: '異界星徽',         slot: 'chest', icon: '🌌', tier: 'EX', unlockHint: '夢境傳說：二號機右側偷懶角落觸發' },
+  { id: 'acc_gold_honor',   name: '閃亮亮金色工牌',   slot: 'chest', icon: '✨', tier: 'EX', honor: true, unlockHint: '榮譽獎勵：累計值班 50 次於成就頁領取' },
+
+  // 指定必備 3 種（SR）
+  { id: 'acc_snorlax_hood', name: '卡比獸風格連帽',   slot: 'head',  icon: '🧢', tier: 'SR', required: true },
+  { id: 'acc_duty_phone',   name: '值班機',           slot: 'waist', icon: '📱', tier: 'SR', required: true },
+  { id: 'acc_wafer_12',     name: '12吋反光晶圓',     slot: 'hand',  icon: '💿', tier: 'SR', required: true },
+
+  // 科技業／Fab 配備 20 種（還原原本預期的 N / R / SR 分級）
+  { id: 'acc_guaiguai_bag', name: '綠色乖乖背包',       slot: 'back',  icon: '🎒', tier: 'R' },
+  { id: 'acc_laser_goggle', name: '雷射防護目鏡',       slot: 'face',  icon: '🥽', tier: 'R' },
+  { id: 'acc_led_headlamp', name: '無塵室 LED 頭燈',    slot: 'head',  icon: '🔦', tier: 'N' },
+  { id: 'acc_radio_set',    name: '雙天線無線電＋耳麥', slot: 'head',  icon: '📻', tier: 'R' },
+  { id: 'acc_dual_badge',   name: '識別證雙卡套',       slot: 'chest', icon: '🪪', tier: 'N' },
+  { id: 'acc_esd_strap',    name: '防靜電捲線手環',     slot: 'hand',  icon: '⌚', tier: 'N' },
+  { id: 'acc_mini_foup',    name: '迷你 FOUP 背包',     slot: 'back',  icon: '📦', tier: 'R' },
+  { id: 'acc_reticle_pod',  name: '光罩提箱（Pod）',    slot: 'hand',  icon: '💼', tier: 'R' },
+  { id: 'acc_loto_lock',    name: 'LOTO 紅鎖掛牌',      slot: 'chest', icon: '🔒', tier: 'N' },
+  { id: 'acc_clean_note',   name: '無塵紙筆記本＋筆',   slot: 'hand',  icon: '📓', tier: 'N' },
+  { id: 'acc_barcode_gun',  name: '手持條碼掃描槍',     slot: 'hand',  icon: '🔫', tier: 'N' },
+  { id: 'acc_tool_belt',    name: '工具腰帶',           slot: 'waist', icon: '🧰', tier: 'N' },
+  { id: 'acc_earmuffs',     name: '抗噪工程耳罩',       slot: 'head',  icon: '🎧', tier: 'R' },
+  { id: 'acc_respirator',   name: '防毒半面罩',         slot: 'face',  icon: '😷', tier: 'N' },
+  { id: 'acc_talisman',     name: '「機台乖乖」黃符',   slot: 'head',  icon: '🧧', tier: 'R' },
+  { id: 'acc_tumbler',      name: '超大容量冰霸杯',     slot: 'hand',  icon: '🥤', tier: 'N' },
+  { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑️', tier: 'SR' },
+  { id: 'acc_stool',        name: '折疊小板凳',         slot: 'back',  icon: '🪑', tier: 'N' },
+  { id: 'acc_tablet_arm',   name: '無塵平板臂夾',       slot: 'hand',  icon: '📟', tier: 'N' },
+  { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡', tier: 'N' },
+
+  // 擴充造型 12 種
+  ...[
+    ['bear',   '奶茶熊吊飾', 'waist', '🐻', 'N'],
+    ['coffee', '早班咖啡',   'hand',  '☕', 'N'],
+    ['kit',    '急修手提箱', 'hand',  '🧰', 'N'],
+    ['sprout', '新芽小帽',   'head',  '🌱', 'R'],
+    ['round',  '金框圓眼鏡', 'face',  '👓', 'R'],
+    ['flower', '櫻花胸針',   'chest', '🌸', 'R'],
+    ['bunny',  '草莓兔耳帽', 'head',  '🐰', 'SR'],
+    ['rocket', '雙推進背包', 'back',  '🚀', 'SR'],
+    ['crown',  '金晶皇冠',   'head',  '👑', 'SR'],
+    ['halo',   '星河光環',   'head',  '✨', 'UR'],
+    ['wings',  '極光羽翼',   'back',  '🪽', 'UR'],
+    ['orbit',  '星軌晶圓',   'hand',  '🪐', 'UR']
+  ].map(([key, name, slot, icon, tier]) => ({ id: 'acc_' + key, name, slot, icon, tier }))
+].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
 
 export const SLOT_LABELS = {
   head: '頭部',
@@ -433,12 +448,15 @@ export const MINIGAMES = [
   {id:'power',name:'Power Cycle',alarmLabel:'電源重啟',time:7},
   {id:'hold',name:'Hold 住 Issue Lot',alarmLabel:'異常批次',time:10},
   {id:'zone',name:'圍暫存區',alarmLabel:'物料未隔離',time:9},
-  {id:'brake',name:'維持好 6S',alarmLabel:'工具箱滑動',time:7}
+  {id:'brake',name:'維持好 6S',alarmLabel:'工具箱滑動',time:7},
+  {id:'wafer_mark',name:'晶圓定位 Mark 對準',alarmLabel:'Mark 角度偏移',time:8},
+  {id:'cabinet_door',name:'開對機櫃門',alarmLabel:'機櫃門檢修',time:6},
+  {id:'solder_ball',name:'手捏錫球',alarmLabel:'錫球塑形異常',time:9}
 ];
 
 /* ==================== 22 項分級成就（隱藏成就皆附小提示） ==================== */
 export const ACHIEVEMENTS = [
- {id:'rookie_all',name:'完成所有新人任務',tier:'入門',reward:200,desc:'完成新人認證的全部 26 關。'},
+ {id:'rookie_all',name:'完成所有新人任務',tier:'入門',reward:200,desc:'完成新人認證的全部 29 關。'},
   // 入門級 (30~50 幣)
   { id: 'play_1',    name: '初次刷卡進場',   tier: '入門', reward: 30,  hidden: false, desc: '累計完成或挑戰 1 場值班' },
   { id: 'play_5',    name: '漸入佳境',       tier: '入門', reward: 40,  hidden: false, desc: '累計遊玩 5 場值班' },
@@ -471,7 +489,8 @@ export const ACHIEVEMENTS = [
  {id:'egg_gate',name:'門禁違規',tier:'彩蛋',hidden:true,reward:160,desc:'開啟管制門，直接被送出夢境。',hint:'夢境左牆有一道刷卡門。'},
  {id:'egg_corner',name:'這是學長偷懶會躲的地方',tier:'彩蛋',hidden:true,reward:160,desc:'找到機台旁的隱密角落。',hint:'夢裡二號機的右側，有人留了杯咖啡。'},
  {id:'egg_claw',name:'可以把我夾出FAB嗎',tier:'彩蛋',hidden:true,reward:200,desc:'被 OHT 夾出夢境。',hint:'等天車下降時站在發亮的圓圈裡，多試幾次。'},
- {id:'egg_cert',name:'值班認證通過',tier:'彩蛋',hidden:true,reward:180,desc:'完成全部新人任務，領取值班證。',hint:'新人訓練手冊還有空格嗎？'}
+ {id:'egg_cert',name:'值班認證通過',tier:'彩蛋',hidden:true,reward:180,desc:'完成全部新人任務，領取值班證。',hint:'新人訓練手冊還有空格嗎？'},
+ {id:'egg_wrong_door',name:'開錯門了寫report囉',tier:'彩蛋',hidden:true,reward:160,desc:'在開對機櫃門關卡開錯門，現場準備寫報告。',hint:'三扇機櫃門長得很像，開錯一扇會發生什麼事？'}
 ];
 
 /* ==================== 干擾彈窗名單 ==================== */
@@ -494,6 +513,7 @@ export const STUDIO_POSES = [
 
 /* ==================== v2.0.0 更新日誌 ==================== */
 export const CHANGELOG_V2 = [
+ {title:'v0.67 值班大升級',items:['新增開場遊戲簡介、免責聲明與開啟聲音入口；主畫面夥伴可抓起來亂丟互動。','換裝室角色改依已解鎖與星等排序、強化已獲得／未獲得視覺對比，並新增「隨機搭配」按鈕。','新增 3 款小遊戲：晶圓定位 Mark 對準、開對機櫃門（含開錯門彩蛋）、手捏錫球拼圖；HOLD LOT 掉落略為加速；新人光環可保住連鎖事故。']},
  {title:'v0.66 短存檔碼',items:['繼承碼採無損壓縮，保留既有存檔及歷史紀錄，支援匯入舊版長存檔碼。']},
  {title:'v0.65 今天又出事了',items:['新增三種連鎖事故，每次值班最多一次。沿用現有 Alarm 小遊戲，完成三階段獲得分數獎勵；保留原本值班、音樂及存檔。']},
  {title:'v0.64 值班命運',items:['新增值班輪盤、值班日記、夢境傳說限定裝飾。開場動畫改為載入完成後播放。']},
