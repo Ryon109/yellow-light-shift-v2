@@ -1,5 +1,8 @@
+import {lockFortune,claimHappyFortune,releaseFortune} from './shift-fate.js';
+import {initBlindbox, refreshBlindboxBadge} from './blindbox.js';
+import {awardShiftTicket} from './blindbox-state.js';
 import {initLanguage, tr} from './i18n.js';
-import {ensureDailyState, trackDailyProgress, hasClaimableDaily, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, rollEndlessBuffChoices} from './daily-shop.js';
+import {ensureDailyState, trackDailyProgress, hasClaimableDaily, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, ENDLESS_BUFFS, rollEndlessBuffChoices} from './daily-shop.js';
 import {rollMutation, rollOhtMysteryBox, rollCameo, rollTemptation, rollFinal15, rollScratchPrizes} from './chaos-events.js';
 import {planIncident,restoreIncident,nextIncidentStage,activateIncident,resolveIncident,incidentInfo,incidentDiary} from './incident-chain.js';
 import {rollShift, showWheel, showDiary, recordDiary, SHIFT_EVENTS, HAPPY_COINS, showHappy, initMarquee} from './shift-events.js';
@@ -197,6 +200,7 @@ function isAnyModalOpen() {
 /* ==================== 5. 主畫面 UI 與發呆入夢監測 ==================== */
 function refreshHomeUI() {
   refreshResume();
+  refreshBlindboxBadge();
   const s = getSave();
   const { def, stars, skill } = getActiveCharSpec();
   audio.setVolumes(s.musicVolume, s.effectsVolume);
@@ -323,8 +327,11 @@ function beginShift(mode){
  introRunning=true;resetHomeIdle();$('screen-home').classList.add('hidden');$('modal-result').classList.add('hidden');
  const s = getSave();
  const safeRoll = Boolean(s.nextShiftBuffs?.charm);
- const event=rollShift(Math.random(), safeRoll);
- showWheel(event,()=>{introRunning=false;startGame(mode,null,event.id);});
+ const f=lockFortune(s,()=>rollShift(Math.random(), safeRoll));
+ // Fortune is saved before the wheel animates, so closing/reloading cannot reroll it.
+ persistSave();
+ const event=SHIFT_EVENTS.find(e=>e.id===f.eventId)||SHIFT_EVENTS[0];
+ showWheel(event,()=>{introRunning=false;startGame(mode,null,event.id);},{locked:f.locked,afterHappy:f.afterHappy});
 }
 function startGame(mode = selectedMode, saved=null, eventId="normal") {
   resetHomeIdle();
@@ -362,6 +369,7 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
     shiftSnacks: { coffee: false, guaiguai: false, charm: false },
     endlessShiftIdx: 0,
     nextBuffAt: 60,
+    pendingBuffIds: null,
     buffs: { extraSec: 0, dropBonus: 0, drainMult: 1, scoreMult: 1, perfectBonus: 0, comboBonus: 0 },
     guaiguaiRevived: false,
     powerDipTimer: 0,
@@ -407,7 +415,12 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
     }
   }
   if(!saved&&eventId==='early'){for(const item of HELPER_ITEMS)if(item.id!=='cs_support')run.items[item.id]+=1;run.freeCS=1;run.items.cs_support+=1;}
-  if(!saved&&eventId==='happy'){const lucky=run;run=null;const save=getSave();save.shift=null;save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;}
+  if(!saved&&eventId==='happy'){
+    const lucky=run;run=null;const save=getSave();save.shift=null;
+    if(!claimHappyFortune(save)){abortRunToHome();showToast('這班幸福日已領取，請完成值班再轉輪盤。');return}
+    save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});
+    save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;
+  }
   checkpoint();
   $('screen-home').classList.add('hidden');
   $('modal-result').classList.add('hidden');
@@ -436,6 +449,7 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
   showToast((saved ? '已接續上次值班' : `${evDef.icon} ${evDef.name}`) + snackTag, 2400);
   if (runRafId) cancelAnimationFrame(runRafId);
   runRafId = requestAnimationFrame(tickGame);
+  if(saved&&run.mode==='endless'&&Array.isArray(run.pendingBuffIds)&&run.pendingBuffIds.length)openEndlessBuffModal();
 }
 
 function updateSkill(){
@@ -688,10 +702,12 @@ function openAlarmMinigame(alarmId) {
   if (!alarm) return;
 
   audio.playSfx('click');
+  // Mutation rolls belong to the alarm, not to each opening of its panel.
+  if(!Object.hasOwn(alarm,'mutation')){alarm.mutation=rollMutation(run.elapsed);checkpoint();}
   minigames.start({
     gameId: alarm.gameId, station:1+alarm.anchorIndex%2,
     difficulty: getDifficultyLevel()+(run.eventId==='smelly'?1.5:0),
-    skill: { ...run.skill, extraMgSec: (Number(run.skill.extraMgSec) || 0) + (run.shiftSnacks?.coffee ? 1.0 : 0) + (run.buffs?.extraSec || 0) }, protect: run.shields > 0, mutation: rollMutation(run.elapsed),
+    skill: { ...run.skill, extraMgSec: (Number(run.skill.extraMgSec) || 0) + (run.shiftSnacks?.coffee ? 1.0 : 0) + (run.buffs?.extraSec || 0) }, protect: run.shields > 0, mutation: alarm.mutation,
     onComplete: (res) => handleMinigameResult(alarm.id, res)
   });
 }
@@ -1167,9 +1183,8 @@ function useHelperItem(itemId) {
         const chainCompleted=updateIncidentOutcome(removedAlarm?.id,true,true);
         scene.setActiveAlarms(run.alarms);
         renderAlarmDock();
-        run.combo += 1;
-        run.maxCombo = Math.max(run.maxCombo, run.combo);
-        run.comboDecay = 1.0;
+        // MAE preserves existing combo, does not create a new combo step.
+        if(run.combo>0)run.comboDecay = 1.0;
         run.score += 380;
         audio.playSfx('item');
         if (run.skill.maeHeal) run.avl = Math.min(100, run.avl + run.skill.maeHeal);
@@ -1232,7 +1247,7 @@ function useHelperItem(itemId) {
       scene.setActiveAlarms(run.alarms);
       renderAlarmDock();
       run.avl = Math.min(100, run.avl + 18);
-      run.score += removed * 500 + 300;
+      if(removed>0)run.score += removed * 500 + 300;
       audio.playSfx('acheng');
       scene.spawnSparks(0, 2.0, -1.6, 26, 0x38bdf8);
       showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`🛠️ 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
@@ -1572,6 +1587,8 @@ function finishRun({ cleared, failReason = '' }) {
   }
   if (!isEndless && cleared) trackDailyProgress(s, 'clear', 1);
   if (isEndless) trackDailyProgress(s, 'endless', elapsedSec);
+  const earnedBlindbox = awardShiftTicket(s,{cleared,isEndless,elapsedSec});
+  releaseFortune(s,{cleared,isEndless,elapsedSec,solved:finishedRun.solved});
   persistSave();
   const newlyUnlocked = checkProgressAchievements();
 
@@ -1603,6 +1620,10 @@ function finishRun({ cleared, failReason = '' }) {
     <div class="stat-cell"><span>獲得扭蛋幣</span><strong>${isEndless && finishedRun.eventId!=='happy' ? '0（無盡模式）' : `+${earnedCoins} 🪙`}</strong></div>
   `;
 
+  if(earnedBlindbox){
+    const cell=document.createElement('div');cell.className='stat-cell';
+    cell.innerHTML='<span>盲盒配送券</span><strong>+1 📦</strong>';statsEl.append(cell);
+  }
   if(incidentRecord){
     const cell=document.createElement('div');cell.className='stat-cell';
     const label=document.createElement('span');label.textContent=incidentRecord.incidentTitle;
@@ -2117,6 +2138,7 @@ function bootstrap() {
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
   bindUIEvents();setupShift();setupTraining();
+  initBlindbox({onChange:refreshHomeUI});
   refreshHomeUI();
   setupWelcomeGate();
   startIdleMonitor();
@@ -2410,7 +2432,10 @@ function renderShopModal() {
 
 function openEndlessBuffModal() {
   if (!run || !run.active) return;
-  run.paused = true;
+  // A pending selection is persisted before pausing, with concrete option IDs.
+  const existing=Array.isArray(run.pendingBuffIds)?run.pendingBuffIds.map(id=>ENDLESS_BUFFS.find(b=>b.id===id)).filter(Boolean):[];
+  const choices=existing.length===3?existing:rollEndlessBuffChoices(3);
+  run.pendingBuffIds=choices.map(b=>b.id);checkpoint();run.paused = true;
   const shiftIdx = run.endlessShiftIdx || 1;
   const shiftName = ENDLESS_SHIFT_NAMES[Math.min(ENDLESS_SHIFT_NAMES.length - 1, shiftIdx)];
   $('buff-shift-badge').textContent = `無盡換班 · 進入${shiftName}`;
@@ -2418,13 +2443,14 @@ function openEndlessBuffModal() {
 
   const wrap = $('buff-choices');
   wrap.innerHTML = '';
-  const choices = rollEndlessBuffChoices(3);
   choices.forEach(b => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'buff-card';
     btn.innerHTML = `<span class="buff-icon">${b.icon}</span><div><strong>${b.name}</strong><small>${b.desc}</small></div>`;
     btn.onclick = () => {
+      if(!run?.pendingBuffIds?.includes(b.id))return;
+      run.pendingBuffIds=null;
       applyEndlessBuff(b);
       $('modal-endless-buff').classList.add('hidden');
       if (run) {

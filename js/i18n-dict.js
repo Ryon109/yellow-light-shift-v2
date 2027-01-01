@@ -1,4 +1,21 @@
 export const EN = {
+  "本班命運已鎖定，完成值班後可再轉": "Fortune locked for this shift. Finish a shift to spin again.",
+  "本班已鎖定": "Fortune locked for this shift",
+  "幸福日獎勵已領取，完成值班後再轉": "Happiness bonus claimed; finish a shift to spin again",
+  "這班幸福日已領取，請完成值班再轉輪盤。": "Happiness bonus claimed. Finish a shift before spinning again.",
+  "職場小劇場與輪盤防刷": "Workplace diorama and wheel protection",
+  "新增公仔動作及第一彈齊套微縮場景。": "Animated figures and a Series 01 complete-set diorama.",
+
+  "厭世職場系列": "Workplace burnout series",
+  "工位盲盒": "Office boxes",
+  "工位與盲盒": "Workstation and blind boxes",
+  "厭世職場盲盒": "Workplace blind boxes",
+  "OHT 配送": "OHT delivery",
+  "我的工位": "My workstation",
+  "盲盒配送券": "Collectible delivery ticket",
+  "白光商務辦公室工位展示櫃；首張領取券免費，完成標準班或無盡班滿 90 秒再獲得一張。盲盒僅為收藏，無付費、無能力加成。":"White-light office shelf. First ticket free; one earned per cleared standard shift or endless run lasting 90 seconds. Cosmetic only, no purchases or gameplay bonuses.",
+  "新增 OHT 盲盒配送、撕封條、瞇牌與 8+1 款公仔收藏。":"OHT delivery, tear the seal, silhouette peek and 8+1 collectible figures.",
+
   "短存檔碼": "Compact save code",
   "正在壓縮存檔碼…": "Compressing save code…",
   "存檔碼長度：": "Save code length: ",

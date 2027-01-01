@@ -9,20 +9,22 @@ export const SHIFT_EVENTS=[
 ];
 export const HAPPY_COINS=2*GAME_RULES.GACHA_FIVE_COST;
 export function rollShift(r=Math.random(),safeMode=false){
- const pool=safeMode?SHIFT_EVENTS.filter(e=>!e.negative):SHIFT_EVENTS;
+ // Keep Happiness Day at exactly 3%, even when the charm excludes negative events.
+ if(r>=.97)return SHIFT_EVENTS.find(e=>e.id==='happy');
+ const pool=SHIFT_EVENTS.filter(e=>e.id!=='happy'&&(!safeMode||!e.negative));
  const total=pool.reduce((s,e)=>s+e.rate,0);
- let n=r*total;
+ let n=(r/.97)*total;
  return pool.find(e=>(n-=e.rate)<0)||pool.at(-1);
 }
 function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function overlay(title){const root=element('div','modal-backdrop shift-overlay'),panel=element('section','shift-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.append(element('h2','',title));root.append(panel);document.body.append(root);return {root,panel}}
-export function showWheel(event,done){
+export function showWheel(event,done,{locked=false,afterHappy=false}={}){
  const {root,panel}=overlay('值班命運輪盤');const wheel=element('div','shift-wheel'),pointer=element('div','shift-pointer','▼');
  let angle=0;const colors=['#76bca0','#f0bd64','#ba86b9','#ec8585','#8bc5e1','#ffdf75'];const stops=[];
  SHIFT_EVENTS.forEach((e,i)=>{const end=angle+e.rate*3.6;stops.push(`${colors[i]} ${angle}deg ${end}deg`);const l=element('span','wheel-label',e.icon);l.style.setProperty('--angle',`${(angle+end)/2}deg`);wheel.append(l);angle=end});wheel.style.background=`conic-gradient(${stops.join(',')})`;
- const wrap=element('div','wheel-wrap');wrap.append(pointer,wheel);panel.append(wrap);const status=element('div','shift-status','命運轉動中…');panel.append(status);const legend=element('div','shift-legend');SHIFT_EVENTS.forEach(e=>legend.append(element('span','',`${e.icon} ${e.name} ${e.rate}%`)));panel.append(legend);
+ const wrap=element('div','wheel-wrap');wrap.append(pointer,wheel);panel.append(wrap);const status=element('div','shift-status',locked?'本班命運已鎖定，完成值班後可再轉':'命運轉動中…');panel.append(status);const legend=element('div','shift-legend');SHIFT_EVENTS.forEach(e=>legend.append(element('span','',`${e.icon} ${e.name} ${e.rate}%`)));panel.append(legend);
  const button=element('button','shift-btn','開始值班');button.disabled=true;panel.append(button);let finished=false;const i=SHIFT_EVENTS.indexOf(event),mid=SHIFT_EVENTS.slice(0,i).reduce((s,e)=>s+e.rate*3.6,0)+event.rate*1.8;requestAnimationFrame(()=>requestAnimationFrame(()=>wheel.style.transform=`rotate(${1800-mid}deg)`));
- setTimeout(()=>{status.textContent=`${event.icon} ${event.name}｜${event.desc}`;button.textContent=event.id==='happy'?'領取獎勵':'開始值班';button.disabled=false;if(event.id==='happy')panel.classList.add('shift-happy')},2500);
+ setTimeout(()=>{status.textContent=`${event.icon} ${event.name}｜${event.desc}`+(locked?' · 本班已鎖定':'')+(afterHappy?'（幸福日獎勵已領取，完成值班後再轉）':'');button.textContent=event.id==='happy'?'領取獎勵':'開始值班';button.disabled=false;if(event.id==='happy')panel.classList.add('shift-happy')},2500);
  button.onclick=()=>{if(finished)return;finished=true;root.remove();done()};
 }
 export function showHappy(done){const {root,panel}=overlay('🌈 賀喜！今天不用值班啦！');panel.classList.add('shift-happy');panel.append(element('div','happy-coins',`🪙 +${HAPPY_COINS}`),element('p','','十連抽扭蛋幣'),element('p','','今天最大的貢獻，就是沒有進 FAB。'));const b=element('button','shift-btn','返回主畫面');panel.append(b);b.onclick=()=>{root.remove();done?.()}}

@@ -111,7 +111,7 @@ export class MinigameManager {
       addCleanup: (fn) => { this.cleanups.push(fn); },
       setTimeout: (fn, ms) => this._setTimeout(fn, ms),
       penalize: (sec = 0.6) => {
-        if(!practice)this.remainingTime = Math.max(0.05, this.remainingTime - sec);
+        if(!practice){this.remainingTime=Math.max(0,this.remainingTime-sec);if(this.remainingTime<=0){this._finish({success:false,reason:'逾時未排除 Alarm'});return;}}
         audio.playSfx('fail');
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.stageEl.animate([{translate:'-5px'},{translate:'5px'},{translate:'-3px'},{translate:'0px'}],190);
         this.stageEl.style.borderColor = '#ef4444';

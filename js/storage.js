@@ -1,3 +1,5 @@
+import {sanitizeShiftFate} from './shift-fate.js';
+import {sanitizeBlindbox} from './blindbox-state.js';
 import {encodeSave,decodeSave} from './save-codec.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — safeStorage、存檔管理、舊版遷移預留與繼承碼
@@ -57,6 +59,8 @@ export function createDefaultSave() {
     unlockedSuits: ['suit_white'],
     unlockedAccs: [],
     training: [], shift:null,
+    blindbox: sanitizeBlindbox(null),
+    shiftFate: null,
     daily: null,
     shopUpgrades: { shoes: 0, headset: 0, pm: 0 },
     nextShiftBuffs: { coffee: false, guaiguai: false, charm: false },
@@ -113,6 +117,8 @@ function sanitizeSave(parsed) {
     unlockedChars: { rookie: 1, ...(parsed.unlockedChars || {}) },
     unlockedSuits: Array.from(new Set(['suit_white', ...(Array.isArray(parsed.unlockedSuits) ? parsed.unlockedSuits : [])])),
     unlockedAccs: Array.from(new Set(Array.isArray(parsed.unlockedAccs) ? parsed.unlockedAccs : [])),
+    blindbox: sanitizeBlindbox(parsed.blindbox),
+    shiftFate: sanitizeShiftFate(parsed.shiftFate,parsed.shift,parsed.shiftDiary),
     daily: parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : null,
     shopUpgrades: { shoes: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.shoes) || 0))), headset: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.headset) || 0))), pm: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.pm) || 0))) },
     nextShiftBuffs: { coffee: Boolean(parsed.nextShiftBuffs?.coffee), guaiguai: Boolean(parsed.nextShiftBuffs?.guaiguai), charm: Boolean(parsed.nextShiftBuffs?.charm) },
