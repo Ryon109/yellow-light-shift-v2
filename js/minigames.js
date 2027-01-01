@@ -465,7 +465,7 @@ const BUILDERS = {
       });
 
       g.fillStyle = ok ? '#86efac' : '#fde68a';
-      g.font = 'bold 11px monospace';
+      g.font = 'bold 11px FabIcons, FabRound, sans-serif';
       g.fillText(`ERR: ${err.toFixed(0)} nm`, 8, 16);
 
       if (ok) {
@@ -638,7 +638,7 @@ const BUILDERS = {
         g.stroke();
         g.restore();
         g.fillStyle = '#cbd5e1';
-        g.font = 'bold 10px monospace';
+        g.font = 'bold 10px FabIcons, FabRound, sans-serif';
         g.fillText(`M${mi + 1}`, p.x - 8, p.y - 14);
       });
 
@@ -839,7 +839,7 @@ const BUILDERS = {
         border:2px solid #f59e0b;background:radial-gradient(circle,#78350f,#451a03);
         cursor:pointer;touch-action:none;
       `;
-      spot.textContent = '☣️';
+      spot.textContent = '☣';
       spot.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -863,7 +863,7 @@ const BUILDERS = {
         ctx.fail('光罩 Damage Mode！觸發 LONG DOWN', 'reticle_damage');
       } else {
         warnEl.style.color = '#ff4d4f';
-        warnEl.textContent = `⚠️ 誤點空白處 ${misses} / 2（再 1 次直接 LONG DOWN！）`;
+        warnEl.textContent = `⚠ 誤點空白處 ${misses} / 2（再 1 次直接 LONG DOWN！）`;
       }
     });
 

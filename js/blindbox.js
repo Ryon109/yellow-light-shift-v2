@@ -1,7 +1,10 @@
+import {sceneFade} from './scene-transition.js';
 import {createScenery} from './blindbox-backdrop.js';
 import {ScratchCard} from './scratch-card.js';
 import {OfficeExplorer} from './office-explore.js';
+import {prepareOffice,officeDaylight} from './office-life.js';
 import {buildCharacter3D} from './chars.js';
+import {CHARACTERS} from './config.js';
 import {renderPixelRatio,allowRender} from './performance-settings.js';
 import {collectorRate,blindboxPrice} from './crew-perks.js';
 import {makeAnimatedFigure,animateActor,ACTOR_DEFS} from './blindbox-actors.js';
@@ -16,12 +19,12 @@ const L=(zh,enText)=>en()?enText:zh;
 const name=f=>en()?f.en:f.name;
 const tag=f=>en()?f.quote:f.tag;
 const def=id=>allFigures().find(f=>f.id===id);
-let chosenSeries='series1',scratch=null,boxView=.34,boxElev=.43,shakeUntil=0,tipNext=0,tipIndex=0,onSet=()=>{};
+let chosenSeries='series1',scratch=null,boxView=.34,boxElev=.43,boxZoom=1,shakeUntil=0,tipNext=0,tipIndex=0,onSet=()=>{};
 const seriesName=()=>chosenSeries==='series2'?L('第二彈 · 台灣零食玩偶裝','Series 02 · Snack mascots'):L('第一彈 · 厭世職場','Series 01 · The Workplace');
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let onChange=()=>{},open=false,tab='delivery',phase='idle',reveal=null,loadToken=0,start=0,raf=0,tear=0;
 let renderer,scene,cam,lights,rail,trolley,boxRoot,strip,glove,showcase,officeRoom,roomFigures=[],figure,figureId,orbit=0.7,zoom=1,officeFocus=false,drag=null,sceneMode;
-let figureActor=null,roomActors=[],officeExplorer=null;
+let figureActor=null,roomActors=[],officeExplorer=null,officeVisit=false,collectionOnly=false,onLuckyDesk=()=>{},officeLightRig=null,officeDayState=null,nextOfficeClock=0;
 function stopExplore(){if(officeExplorer){officeExplorer.destroy();officeExplorer=null}}
 const fullSet=()=>completeSet(state().owned,chosenSeries);
 let lastBoxRender=0,officeDirty=true,lastOfficeSignature='';
@@ -50,7 +53,7 @@ const tips=[['抽啦！一定會中。（中哪隻我不知道）','You will pul
 function bubble(i=tipIndex++){const p=$('bb-bubble');if(!p)return;p.textContent=L(...tips[i%tips.length]);p.hidden=false}
 function shakeBox(){if(!['idle','tear'].includes(phase))return;shakeUntil=time()+850;bubble(4);sfx('swipe');}
 function boxTextures(series){return series==='series2'?textures.series2:textures.series1}
-function selectSeries(k){if(!['series1','series2'].includes(k)||!['idle','office'].includes(phase))return;chosenSeries=k;start=time();boxView=.34;boxElev=.43;sync();if(phase==='office')setupOffice();else setupDelivery()}
+function selectSeries(k){if(!['series1','series2'].includes(k)||!['idle','office'].includes(phase))return;chosenSeries=k;start=time();boxView=.34;boxElev=.43;boxZoom=1;sync();if(phase==='office')setupOffice();else setupDelivery()}
 function scratchOn(){const c=$('bb-scratch');if(!c)return;c.hidden=phase!=='peek';if(phase!=='peek'){scratch?.destroy();scratch=null;c.classList.remove('complete');return}if(!scratch){c.classList.remove('complete');scratch=new ScratchCard(c,()=>{const b=$('bb-reveal-action');if(b)b.disabled=false;const t=$('bb-scratch-pct');if(t)t.textContent='100%'});}}
 
 export function refreshBlindboxBadge(){
@@ -79,12 +82,12 @@ function resource(id){
 }
 function setupScene(mode){
  if(fallback)return;
- cleanupScene();scene=new T.Scene();sceneMode=mode;cam.fov=mode==='office'&&phase==='explore'?65:43;cam.updateProjectionMatrix();officeDirty=true;lastOfficeSignature='';renderer.toneMappingExposure=mode==='office'?.85:.88;renderer.shadowMap.enabled=mode==='office'&&!getSave().powerSaving;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
+ cleanupScene();scene=new T.Scene();sceneMode=mode;cam.fov=mode==='office'&&phase==='explore'?77:43;cam.updateProjectionMatrix();officeDirty=true;lastOfficeSignature='';officeLightRig=null;officeDayState=null;nextOfficeClock=0;renderer.toneMappingExposure=mode==='office'?.76:.88;renderer.shadowMap.enabled=mode==='office'&&!getSave().powerSaving;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
  scene.fog=mode==='office'?null:new T.FogExp2(0x172537,.046);
  lights=new T.Group();scene.add(lights);
- lights.add(new T.HemisphereLight(mode==='office'?0xf4faff:0xe9eafb,mode==='office'?0xe2ded6:0x8a6855,mode==='office'?.75:1.02));
- const key=new T.DirectionalLight(mode==='office'?0xffffff:0xffe3ad,mode==='office'?1.15:1.65);key.position.set(5,8,5);if(mode==='office'&&!getSave().powerSaving){key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:.1,far:30});key.shadow.bias=-.0004;key.shadow.normalBias=.018}lights.add(key);
- const rim=new T.DirectionalLight(0xa8cbff,mode==='office'?.55:1.25);rim.position.set(-5,5,-4);lights.add(rim);
+ lights.add(new T.HemisphereLight(mode==='office'?0xf4faff:0xe9eafb,mode==='office'?0x7f827e:0x8a6855,mode==='office'?.53:1.02));
+ const key=new T.DirectionalLight(mode==='office'?0xffffff:0xffe3ad,mode==='office'?1.08:1.65);key.position.set(mode==='office'?-1.4:5,mode==='office'?6:8,mode==='office'?1:5);if(mode==='office'&&!getSave().powerSaving){key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:8,top:7,bottom:-7,near:.1,far:30});key.shadow.bias=-.0004;key.shadow.normalBias=.018}lights.add(key);
+ const rim=new T.DirectionalLight(0xa8cbff,mode==='office'?.24:1.25);rim.position.set(-5,5,-4);lights.add(rim);if(mode==='office')officeLightRig={rim,key};
 }
 function makeBox(){
  const b=new T.Group(),card=mat(0xf4e5c9),red=mat(0xce554d);
@@ -141,24 +144,35 @@ async function setupOffice(tableau=false){
  const token=++loadToken;setupScene('office');if(fallback)return;
  // Keep a working exit while the office asset is downloading.
  if(phase==='explore')$('modal-blindbox').classList.remove('bb-office-full');
- officeRoom=null;roomFigures=[];roomActors=[];
+ officeRoom=null;roomFigures=[];roomActors=[];collectionOnly=phase==='office';
+ if(collectionOnly){setupDisplayShelf(token);return}
  try{
    const model=await resource('office');if(token!==loadToken||!open||fallback||tab!=='office')return;
-   createScenery(T,scene,sceneryOwned(),{office:true,enclosed:phase==='explore'});officeRoom=model.clone(true);officeRoom.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(officeRoom);renderer.shadowMap.needsUpdate=true;officeDirty=true;
+   const scenery=createScenery(T,scene,sceneryOwned(),{office:true,enclosed:phase==='explore'});officeRoom=model.clone(true);scene.add(officeRoom);officeDayState=prepareOffice(T,officeRoom,scene,sceneryOwned(),{block,sphere,cyl,mesh,mat},{explore:phase==='explore'});officeDayState.backdrop=scenery.getObjectByName('office-exterior-backdrop');updateOfficeLight();renderer.shadowMap.needsUpdate=true;officeDirty=true;
    if(phase==='explore'){
+    makeOfficeRecordBoard(officeRoom);makeOfficeHandover(officeRoom);
     const save=getSave(),avatar=buildCharacter3D({charId:save.selectedChar,suitId:save.selectedSuit,casual:true,lowDetail:true});
-    avatar.scale.setScalar(.44);
+    avatar.scale.setScalar(.59);
     avatar.traverse(o=>{if(o.isMesh){temporaryGeometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])temporaryMaterials.add(m);o.castShadow=false}});
     // Physical coworkers are not collectibles; their presence cannot change an award.
-    for(const [id,x,z,rot] of [['ahuang',-.58,.2,.2],['ada',2.02,-1.15,2.8]]){
-     const npc=buildCharacter3D({charId:id,suitId:'suit_white',casual:true,lowDetail:true});npc.scale.setScalar(.42);
+    const coworkers=[],pool=CHARACTERS.filter(c=>c.id!==save.selectedChar);let choices=[];for(let i=0;i<2;i++)choices.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    for(const [id,x,z,rot,waypoints] of [[choices[0]?.id||'ahuang',-3.12,1.45,.2,[[-3.10,-1.65],[-3.07,1.45],[-.15,1.78]]],[choices[1]?.id||'ada',2.65,-.82,2.8,[[2.98,.35],[2.65,-.88],[1.86,-.6]]]]){
+     const npc=buildCharacter3D({charId:id,suitId:'suit_white',casual:true,lowDetail:true});npc.scale.setScalar(.56);
      npc.traverse(o=>{if(o.isMesh){temporaryGeometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])temporaryMaterials.add(m)}});
-     const bb=new T.Box3().setFromObject(npc);npc.position.set(x,.085-bb.min.y,z);npc.rotation.y=rot;scene.add(npc)
+     const bb=new T.Box3().setFromObject(npc);npc.position.set(x,.085-bb.min.y,z);npc.rotation.y=rot;scene.add(npc);coworkers.push({npc,id,name:CHARACTERS.find(c=>c.id===id)?.name,waypoints,shadow:officeDayState.contact(),floor:.085-bb.min.y})
     }
     const birds=new T.Group();birds.position.set(-5,2.15,-3.09);birds.visible=false;
     for(let i=0;i<4;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.14,.04,0,0,0,0,.14,.04,0,-.14,.04,0,-.05,-.045,0,0,0,0,0,0,0,.05,-.045,0,.14,.04,0],3));g.computeVertexNormals();temporaryGeometries.add(g);const m=tempMat(new T.MeshBasicMaterial({color:0x60717e,side:T.DoubleSide}));const v=new T.Mesh(g,m);v.position.set(i*.40,-i*.10,0);birds.add(v)}scene.add(birds);
-    $('modal-blindbox').classList.add('bb-office-full');
-    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
+    // Six small CC0 food props from Kenney Food Kit (2.0), arranged on the shelf.
+    const snacks=['candy-bar-wrapper','chocolate-wrapper','cookie-chocolate','soda-can','carton-small','bag'];
+    snacks.forEach((id,i)=>resource('snacks/'+id).then(src=>{
+      if(token!==loadToken||!open||phase!=='explore')return;
+      for(let j=0;j<2;j++){const o=src.clone(true),box=new T.Box3().setFromObject(o),size=box.getSize(new T.Vector3()),scale=.23/Math.max(size.x,size.y,size.z,.01),at=box.getCenter(new T.Vector3());
+       const y=[.17,.64,1.11][Math.floor(i/2)],x=1.58+(i%2)*.29+j*.10;o.scale.setScalar(scale*.83);o.position.set(x-at.x*scale*.83,y-box.min.y*scale*.83,2.58-at.z*scale*.83);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});scene.add(o)}officeDirty=true;renderer.shadowMap.needsUpdate=true;
+    }).catch(e=>console.warn('零食載入',id,e)));
+    const drinkCup=new T.Group(),cupCanvas=document.createElement('canvas');cupCanvas.width=256;cupCanvas.height=128;const cupG=cupCanvas.getContext('2d');cupG.fillStyle='#c3a37e';cupG.fillRect(0,0,256,128);cupG.fillStyle='#f0e5c9';cupG.fillRect(0,26,256,76);cupG.fillStyle='#3f7257';cupG.font='bold 31px FabIcons,FabRound,sans-serif';cupG.textAlign='center';cupG.fillText('小名',70,61);cupG.fillText('小名',198,61);cupG.font='bold 17px FabIcons,FabRound,sans-serif';cupG.fillText('手作茶飲',70,86);cupG.fillText('手作茶飲',198,86);const cupTex=new T.CanvasTexture(cupCanvas);cupTex.encoding=T.sRGBEncoding;temporaryTextures.add(cupTex);const cupMat=tempMat(new T.MeshStandardMaterial({map:cupTex,roughness:.58}));cyl(drinkCup,0,.01,0,.09,.061,.23,cupMat);cyl(drinkCup,0,.132,0,.095,.095,.015,mat(0xf0e4c8));cyl(drinkCup,.025,.20,0,.011,.011,.17,mat(0x87513d));drinkCup.position.set(0,-.33,.115);avatar.userData.animRefs?.rightArm?.add(drinkCup);drinkCup.visible=false;
+    $('modal-blindbox').classList.add('bb-office-full');sceneFade();
+    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,coworkers,drinkCup,onDeskSearch:searchDesk,onBuyTea:price=>{const game=getSave(),previous=game.coins;if(previous<price)return false;game.coins=previous-price;if(!persistSave()){game.coins=previous;return false}onChange();sfx('success');return true},avatarShadow:officeDayState.contact(),getLyricsTime:()=>audio.themePlaybackPosition(),isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
      sfx('click');if(p.id==='display')toCollection();else if(p.id==='fabdoor')closePanel();
     }});
    }
@@ -183,8 +197,8 @@ async function setupOffice(tableau=false){
     // Miniature diorama presentation: gold plaque on the front edge and warmer side light.
     const plaque=document.createElement('canvas');plaque.width=640;plaque.height=160;const c=plaque.getContext('2d');
     c.fillStyle='#222b38';c.fillRect(0,0,640,160);c.strokeStyle='#e8bb54';c.lineWidth=12;c.strokeRect(6,6,628,148);
-    c.fillStyle='#f5d481';c.font='bold 54px sans-serif';c.textAlign='center';c.fillText(chosenSeries==='series2'?'零食變裝研究所':'厭世職場小劇場',320,79);
-    c.font='24px sans-serif';c.fillText(chosenSeries==='series2'?'SERIES 02 · SNACK LAB':'SERIES 01 · THE OFFICE',320,122);const tex=new T.CanvasTexture(plaque);tex.encoding=T.sRGBEncoding;temporaryTextures.add(tex);
+    c.fillStyle='#f5d481';c.font='bold 54px FabIcons, FabRound, sans-serif';c.textAlign='center';c.fillText(chosenSeries==='series2'?'零食變裝研究所':'厭世職場小劇場',320,79);
+    c.font='24px FabIcons, FabRound, sans-serif';c.fillText(chosenSeries==='series2'?'SERIES 02 · SNACK LAB':'SERIES 01 · THE OFFICE',320,122);const tex=new T.CanvasTexture(plaque);tex.encoding=T.sRGBEncoding;temporaryTextures.add(tex);
     const m=tempMat(new T.MeshBasicMaterial({map:tex}));const sign=mesh(scene,new T.PlaneGeometry(2.3,.58),m,0,.25,2.88);sign.rotation.x=-.32;
     renderer.shadowMap.needsUpdate=true;return;
    }
@@ -193,11 +207,74 @@ async function setupOffice(tableau=false){
     resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
       if(token!==loadToken||tab!=='office'||!open)return;
       const g=src.clone(true),bb=new T.Box3().setFromObject(g),scale=.39/Math.max(.01,bb.max.y-bb.min.y);g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.rotation.y=Math.PI/2;
-      const j=Math.floor(i/3),k=i%3;g.position.set(-3.62,.19+j*.51-bb.min.y*scale,.54-k*.46);
+      const j=Math.floor(i/3),k=i%3;g.position.set(-6.52,.19+j*.51-bb.min.y*scale,.54-k*.46);
       scene.add(g);roomFigures.push(g);renderer.shadowMap.needsUpdate=true;officeDirty=true;
     }).catch(console.warn);
    }
  }catch(err){if(token===loadToken&&open){console.warn('office',err);showFallback(true)}}
+}
+
+function setupDisplayShelf(token){
+ createScenery(T,scene,sceneryOwned(),{office:false});const wood=mat(0xa58257,0,.78),edge=mat(0x725b44,0,.8),bg=mat(0x4d6271,0,.9);
+ const g=new T.Group();g.name='blindbox-display-shelf';scene.add(g);block(g,0,1.05,-.28,2.12,2.02,.08,bg);
+ for(const x of [-1.04,1.04])block(g,x,1.05,0,.08,2.10,.65,edge);
+ for(const y of [.15,.70,1.25,1.80])block(g,0,y,0,2.12,.08,.65,wood);
+ for(const [i,f] of figuresFor(chosenSeries).entries()){if(!state().owned[f.id])continue;resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
+  if(token!==loadToken||!open||!collectionOnly)return;const o=src.clone(true),bb=new T.Box3().setFromObject(o),scale=.42/Math.max(.01,bb.max.y-bb.min.y);o.scale.setScalar(scale);o.position.set(-.61+(i%3)*.61,.19+Math.floor(i/3)*.55-bb.min.y*scale,.04);scene.add(o);roomFigures.push(o);officeDirty=true;
+ }).catch(console.warn)}
+ officeDirty=true;
+}
+function searchDesk(){
+ const s=getSave(),a=s.officeGoodLuck;if(!a)return '沒有這班的抽屜紀錄。';if(a.checked)return '這班已經翻過啦。';
+ const oldCoins=s.coins;s.officeGoodLuck={...a,checked:true};if(a.found===true)s.coins+=Math.max(10,Math.min(20,Number(a.amount)||10));
+ if(!persistSave()){s.coins=oldCoins;s.officeGoodLuck=a;return '無法儲存，稍後再試。'}
+ onChange();if(a.found===true){const found=s.coins-oldCoins;onLuckyDesk();sfx('success');return '哇，抽屜裡有 '+found+' 扭蛋幣！'}return '只有迴紋針跟一張舊便條。下班再來看看。';
+}
+function makeOfficeRecordBoard(room){
+ const s=getSave(),score=Number(s.stats.bestStdScore)||0;
+ const diary=s.shiftDiary?.find(d=>d.mode==='standard'&&Number(d.finalScore)===score);
+ const holder=CHARACTERS.find(c=>c.id===s.stats.bestStdChar)||CHARACTERS.find(c=>c.name===diary?.char);
+ const shown=holder||CHARACTERS.find(c=>c.id===s.selectedChar)||CHARACTERS[0];
+ const c=document.createElement('canvas');c.width=768;c.height=420;const g=c.getContext('2d');
+ g.fillStyle='#d9e2df';g.fillRect(0,0,768,420);g.fillStyle='#f8f9ed';g.fillRect(14,14,740,392);g.strokeStyle='#7896a0';g.lineWidth=3;g.strokeRect(26,26,716,368);
+ g.fillStyle='#365b64';g.font='bold 42px FabIcons, FabRound, sans-serif';g.textAlign='left';g.fillText('一般模式・值班最高紀錄',59,81);
+ g.fillStyle='#a86e2b';g.font='bold 91px FabIcons, FabRound,sans-serif';g.fillText(score.toLocaleString(),58,211,480);
+ g.fillStyle='#425c66';g.font='bold 28px FabIcons, FabRound,sans-serif';g.fillText(holder?('紀錄保持者：'+holder.name):score?'舊紀錄・角色未留存':'紀錄等你來刷新！',58,293,510);
+ g.font='22px FabIcons, FabRound,sans-serif';g.fillText(holder?'BEST SHIFT RECORD':'右側：目前出勤角色',58,353);g.strokeStyle='#bbbbb0';g.strokeRect(569,129,154,161);
+ const tex=new T.CanvasTexture(c);tex.encoding=T.sRGBEncoding;temporaryTextures.add(tex);
+ const m=tempMat(new T.MeshStandardMaterial({map:tex,roughness:.92,side:T.DoubleSide}));const panel=mesh(room,new T.PlaneGeometry(2.18,1.19),m,-1.0,1.69,2.805);panel.name='office-best-score-whiteboard';panel.rotation.y=Math.PI;
+ // Actual character's miniature 3D head, framed on the whiteboard as a portrait.
+ const root=buildCharacter3D({charId:shown.id,suitId:s.selectedSuit,casual:true,lowDetail:true}),h=root.userData.animRefs?.head;
+ root.traverse(o=>{if(o.isMesh){temporaryGeometries.add(o.geometry);for(const v of Array.isArray(o.material)?o.material:[o.material])temporaryMaterials.add(v)}});
+ if(h){h.parent?.remove(h);h.scale.multiplyScalar(.35);h.position.set(-1.71,1.66,2.65);h.rotation.y=Math.PI;h.name='office-record-head';room.add(h)}
+}
+function makeOfficeHandover(room){
+ const s=getSave(),last=s.shiftDiary?.[0],c=document.createElement('canvas');c.width=768;c.height=420;const g=c.getContext('2d');
+ g.fillStyle='#d8e3dd';g.fillRect(0,0,768,420);g.fillStyle='#f9faee';g.fillRect(17,17,734,386);g.fillStyle='#3c5c68';g.textAlign='left';g.font='bold 48px FabIcons,FabRound,sans-serif';g.fillText('值班交接事項',52,84);
+ g.font='bold 31px FabIcons,FabRound,sans-serif';g.fillText(last?'最近一班 · '+(last.char||'值班員'):'尚未交班',52,170);g.fillText(last?'考績 '+last.grade+'　｜　'+(last.finalScore||0).toLocaleString()+' 分':'前一班的紀錄將顯示於此',52,235);if(last)g.fillText('Alarm 排除 '+(last.solved||0)+'　失敗 '+(last.failed||0),52,301);
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;temporaryTextures.add(t);const screen=mesh(room,new T.PlaneGeometry(1.65,.91),tempMat(new T.MeshStandardMaterial({map:t,roughness:.95})),3.16,1.99,2.805);screen.rotation.y=Math.PI;screen.name='handover-projector-screen';block(room,3.16,2.47,2.79,1.76,.07,.09,mat(0x8193a0));
+ const d=document.createElement('canvas');d.width=d.height=256;const clockTex=new T.CanvasTexture(d);clockTex.encoding=T.sRGBEncoding;temporaryTextures.add(clockTex);
+ const clock=mesh(room,new T.PlaneGeometry(.43,.43),tempMat(new T.MeshBasicMaterial({map:clockTex,transparent:true})),.18,2.56,2.805);clock.rotation.y=Math.PI;clock.name='office-wall-clock';officeDayState.clock={canvas:d,texture:clockTex};updateClock();
+}
+function updateClock(){
+ const c=officeDayState?.clock;if(!c)return;const g=c.canvas.getContext('2d'),n=new Date();g.clearRect(0,0,256,256);
+ g.fillStyle='#40525a';g.beginPath();g.arc(128,128,122,0,Math.PI*2);g.fill();g.fillStyle='#fff6dc';g.beginPath();g.arc(128,128,111,0,Math.PI*2);g.fill();
+ g.fillStyle='#43545a';g.textAlign='center';g.textBaseline='middle';g.font='bold 24px FabIcons,FabRound,sans-serif';
+ for(let i=1;i<=12;i++){const a=i*Math.PI/6-Math.PI/2;g.fillText(i,128+87*Math.cos(a),128+87*Math.sin(a))}
+ function hand(a,l,w){g.beginPath();g.moveTo(128,128);g.lineTo(128+l*Math.cos(a),128+l*Math.sin(a));g.lineWidth=w;g.lineCap='round';g.strokeStyle='#43545a';g.stroke()}
+ hand((n.getHours()%12+n.getMinutes()/60)*Math.PI/6-Math.PI/2,59,8);hand(n.getMinutes()*Math.PI/30-Math.PI/2,82,5);c.texture.needsUpdate=true;
+}
+function updateOfficeLight(){
+ if(!officeDayState||!officeLightRig)return;
+ const {day,dusk}=officeDaylight(),{sky,city,windows,backdrop}=officeDayState;
+ const skyColor=new T.Color(0x182747).lerp(new T.Color(0x9abed7),day).lerp(new T.Color(0xc08877),dusk*.50);
+ for(const m of sky){m.color.copy(skyColor);m.emissive?.setHex(0x253b60);m.emissiveIntensity=.11*(1-day)}
+ for(const [m,base] of city)m.color.copy(base).multiplyScalar(.38+.55*day);
+ for(const m of windows){m.color.setHex(0x8fabbc).lerp(new T.Color(0xe2d29f),1-day);m.emissive?.setHex(0xf6ca75);m.emissiveIntensity=.30*(1-day)}
+ if(backdrop?.material?.color)backdrop.material.color.setHex(0x344b70).lerp(new T.Color(0xd0dce4),day).lerp(new T.Color(0xd2a398),dusk*.25);
+ officeLightRig.rim.color.setHex(0x8ca7d8).lerp(new T.Color(0xf2e6d4),dusk*.6);officeLightRig.rim.intensity=.14+day*.49;
+ // Ceiling key stays cool white at night. Static furniture shadows remain cached.
+ officeLightRig.key.intensity=.89+day*.12;updateClock();officeDirty=true;
 }
 function showFallback(force=false){
  if(force)fallback=true;if(fallback)$('modal-blindbox').classList.remove('bb-office-full');
@@ -236,27 +313,28 @@ function revealBox(){
  reveal=result;chosenSeries=result.series;if(fullSet())onSet(chosenSeries);phase='reveal';orbit=.16;start=time();sync();showFigure(result.id,false);sfx('success');flash();
 }
 function flash(){const f=$('bb-flash'),s=$('bb-stage');f.classList.remove('flash');s.classList.remove('shake');void f.offsetWidth;f.classList.add('flash');s.classList.add('shake')}
-function openPanel(){
- if(open)return;
- $('modal-blindbox').classList.remove('hidden');document.body.classList.add('bb-open');open=true;tab='delivery';reveal=null;tear=0;orbit=.28;zoom=1;officeFocus=false;
+export function openOfficeAfterShift(){return openPanel(true)}
+function openPanel(afterClear=false){
+ if(open)return;officeVisit=afterClear===true;
+ sceneFade();$('modal-blindbox').classList.remove('hidden');document.body.classList.add('bb-open');open=true;tab='delivery';reveal=null;tear=0;orbit=.28;zoom=1;officeFocus=false;
  const pending=state().pending;if(pending)chosenSeries=seriesFor(pending.id);
- phase=pending?pending.stage==='delivered'?'tear':pending.stage==='torn'?'peekReady':'peek':'explore';
- if(!pending)tab='office';start=time();preloadPaper();ensureRenderer();if(fallback&&phase==='explore'){phase='office'}sync();if(tab==='office')setupOffice();else setupDelivery();if(fallback)showFallback();if(!raf)raf=requestAnimationFrame(loop);sfx('click')
+ phase=officeVisit?'explore':pending?pending.stage==='delivered'?'tear':pending.stage==='torn'?'peekReady':'peek':'office';
+ if(officeVisit||!pending){tab='office';officeFocus=!officeVisit;}start=time();preloadPaper();ensureRenderer();if(fallback&&phase==='explore'){phase='office'}sync();if(tab==='office')setupOffice();else setupDelivery();if(fallback)showFallback();if(!raf)raf=requestAnimationFrame(loop);sfx('click')
 }
 function closePanel(){
- if(!open)return;open=false;++loadToken;scratch?.destroy();scratch=null;$('modal-blindbox').classList.remove('bb-office-full');
+ if(!open)return;sceneFade();open=false;officeVisit=false;++loadToken;scratch?.destroy();scratch=null;$('modal-blindbox').classList.remove('bb-office-full');
  $('modal-blindbox').classList.add('hidden');document.body.classList.remove('bb-open');if(raf)cancelAnimationFrame(raf);raf=0;cleanupScene();scene=null;figureActor=null;roomActors=[];sfx('click');onChange();
  $('btn-blindbox').focus({preventScroll:true});
 }
-function tabEffect(){if(!reduced())$('bb-stage').animate?.([{opacity:.5},{opacity:1}],{duration:160})}
+function tabEffect(){sceneFade()}
 function toCollection(){
  tab='office';officeFocus=true;phase='office';orbit=1.25;zoom=1;start=time();sync();setupOffice();tabEffect();sfx('click')
 }
-function toOffice(){if(fallback)return toCollection();tab='office';phase='explore';officeFocus=false;start=time();sync();setupOffice();tabEffect();sfx('click')}
-function toExplore(){toOffice()}
+function toOffice(){if(fallback||!officeVisit)return toCollection();tab='office';phase='explore';officeFocus=false;start=time();sync();setupOffice();tabEffect();sfx('click')}
+function toExplore(){if(officeVisit)toOffice()}
 function toTableau(){if(!fullSet())return;tab='office';phase='tableau';officeFocus=false;orbit=.6;zoom=1;start=time();sync();setupOffice(true);tabEffect();sfx('success')}
 function toDelivery(){
- tab='delivery';reveal=null;tear=0;orbit=.28;boxView=.34;boxElev=.43;if(state().pending)chosenSeries=seriesFor(state().pending.id);phase=state().pending?state().pending.stage==='delivered'?'tear':state().pending.stage==='torn'?'peekReady':'peek':'idle';start=time();sync();setupDelivery();tabEffect();sfx('click')
+ tab='delivery';reveal=null;tear=0;orbit=.28;boxView=.34;boxElev=.43;boxZoom=1;if(state().pending)chosenSeries=seriesFor(state().pending.id);phase=state().pending?state().pending.stage==='delivered'?'tear':state().pending.stage==='torn'?'peekReady':'peek':'idle';start=time();sync();setupDelivery();tabEffect();sfx('click')
 }
 function inspect(id){
  if(!state().owned[id])return;chosenSeries=seriesFor(id);tab='office';reveal={id};orbit=.28;phase='inspect';start=time();sync();setupDelivery();sfx('click')
@@ -280,6 +358,7 @@ function sync(){
  document.querySelector('.bb-header h2').textContent=second?L('零食變裝研究所','Snack costume lab'):L('厭世職場系列','Workplace burnout series');
  const isOffice=tab==='office'&&phase!=='inspect';stage.classList.toggle('office',isOffice);$('modal-blindbox').classList.toggle('bb-office-full',phase==='explore'&&!fallback);$('bb-bubble').hidden=!['idle','shipping','tear'].includes(phase);scratchOn();if(['idle','shipping','tear'].includes(phase))bubble();
  $('bb-tab-delivery').setAttribute('aria-selected',String(tab==='delivery'));$('bb-tab-office').setAttribute('aria-selected',String(tab==='office'));
+ if($('bb-box-zoom')){$('bb-box-zoom').hidden=!['idle','tear','peekReady'].includes(phase)||fallback;updateBoxZoom()}
  $('bb-tickets').textContent=L('券 ','Tickets ')+b.tickets+' 📦 · '+getSave().coins.toLocaleString()+' 🪙';footer.replaceChildren();$('bb-tear-track').hidden=phase!=='tear';
  if(phase==='tear')renderTear();
  let title='',desc='',label='';const owned=figuresFor(chosenSeries).filter(f=>b.owned[f.id]).length;
@@ -288,7 +367,7 @@ function sync(){
   title=L('今天也要努力下班。','Clock out on time, please.');desc=L((second?'第二彈':'第一彈')+' 8 款常規＋1 款隱藏。完成值班可獲得配送券，首張免費；沒券可花遊戲幣。','8 regular figures + 1 secret. Earn tickets by finishing shifts; first ticket free, or use game coins.');
   label='OHT · DISPATCH TERMINAL';
   const price=blindboxPrice(getSave()),rate=collectorRate(getSave());
-  button(b.tickets?L('呼叫 OHT 配送（用券）','Call OHT delivery (ticket)'):L('單抽 ','Single box ')+price+' 🪙'+(rate?L('（阿韋折扣）',' (A-Wei discount)'):''),beginDelivery,{primary:true,disabled:!b.tickets&&getSave().coins<price});button(L('搖搖盒子','Shake box'),shakeBox);button(L('去我的工位','My workstation'),toOffice);
+  button(b.tickets?L('呼叫 OHT 配送（用券）','Call OHT delivery (ticket)'):L('單抽 ','Single box ')+price+' 🪙'+(rate?L('（阿韋折扣）',' (A-Wei discount)'):''),beginDelivery,{primary:true,disabled:!b.tickets&&getSave().coins<price});button(L('搖搖盒子','Shake box'),shakeBox);button(L('查看展示架','Display shelf'),toCollection);
   break;
  case 'shipping':
   title=L('OHT 配送中…','OHT en route…');desc=L('天車正在運送你的下班快樂。','Transporting your little clock-out happiness.');
@@ -308,7 +387,7 @@ function sync(){
   break;
  case 'reveal': {
   const f=def(reveal.id);title=(f.hidden?'★ '+L('隱藏款！','SECRET!')+' ':reveal.duplicate?L('又見到 ','Another '):L('新收藏！','NEW! '))+name(f);desc=tag(f)+' · '+(reveal.duplicate?L('重複已自動兌換 +50 遊戲幣','Duplicate exchanged for +50 coins'):L('已蓋收藏印章！','Collection stamped!'));
-  label=f.hidden?'SECRET · LEGEND':'04 / COLLECTION UNLOCKED';button(L('放回我的工位','Put in my workstation'),toOffice,{primary:true});button(L('繼續配送','Next delivery'),toDelivery);
+  label=f.hidden?'SECRET · LEGEND':'04 / COLLECTION UNLOCKED';button(L('放回展示架','Put on the shelf'),toCollection,{primary:true});button(L('繼續配送','Next delivery'),toDelivery);
   break;
  }
  case 'explore':
@@ -316,14 +395,14 @@ function sync(){
   label='OFFICE · FREE EXPLORATION';button(L('回收藏工位','Back to collection'),toCollection,{primary:true});break;
  case 'office':
   title=L('我的收藏圖鑑','My collection')+' · '+owned+'/9';desc=L('拖曳旋轉視角，展示櫃只放已獲得的公仔。點選收藏可近距離欣賞。','Drag to orbit. The shelf displays only figures you own; tap one in the list for a close-up.');
-  label='OFFICE · PERSONAL COLLECTION';button(officeFocus?L('房間全景','Whole room'):L('展示櫃近看','Zoom to shelf'),()=>{officeFocus=!officeFocus;zoom=1;orbit=officeFocus?1.25:.7;sync()},{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});
-  button(L('🚶 辦公室探索','🚶 Explore office'),toExplore,{primary:true,disabled:fallback});
+  label='COLLECTION · DISPLAY SHELF';button(L('展示架正面','Display front'),()=>{orbit=.1;zoom=1;officeDirty=true},{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});
+  if(officeVisit)button(L('🚶 回辦公室休息','🚶 Return to office'),toExplore,{primary:true,disabled:fallback});
   button(fullSet()?L('🎬 齊套小劇場','🎬 Complete-set diorama'):L('🔒 集齊8款解鎖場景','🔒 Collect 8 for diorama'),toTableau,{disabled:!fullSet(),primary:fullSet()});
   break;
  case 'tableau':
   title=(chosenSeries==='series2'?L('零食變裝研究所','Snack costume lab'):L('厭世職場小劇場','Workplace diorama'))+' · '+L('齊套獎勵','Set reward');
   desc=L('集齊八款常規後解鎖專屬靜態展示場景。','Collect eight regular figures to unlock the static diorama.');
-  label=(second?'SERIES 02':'SERIES 01')+' · COMPLETE SET DIORAMA';button(L('回我的工位','Back to workstation'),toOffice,{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});break;
+  label=(second?'SERIES 02':'SERIES 01')+' · COMPLETE SET DIORAMA';button(L('回展示架','Back to shelf'),toCollection,{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});break;
  case 'inspect':{
   const f=def(reveal.id);title=name(f)+' · ×'+b.owned[f.id];desc=tag(f)+'｜'+L('拖曳旋轉公仔','Drag to rotate figure');label='COLLECTION · FIGURE DETAIL';button(L('返回工位','Back to workstation'),toOffice,{primary:true});break;
  }
@@ -340,10 +419,11 @@ function loop(now){
  if(phase==='shipping'&&(now-start>(reduced()?250:3600)))startTear();if(['idle','shipping','tear'].includes(phase)&&now>=tipNext){tipNext=now+2500;bubble()}
  if(!renderer||!scene||fallback)return;resize();
  if(sceneMode==='office'){
+  if(now>=nextOfficeClock){nextOfficeClock=now+30000;updateOfficeLight()}
   if(phase==='explore'){if(officeExplorer?.update(now))officeDirty=true;}else{
-  const target=officeFocus?new T.Vector3(-3.5,1.1,.1):new T.Vector3(0,1.1,-.15);
-  const r=(officeFocus?3.15:14.25)*Math.max(1,1/cam.aspect*.9)/zoom;
-  cam.position.set(target.x+Math.sin(orbit)*r,target.y+(officeFocus?1.2:7.1)/zoom,target.z+Math.cos(orbit)*r);cam.lookAt(target);
+  const target=collectionOnly?new T.Vector3(0,1.0,0):officeFocus?new T.Vector3(-6.4,1.1,.1):new T.Vector3(0,1.1,-.15);
+  const r=(collectionOnly?4.15:officeFocus?3.15:19)*Math.max(1,1/cam.aspect*.76)/zoom;
+  cam.position.set(target.x+Math.sin(orbit)*r,target.y+(collectionOnly?.55:officeFocus?1.2:8.0)/zoom,target.z+Math.cos(orbit)*r);cam.lookAt(target);
   // Diorama display figures are static.
   }
  }else{
@@ -360,7 +440,7 @@ function loop(now){
     cam.position.set(Math.sin(ang)*rr,lerp(3.4,1.5,t),Math.cos(ang)*rr);cam.lookAt(lerp(-2.2,0,approach),lerp(2.45,.9,drop),0);
    }else{
     trolley.position.set(-5.1,0,0);boxRoot.position.set(0,.11,0);const sh=now<shakeUntil&&!reduced()?Math.sin((shakeUntil-now)*.048)*.15:0;boxRoot.rotation.set(0,sh*.4,sh);
-    const r=(close?3.18:4.35)*Math.max(1,.68/cam.aspect);const angle=['idle','tear','peekReady'].includes(phase)?boxView:.16,elev=['idle','tear','peekReady'].includes(phase)?boxElev:.17;cam.position.set(Math.sin(angle)*r*Math.cos(elev),1.04+Math.sin(elev)*r,Math.cos(angle)*r*Math.cos(elev));cam.lookAt(0,1.07,0);
+    const r=(close?3.18:4.35)*Math.max(1,.68/cam.aspect)/(['idle','tear','peekReady'].includes(phase)?boxZoom:1);const angle=['idle','tear','peekReady'].includes(phase)?boxView:.16,elev=['idle','tear','peekReady'].includes(phase)?boxElev:.17;cam.position.set(Math.sin(angle)*r*Math.cos(elev),1.04+Math.sin(elev)*r,Math.cos(angle)*r*Math.cos(elev));cam.lookAt(0,1.07,0);
     strip.visible=phase!=='peekReady';strip.scale.x=1-tear;strip.position.x=tear*.54;
     glove.position.set(-.52+tear*1.12,1.86,.20);
     if(phase==='tear'){cam.updateMatrixWorld();const v=new T.Vector3(0,1.75,0).project(cam);$('bb-tear-track').style.top=clamp((1-v.y)*50,12,77)+'%'}
@@ -377,20 +457,25 @@ function loop(now){
    lastBoxRender=now;renderer.render(scene,cam);if(demand){officeDirty=false;lastOfficeSignature=sig;}
  }
 }
+function updateBoxZoom(delta=0){if(delta)boxZoom=clamp(boxZoom*delta,.80,1.65);const z=$('bb-box-zoom-value');if(z)z.textContent=Math.round(boxZoom*100)+'%'}
 function initTearGesture(){
+ const zoomUI=document.createElement('div');zoomUI.id='bb-box-zoom';zoomUI.hidden=true;zoomUI.innerHTML='<button type="button" aria-label="縮小包裝">−</button><button type="button" id="bb-box-zoom-value" aria-label="重設包裝倍率">100%</button><button type="button" aria-label="放大包裝">＋</button>';$('bb-stage').append(zoomUI);
+ const [minus,reset,plus]=zoomUI.querySelectorAll('button');minus.onclick=()=>updateBoxZoom(.87);plus.onclick=()=>updateBoxZoom(1.15);reset.onclick=()=>{boxZoom=1;updateBoxZoom()};
  const track=$('bb-tear-track');let id=null;
  const update=e=>{const rect=track.getBoundingClientRect();tear=clamp((e.clientX-rect.left)/rect.width,0,1);renderTear();if(tear>.92){id=null;completeTear()}}
  track.addEventListener('pointerdown',e=>{if(phase!=='tear')return;e.preventDefault();id=e.pointerId;track.setPointerCapture(id);update(e)});
  track.addEventListener('pointermove',e=>{if(e.pointerId===id)update(e)});
  for(const evt of ['pointerup','pointercancel'])track.addEventListener(evt,e=>{if(e.pointerId===id){id=null;if(tear>.85)completeTear()}});
- const c=$('bb-canvas');c.addEventListener('pointerdown',e=>{if(!['office','tableau','peek','reveal','inspect','idle','tear','peekReady'].includes(phase))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)});
- c.addEventListener('pointermove',e=>{if(drag?.id!==e.pointerId)return;if(['idle','tear','peekReady'].includes(phase)){boxView+=(e.clientX-drag.x)*.009;boxElev=clamp(boxElev+(e.clientY-drag.y)*.006,.04,1.20)}else orbit+=(e.clientX-drag.x)*.009;drag.x=e.clientX;drag.y=e.clientY});
- for(const evt of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(evt,()=>{drag=null});
- c.addEventListener('wheel',e=>{if(!['office','tableau'].includes(phase))return;e.preventDefault();zoom=clamp(zoom*(e.deltaY<0?1.1:.9),.58,2.2)},{passive:false});
+ const c=$('bb-canvas'),fingers=new Map();let pinch=0;
+ const packaging=()=>['idle','tear','peekReady'].includes(phase);
+ c.addEventListener('pointerdown',e=>{if(!['office','tableau','peek','reveal','inspect','idle','tear','peekReady'].includes(phase))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);if(packaging()&&fingers.size===2){const [a,b]=[...fingers.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1]);drag=null}else drag={id:e.pointerId,x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId)});
+ c.addEventListener('pointermove',e=>{if(!fingers.has(e.pointerId))return;fingers.set(e.pointerId,[e.clientX,e.clientY]);if(packaging()&&fingers.size>=2){const [a,b]=[...fingers.values()],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch>8)updateBoxZoom(n/pinch);pinch=n;return}if(drag?.id!==e.pointerId)return;if(packaging()){boxView+=(e.clientX-drag.x)*.006;boxElev=clamp(boxElev+(e.clientY-drag.y)*.0045,.04,1.20)}else orbit+=(e.clientX-drag.x)*.006;drag.x=e.clientX;drag.y=e.clientY});
+ for(const evt of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(evt,e=>{fingers.delete(e.pointerId);drag=null;pinch=0});
+ c.addEventListener('wheel',e=>{if(packaging()){e.preventDefault();updateBoxZoom(e.deltaY<0?1.10:.90);return}if(!['office','tableau'].includes(phase))return;e.preventDefault();zoom=clamp(zoom*(e.deltaY<0?1.1:.9),.58,2.2)},{passive:false});
 }
 export function initBlindbox(options={}){
- onChange=options.onChange||(()=>{});onSet=options.onSet||(()=>{});
- $('btn-blindbox').onclick=openPanel;$('bb-close').onclick=closePanel;$('bb-tab-delivery').onclick=toDelivery;$('bb-tab-office').onclick=toOffice;
+ onChange=options.onChange||(()=>{});onLuckyDesk=options.onLuckyDesk||(()=>{});onSet=options.onSet||(()=>{});
+ $('btn-blindbox').onclick=()=>openPanel(false);$('bb-close').onclick=closePanel;$('bb-tab-delivery').onclick=toDelivery;$('bb-tab-office').onclick=toCollection;
  window.addEventListener('keydown',e=>{if(open&&e.key==='Escape')closePanel()});
  $('language-toggle')?.addEventListener('click',()=>{if(open)queueMicrotask(sync)});
  initTearGesture();refreshBlindboxBadge();

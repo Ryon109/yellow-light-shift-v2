@@ -1831,3 +1831,43 @@ html[lang=en] .modal-head h2,html[lang=en] .hud-skill-pill,html[lang=en] .alarm-
 #bootJoke small{font-size:10px;color:#8b795e;letter-spacing:.1em;font-weight:900}#bootJoke p{margin:7px 0 0;font-weight:800;line-height:1.42}
 
 .update-cover{display:block;grid-column:1/-1;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:11px;border:2px solid #493f2c;box-shadow:0 4px 10px #141e2c33;margin:0 0 4px;}
+
+/* v0.75 cover/load/ticket-only patch */
+#bootFallback[hidden]{display:none!important}
+#bootFallback{display:block;margin:4px auto 13px;min-height:38px}
+.update-ticket-card{grid-column:1/-1;display:flex;flex-direction:column;gap:7px;padding:12px;border:2px solid #c99436;border-radius:12px;background:#fff2cd;color:#47321b;text-align:left;line-height:1.5}
+.update-ticket-card strong{display:block;font-size:17px;color:#83520c}
+.update-ticket-card p{margin:4px 0;font-size:13px;color:#55422a}
+.update-ticket-card .update-ticket-claim{align-self:flex-start;min-height:36px}
+.update-ticket-card .update-ticket-claim:disabled{background:#e0efd8;color:#345d2e}
+#changelog-list>.update-cover,#changelog-list>.update-ticket-card{margin-bottom:12px}
+
+/* Rounded Traditional Chinese UI; sizes, color contrast, and controls remain unchanged. */
+@font-face{font-family:FabRound;src:url('../assets/fonts/FabRound.woff2') format('woff2');font-display:swap}
+html,body,body *,body *:before,body *:after{font-family:FabIcons,FabRound,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif!important}
+
+#scene-transition-curtain{position:fixed;inset:0;z-index:9900;pointer-events:none;background:#242730;animation:sceneReveal .36s ease-out forwards}
+@keyframes sceneReveal{from{opacity:.92}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#scene-transition-curtain{display:none}}
+
+/* Compact expandable equipment groups. */
+#wardrobe-grid[data-tab=accs]{display:flex;flex-direction:column;gap:5px;overflow:auto}
+.gear-category{flex:none;border:1px solid #d0bda1;border-radius:9px;background:#f7eddc;overflow:hidden}
+.gear-category summary{padding:8px 12px;font-size:14px;font-weight:900;cursor:pointer;color:#463d34;line-height:1.35}
+.gear-category[open] summary{background:#e7d5b3;border-bottom:1px solid #cfbfa8}
+.gear-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:5px}
+#wardrobe-grid .gear-category-grid .w-item{display:grid;grid-template-columns:24px minmax(0,1fr);grid-template-rows:auto auto auto;gap:1px 5px;text-align:left;padding:5px 5px;min-height:63px;border-radius:7px;align-content:start;min-width:0;box-shadow:none}
+.gear-category-grid .gear-icon{grid-row:2/4;grid-column:1;font-size:20px;text-align:center}
+.gear-category-grid .own-pill{grid-row:1;grid-column:1/-1;justify-self:start;font-size:10px;padding:1px 4px;line-height:1.2}
+.gear-category-grid strong{grid-row:2;grid-column:2;font-size:12px;line-height:1.25;word-break:break-word}
+.gear-category-grid .muted-text{grid-row:3;grid-column:2;font-size:10px;line-height:1.25;word-break:break-word}
+#wardrobe-grid .gear-category-grid .tierMark{font-size:9px;padding:1px 3px}
+@media(min-width:650px){.gear-category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+@font-face{font-family:FabIcons;src:url("../assets/fonts/FabIcons.woff") format("woff");font-display:swap;unicode-range:U+2605, U+2606, U+260E, U+2615, U+261B, U+2623, U+266B, U+2699, U+26A0, U+26A1, U+26AB, U+26D1, U+2705, U+2713, U+2715, U+271A, U+2726, U+2728, U+274C, U+1F308, U+1F30C, U+1F319, U+1F324, U+1F32D, U+1F331, U+1F338, U+1F340, U+1F354, U+1F371, U+1F380, U+1F381, U+1F388, U+1F389, U+1F38A, U+1F392, U+1F3A7, U+1F3AC, U+1F3AF, U+1F3B0, U+1F3B2, U+1F3C5, U+1F3C6, U+1F3D7, U+1F430, U+1F431, U+1F436, U+1F43B, U+1F43E, U+1F440, U+1F44F, U+1F451, U+1F453, U+1F45F, U+1F474, U+1F47B, U+1F480, U+1F497, U+1F4A1, U+1F4A2, U+1F4A5, U+1F4A7, U+1F4A9, U+1F4AA, U+1F4B0, U+1F4BC, U+1F4BE, U+1F4BF, U+1F4C4, U+1F4CA, U+1F4CB, U+1F4D3, U+1F4D6, U+1F4DE, U+1F4DF, U+1F4E2, U+1F4E6, U+1F4F1, U+1F4F5, U+1F4FB, U+1F504, U+1F507, U+1F50A, U+1F50B, U+1F512, U+1F525, U+1F526, U+1F527, U+1F528, U+1F52B, U+1F576, U+1F579, U+1F5A5, U+1F634, U+1F637, U+1F648, U+1F64B, U+1F680, U+1F6A8, U+1F6B6, U+1F6CD, U+1F6D2, U+1F6E0, U+1F6E1, U+1F7E2, U+1F7E9, U+1F964, U+1F97D, U+1F995, U+1F9CB, U+1F9CD, U+1F9E2, U+1F9E5, U+1F9E7, U+1F9F0, U+1F9FF, U+1FA90, U+1FA91, U+1FA99, U+1FAAA, U+1FABD, U+1FAE8}
+html,body,body *,body *:before,body *:after{font-family:FabIcons,FabRound,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif!important;font-variant-emoji:text}
+
+.fab-first-guide{z-index:9600}.fab-guide-card{max-width:430px;width:min(94vw,430px)!important;padding:16px!important;gap:10px!important}
+.fab-guide-card small{color:#836438;font-weight:bold}.fab-guide-card p{line-height:1.65;font-size:14px}.fab-guide-card .row{display:flex;gap:6px;flex-wrap:wrap}.fab-guide-practice{display:grid;gap:6px}
+.fab-guide-alarm,.fab-guide-phone{min-height:70px;color:#fff1cf;background:#b7483d;border:2px solid #4c2b25;border-radius:15px;font-weight:900;font-size:20px;touch-action:none}
+.fab-guide-phone{background:#414e66}.fab-guide-practice button:disabled{background:#66845d;color:white}

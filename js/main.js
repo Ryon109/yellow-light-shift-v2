@@ -1,8 +1,9 @@
+import {openFabTutorial} from './fab-tutorial.js';
 import {foregroundElapsed} from './performance-settings.js';
 import {rollAccessoryReward,NEWYEAR_PITY,GEAR_ODDS} from './accessory-gacha.js';
 import {collectorRate,gachaPrice,successAVLHeal} from './crew-perks.js';
 import {lockFortune,claimHappyFortune,releaseFortune} from './shift-fate.js';
-import {initBlindbox, refreshBlindboxBadge} from './blindbox.js';
+import {initBlindbox, refreshBlindboxBadge,openOfficeAfterShift} from './blindbox.js';
 import {awardShiftTicket,completeSet} from './blindbox-state.js';
 import {initLanguage, tr} from './i18n.js';
 import {ensureDailyState, trackDailyProgress, hasClaimableDaily, claimDailyAll, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, ENDLESS_BUFFS, rollEndlessBuffChoices} from './daily-shop.js';
@@ -595,7 +596,7 @@ function tickGame(ts, beforeHide = false) {
       if (!run.ddFailed) {
         run.score += 500;
         audio.playSfx('success');
-        showToast('🕶️ DD 巡場滿意點頭！零失誤獎金 +500 分！', 2200);
+        showToast('🕶 DD 巡場滿意點頭！零失誤獎金 +500 分！', 2200);
       }
       run.ddFailed = false;
     }
@@ -745,7 +746,7 @@ function handleMinigameResult(alarmId, res) {
     run.shields--;
     if (!run.skill.keepComboOnShield) { run.combo = 0; run.comboDecay = 0; }
     updateSkill(); updateHudUI(); checkpoint(); audio.playSfx('item');
-    showToast(run.shields > 0 ? `🛡️ 新人光環擋下失誤！（剩餘 ${run.shields} 次）` : '🛡️ 新人光環擋下失誤！本班已用完。', 2000);
+    showToast(run.shields > 0 ? `🛡 新人光環擋下失誤！（剩餘 ${run.shields} 次）` : '🛡 新人光環擋下失誤！本班已用完。', 2000);
     return;
   }
   if (res.success) {
@@ -1167,7 +1168,7 @@ function useHelperItem(itemId) {
       meal_card: '🍱 餐補餘額 0 元，今天只能喝無塵室空氣！',
       charity_gift: '🎁 愛心市集已經收攤了，明天請早！',
       sports_bonus: '🏅 運動會還沒辦，先去走廊跑兩圈！',
-      cs_support: '🛠️ 原廠 CS 在路上塞車，可到「福利社」直接叫人！'
+      cs_support: '🛠 原廠 CS 在路上塞車，可到「福利社」直接叫人！'
     };
     showToast(quips[itemId] || '目前沒有此道具庫存！', 1700);
     return;
@@ -1256,7 +1257,7 @@ function useHelperItem(itemId) {
       if(removed>0)run.score += removed * 500 + 300;
       audio.playSfx('acheng');
       scene.spawnSparks(0, 2.0, -1.6, 26, 0x38bdf8);
-      showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`🛠️ 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
+      showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`🛠 原廠 CS 支援神降！一次秒解 ${removed} 個 Alarm＋補血 18%！`, 2200);
       break;
     }
 
@@ -1585,13 +1586,14 @@ function finishRun({ cleared, failReason = '' }) {
     }
     if (finalScore > s.stats.bestStdScore) {
       s.stats.bestStdScore = finalScore;
+      s.stats.bestStdChar = finishedRun.charDef?.id||s.selectedChar;
     }
     // 最高考績獨立以通關最高分計算，避免高分翻車將歷史最佳考績覆寫成 I
     s.stats.bestStdGrade = s.stats.bestClearedScore > 0
       ? evaluateGrade(s.stats.bestClearedScore, true).grade
       : 'I';
   }
-  if (!isEndless && cleared) trackDailyProgress(s, 'clear', 1);
+  if (!isEndless && cleared) {trackDailyProgress(s, 'clear', 1);s.officeGoodLuck={id:s.shiftDiary?.[0]?.date||String(Date.now()),found:Math.random()<.25,amount:10+Math.floor(Math.random()*11),checked:false};}
   if (isEndless) trackDailyProgress(s, 'endless', elapsedSec);
   const earnedBlindbox = awardShiftTicket(s,{cleared,isEndless,elapsedSec});
   releaseFortune(s,{cleared,isEndless,elapsedSec,solved:finishedRun.solved});
@@ -1650,6 +1652,7 @@ function finishRun({ cleared, failReason = '' }) {
     audio.playSfx('click');
     beginShift(finishedRun.mode);
   };
+  const officeBtn=$('btn-res-office');if(officeBtn){officeBtn.hidden=isEndless||!cleared;officeBtn.onclick=()=>{if(isEndless||!cleared)return;abortRunToHome();openOfficeAfterShift();}}
   $('btn-res-home').onclick = () => {
     audio.playSfx('click');
     abortRunToHome();
@@ -1723,7 +1726,7 @@ function rollSingleItem(poolId) {
       };
     }
     addCsSupport(1);
-    return { rare: true, title: '🛠️ 原廠 CS 支援', sub: '跨局道具庫存 +1' };
+    return { rare: true, title: '🛠 原廠 CS 支援', sub: '跨局道具庫存 +1' };
   }
 
   // 池 B：舊有四款 EX 成就／夢境仍不可抽；新增六款 2027 EX 進裝備池。
@@ -1738,7 +1741,7 @@ function rollSingleItem(poolId) {
     };
   }
   addCsSupport(1);
-  return { rare: true, title: '🛠️ 原廠 CS 支援', sub: '跨局道具庫存 +1' };
+  return { rare: true, title: '🛠 原廠 CS 支援', sub: '跨局道具庫存 +1' };
 }
 
 function executeGachaPull(count) {
@@ -1844,11 +1847,40 @@ function renderGuideModal() {
       <h3>📊 考績評價門檻</h3>
       <ul style="padding-left:18px;margin:4px 0;">${gradeRows}</ul>
     </div>
+  <button id="btn-replay-fab-guide" class="btn-primary-ps1" type="button">重看新人教學</button>
   `;
+  $("btn-replay-fab-guide").onclick=()=>{$("modal-guide").classList.add("hidden");maybeFirstFabGuide(true)};
 }
 
+// v0.75 gift is separate from the older 850-coin compensation. Keep its marker in
+// the same persisted save as the tickets, so a failed write never grants twice.
+function claimV075UpdateTicket(){
+  const s=getSave();
+  if(s.claimedV075UpdateTicket===true)return true;
+  const previous=s.blindbox.tickets,flag=s.claimedV075UpdateTicket;
+  if(previous>=99999)return false;
+  s.blindbox.tickets=previous+1;s.claimedV075UpdateTicket=true;
+  if(!persistSave()){
+    s.blindbox.tickets=previous;
+    if(flag===undefined)delete s.claimedV075UpdateTicket;else s.claimedV075UpdateTicket=flag;
+    return false;
+  }
+  refreshHomeUI();return true;
+}
+function updateCover(){
+  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/update-v075.webp?v=075cover1';banner.alt='v0.75 下班放風！值班大作戰';return banner;
+}
+function updateTicketCard(){
+  const card=document.createElement('div');card.className='update-ticket-card';
+  const text=document.createElement('div');
+  text.innerHTML='<strong>🎁 本次更新 免費盲盒券 ×1</strong><p>領到的券可到首頁「工位盲盒」使用，兩彈都通用。</p><p><b>其他取得方式</b>：標準模式成功下哨、無盡模式撐滿 90 秒各送一張；每日 3 項任務全破領獎時，另有 30% 機率加送一張。</p>';
+  const status=document.createElement('button');status.type='button';status.className='btn-primary-ps1 compact update-ticket-claim';
+  const update=()=>{const claimed=getSave().claimedV075UpdateTicket===true;status.textContent=claimed?'已領取 ✓':'免費領取 ×1';status.disabled=claimed};
+  update();status.onclick=()=>{if(claimV075UpdateTicket()){audio.playSfx('gacha_rare');showToast('🎁 更新贈送：盲盒券 ×1',2500);update()}else showToast('未能領取，請確認儲存空間或券數上限。',2800);};
+  card.append(text,status);return card;
+}
 function markChangelogSeen(){
-  const s=getSave();s.seenChangelogVersion=APP_VERSION;persistSave();
+  const s=getSave();s.seenChangelogVersion=APP_VERSION;s.seenOfficeLifePatch=true;persistSave();
 }
 let updateOnContinue=null,updateOnHistoryClose=null;
 function openUpdateReminder(proceed=null){
@@ -1857,8 +1889,8 @@ function openUpdateReminder(proceed=null){
   $('update-news-version').textContent=APP_VERSION;
   $('update-news-title').textContent=latest.title.replace(APP_VERSION,'').trim();
   const items=$('update-news-items');items.replaceChildren();
-  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/update-v075.webp';banner.alt='v0.75 下班放風！值班大作戰';items.append(banner);
-  const icons=['🐾','⚙️','💗','📦','📋'];
+  claimV075UpdateTicket();items.append(updateCover(),updateTicketCard());
+  const icons=['🐾','⚙','💗','📦','📋'];
   latest.items.forEach((line,i)=>{
     const card=document.createElement('article'),icon=document.createElement('span'),txt=document.createElement('p');
     card.className='update-news-item';icon.className='update-news-icon';icon.textContent=icons[i%icons.length];txt.textContent=line;card.append(icon,txt);items.append(card);
@@ -1883,6 +1915,7 @@ function openChangelogModal() {
       </ul>
     </div>
   `).join('') + `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>`;
+  claimV075UpdateTicket();list.prepend(updateCover(),updateTicketCard());
   markChangelogSeen();refreshHomeUI();
   $('modal-changelog').classList.remove('hidden');
   list.scrollTop=0;
@@ -2140,6 +2173,7 @@ function bootstrap() {
       notifyAchievements(checkProgressAchievements());
     },
     onCharThrow: () => {
+      if(scene?.mode==='home'&&!introRunning&&!isAnyModalOpen())triggerAchievement('fab_takeoff');
       const { def } = getActiveCharSpec();
       audio.playVoice(def.voiceType);
       audio.playSfx('kick');
@@ -2179,7 +2213,7 @@ function bootstrap() {
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
   bindUIEvents();setupShift();setupTraining();
-  initBlindbox({onChange:refreshHomeUI,onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
+  initBlindbox({onChange:refreshHomeUI,onLuckyDesk:()=>triggerAchievement('office_small_joy'),onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
   if(completeSet(getSave().blindbox.owned,'series1'))triggerAchievement('blindbox_work_set');
   if(completeSet(getSave().blindbox.owned,'series2'))triggerAchievement('blindbox_snack_set');
   refreshHomeUI();
@@ -2259,11 +2293,14 @@ function setupTraining(){
  $('training').onclick=()=>{note.textContent='不限時、不計分、不觸發事故彩蛋。每關通過後自動存檔。';refresh();panel.classList.remove('hidden')};
  $('endPractice').onclick=()=>{minigames.forceAbort();panel.classList.remove('hidden')}
 }
+function maybeFirstFabGuide(replay=false){
+ const s=getSave();if(!replay&&(s.firstFabGuideSeen===true||Number(s.stats.plays)>0))return;
+ openFabTutorial({onFinish:()=>{s.firstFabGuideSeen=true;persistSave();resetHomeIdle()},onPractice:()=>$('training')?.click()});
+}
 function setupWelcomeGate(){
   const gate = $('welcome-gate');
   const proceed=()=>{$('boot6').hidden=false;audio.playTrack('lobby');startLoading();};
-  const startOrNotice=()=>{if(getSave().seenChangelogVersion!==APP_VERSION)openUpdateReminder(proceed);else proceed();};
-  if (!gate) { startOrNotice();return; }
+  if (!gate) { proceed();return; }
   const enter = (mute) => {
     const s = getSave();
     s.muted = mute;
@@ -2272,29 +2309,35 @@ function setupWelcomeGate(){
     audio._handleFirstGesture?.();
     if (!mute) audio.playSfx('click');
     gate.hidden = true;
-    startOrNotice();
+    proceed();
   };
   $('btn-welcome-enter').onclick = () => enter(false);
   $('btn-welcome-mute').onclick = () => enter(true);
 }
 function startLoading(){
- const el=$('boot6'),bar=$('bootBar'),message=$('bootText'),tip=$('bootJoke')?.querySelector('p'),percent=$('bootPercent');let ended=false,lastTip=-1;
+ const el=$('boot6'),bar=$('bootBar'),message=$('bootText'),tip=$('bootJoke')?.querySelector('p'),percent=$('bootPercent'),fallback=$('bootFallback');let ended=false,lastTip=-1;
  const lines=['沒事不要亂動，動了有事就是你的事。','手滑不叫失誤，叫研發結果超出預期。','沒有 Alarm 的機台，八成只是還沒開。','早班交給小夜班，小夜班交給大夜班，大夜班交給命運。','機台在我下班前五分鐘，突然有了自己的想法。','交接內容：持續觀察。觀察了三年。','值班第一守則：不要說今天很閒。','PM 是預防保養，不是 Prevent My 下班。','先 Reset 再說？先寫檢討書再說啦。','早餐是晚餐、晚餐是早餐，只有咖啡永遠是咖啡。','機台：我沒有壞，我只是在考驗你。'];
- const first=Math.floor(Math.random()*lines.length);bar.value=8;if(percent)percent.textContent='8%';if(tip)tip.textContent=lines[first];
- function finish(ok){
-  if(ended)return;
-  ended=true;
-  bar.value=100;if(percent)percent.textContent='100%';message.textContent=ok?'場景就緒':'已啟動備援場景';
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();if(getSave().seenChangelogVersion!==APP_VERSION)openUpdateReminder();});}))
- }
+ const first=Math.floor(Math.random()*lines.length);bar.value=8;if(percent)percent.textContent='8%';if(tip)tip.textContent=lines[first];if(fallback)fallback.hidden=true;
  const start=performance.now();
+ function finish(ok){
+  if(ended)return;ended=true;if(fallback)fallback.hidden=true;
+  bar.value=100;if(percent)percent.textContent='100%';message.textContent=ok?'模型與場景已就緒':'已啟動備援場景';
+  // Keep 100% readable briefly; otherwise the loader waits for the real model.
+  setTimeout(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();const s=getSave();if(s.seenChangelogVersion!==APP_VERSION||s.claimedV075UpdateTicket!==true||s.seenOfficeLifePatch!==true)openUpdateReminder(()=>maybeFirstFabGuide());else maybeFirstFabGuide();});}),200)
+ }
+ if(fallback)fallback.onclick=()=>finish(false);
  function check(){
-  if(scene.use2D||scene.studioFailed||performance.now()-start>30000)return finish(false);
-  if(scene.photoMachine&&scene.night&&scene.charGroup)return finish(true);
-  bar.value=Math.max(28,scene.bayLoad||0);if(percent)percent.textContent=Math.floor(bar.value)+'%';let slot=Math.floor((performance.now()-start)/2000);if(tip&&slot!==lastTip){lastTip=slot;tip.textContent=lines[(first+slot)%lines.length]}message.textContent=bar.value>=88?'準備角色與機台…':'讀取黃光無塵室…';
+  if(ended)return;
+  const elapsed=performance.now()-start;
+  if(elapsed>=650&&(scene.use2D||scene.studioFailed))return finish(false);
+  if(elapsed>=650&&scene.photoMachine&&scene.night&&scene.charGroup&&scene.syncBay)return finish(true);
+  bar.value=Math.min(99,Math.max(28,bar.value,scene.bayLoad||0));if(percent)percent.textContent=Math.floor(bar.value)+'%';
+  const slot=Math.floor(elapsed/2000);if(tip&&slot!==lastTip){lastTip=slot;tip.textContent=lines[(first+slot)%lines.length]}
+  message.textContent=elapsed>=30000?'網路比較慢，持續讀取模型中…':bar.value>=88?'準備角色與機台…':'讀取黃光無塵室模型…';
+  if(fallback&&elapsed>=30000)fallback.hidden=false;
   requestAnimationFrame(check)
  }
- requestAnimationFrame(()=>{scene.beginBayLoad?.();check()})
+ requestAnimationFrame(()=>{try{scene.beginBayLoad?.()}catch(e){scene.studioFailed=true;console.warn('無塵室載入失敗',e)}check()})
 }
 
 
@@ -2429,7 +2472,7 @@ function renderShopModal() {
       if (!spendCoins(item.cost)) { audio.playSfx('fail'); showToast('扭蛋幣不足！'); return; }
       if (item.id === 'cs_pack') {
         addCsSupport(1);
-        showToast('🛠️ 已購買原廠 CS 支援 ×1！');
+        showToast('🛠 已購買原廠 CS 支援 ×1！');
       } else if (item.id === 'star_ticket') {
         const res = grantCharacter(activeSpec.def.id);
         showToast(`⭐ ${activeSpec.def.name} 升星至 ${res.stars}★！`);
@@ -2448,7 +2491,7 @@ function renderShopModal() {
 
   const sec2 = document.createElement('div');
   sec2.className = 'shop-sec-title';
-  sec2.textContent = '🏗️ 永久工位保養升級（最高 Lv.5）';
+  sec2.textContent = '🏗 永久工位保養升級（最高 Lv.5）';
   wrap.appendChild(sec2);
 
   SHOP_UPGRADES.forEach(upg => {
@@ -2472,7 +2515,7 @@ function renderShopModal() {
       s.shopUpgrades[upg.id] = lv + 1;
       persistSave();
       audio.playSfx('gacha_rare');
-      showToast(`🏗️ ${upg.name} 升級至 Lv.${lv + 1}！`);
+      showToast(`🏗 ${upg.name} 升級至 Lv.${lv + 1}！`);
       renderShopModal();
       refreshHomeUI();
     };

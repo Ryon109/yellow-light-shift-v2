@@ -475,7 +475,9 @@ export class WardrobeController {
   renderGrid() {
     if (!this.gridEl) return;
     const s = getSave();
-    this.gridEl.innerHTML = '';
+    const prev=this.gridEl.dataset.tab;const scroll=this.gridEl.scrollTop;
+    if(prev==='accs')this.gearOpenSlots=new Set([...this.gridEl.querySelectorAll('details.gear-category[open]')].map(el=>el.dataset.slot));
+    this.gridEl.dataset.tab=this.activeTab;this.gridEl.innerHTML = '';
 
     if (this.activeTab === 'chars') {
       const sortedChars = [...CHARACTERS].sort((a, b) => {
@@ -557,7 +559,13 @@ export class WardrobeController {
       return;
     }
 
-    // 39 種配件（依部位混搭，再點一次可卸下）
+    // Slot sections: a compact list, with click-to-expand and retained opened categories.
+    const groups=new Map();const opened=this.gearOpenSlots??new Set([ACCESSORIES[0]?.slot,...Object.keys(s.equippedAccs||{})]);
+    for(const acc of ACCESSORIES){if(!groups.has(acc.slot)){
+      const group=document.createElement('details');group.className='gear-category';group.dataset.slot=acc.slot;group.open=opened.has(acc.slot);
+      const summary=document.createElement('summary');const items=ACCESSORIES.filter(x=>x.slot===acc.slot);summary.textContent=(SLOT_LABELS[acc.slot]||acc.slot)+'　'+items.filter(x=>s.unlockedAccs.includes(x.id)).length+' / '+items.length;
+      const grid=document.createElement('div');grid.className='gear-category-grid';group.append(summary,grid);this.gridEl.append(group);groups.set(acc.slot,grid);
+    }}
     ACCESSORIES.forEach(acc => {
       const unlocked = s.unlockedAccs.includes(acc.id);
       const equipped = s.equippedAccs[acc.slot] === acc.id;
@@ -573,7 +581,7 @@ export class WardrobeController {
       btn.dataset.gear = acc.id;
       btn.innerHTML = `
         <span class="own-pill ${equipped ? 'equip' : unlocked ? 'owned' : 'lock'}">${equipped ? '已裝備' : unlocked ? '已獲得' : '🔒 未獲得'}</span>
-        <span style="font-size:20px;">${acc.icon}</span>
+        <span class="gear-icon">${acc.icon}</span>
         <strong><small class="tierMark">${acc.tier}</small> ${acc.name}</strong>
         <span class="muted-text">${SLOT_LABELS[acc.slot] || acc.slot}｜${unlocked ? (equipped ? '再點卸下' : '點擊穿戴') : `試戴 · ${shortSource}`}</span>
       `;
@@ -599,8 +607,9 @@ export class WardrobeController {
         this.refreshSceneCharacter();
         this.renderGrid();
       });
-      this.gridEl.appendChild(btn);
+      groups.get(acc.slot).appendChild(btn);
     });
+    if(prev==='accs')this.gridEl.scrollTop=scroll;
   }
 
   dispose() {

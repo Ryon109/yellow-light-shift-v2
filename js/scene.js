@@ -1,3 +1,4 @@
+import {sceneFade} from './scene-transition.js';
 import {renderPixelRatio,allowRender,sparkBudget} from './performance-settings.js';
 import {loadBay, markers} from './bay.js';
 /* =====================================================================
@@ -311,12 +312,12 @@ export class CleanroomScene {
       ctx.lineWidth = 4;
       ctx.strokeRect(3, 3, w - 6, h - 6);
       ctx.fillStyle = '#ffd24c';
-      ctx.font = 'bold 28px sans-serif';
+      ctx.font = 'bold 28px FabIcons, FabRound, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(MACHINE_NAME, w / 2, h / 2 - 6);
       ctx.fillStyle = '#93c5fd';
-      ctx.font = 'bold 12px monospace';
+      ctx.font = 'bold 12px FabIcons, FabRound, sans-serif';
       ctx.fillText('LITHO UNIT 01 // READY', w / 2, h - 13);
     });
     const signBoard = new THREE.Mesh(
@@ -377,7 +378,7 @@ export class CleanroomScene {
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = '#fde047';
-      ctx.font = 'bold 14px monospace';
+      ctx.font = 'bold 14px FabIcons, FabRound, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('TRACK COAT', w / 2, h / 2);
@@ -613,7 +614,7 @@ export class CleanroomScene {
     const tex = makeCanvasTexture(THREE, 128, 64, (ctx, w, h) => {
       ctx.clearRect(0, 0, w, h);
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 34px sans-serif';
+      ctx.font = 'bold 34px FabIcons, FabRound, sans-serif';
       ctx.fillText('Z z z', 18, 44);
     });
     this.sleepSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
@@ -641,6 +642,7 @@ export class CleanroomScene {
   }
 
   setMode(mode) {
+    if(this.mode!==mode&&!this.introPose)sceneFade();
     this.mode = mode;
     if(this.night){
       if(mode==='dream')this.night.reset();
@@ -1352,7 +1354,7 @@ export class CleanroomScene {
     ctx.fillStyle = '#1f1606';
     ctx.fillRect(mx + mw * 0.2, my + 26, mw * 0.6, mh - 42);
     ctx.fillStyle = '#ffd24c';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = 'bold 16px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(MACHINE_NAME, w / 2, my + 18);
 
@@ -1365,7 +1367,7 @@ export class CleanroomScene {
       ctx.arc(ax, ay, 11, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = 'bold 12px sans-serif';
+      ctx.font = 'bold 12px FabIcons, FabRound, sans-serif';
       ctx.fillText('!', ax, ay + 4);
     });
 
@@ -1394,7 +1396,7 @@ export class CleanroomScene {
 
     if (this.sleeping) {
       ctx.fillStyle = '#fef08a';
-      ctx.font = 'bold 18px sans-serif';
+      ctx.font = 'bold 18px FabIcons, FabRound, sans-serif';
       ctx.fillText('Zzz', cx + 28, cy - 58);
     }
   }
@@ -1483,6 +1485,7 @@ export class CleanroomScene {
     if (!t.dragging || (t.ptrId !== null && e.pointerId !== t.ptrId)) return;
     t.dragging = false;
     t.ptrId = null;
+    if(e.type==='pointercancel'){t.y=0;t.rx=0;t.rz=0;t.active=false;return}
     if (!t.moved) {
       t.y = 0; t.rx = 0; t.rz = 0;
       this.onCharClick();

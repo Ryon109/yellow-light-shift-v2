@@ -389,7 +389,7 @@ export const ACCESSORIES = [
 
   // 新增最高稀有度 EX 2027 系列，六件同組可在池 B 抽到。
   {id:'acc_ny27_hat',name:'2027 煙火派對帽',slot:'head',icon:'🎉',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組（合計 1%，60 抽保底）'},
-  {id:'acc_ny27_glasses',name:'跨年 2027 眼鏡',slot:'face',icon:'🕶️',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
+  {id:'acc_ny27_glasses',name:'跨年 2027 眼鏡',slot:'face',icon:'🕶',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
   {id:'acc_ny27_badge',name:'新年紀念工牌',slot:'chest',icon:'🏅',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
   {id:'acc_ny27_balloons',name:'跨年氣球背飾',slot:'back',icon:'🎈',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
   {id:'acc_ny27_ribbon',name:'金彩帶腰飾',slot:'waist',icon:'🎀',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
@@ -398,7 +398,7 @@ export const ACCESSORIES = [
   // Blender 日常套裝，N / R；不增加新的遊戲能力或修改稀有度比例
   {id:'acc_daily_cafe',name:'續命冰美式',slot:'hand',icon:'☕',tier:'N',collection:'cafe'},
   {id:'acc_daily_badge',name:'咖啡續命識別證',slot:'chest',icon:'🪪',tier:'N',collection:'cafe'},
-  {id:'acc_daily_bag',name:'早餐外帶紙袋',slot:'back',icon:'🛍️',tier:'R',collection:'cafe'},
+  {id:'acc_daily_bag',name:'早餐外帶紙袋',slot:'back',icon:'🛍',tier:'R',collection:'cafe'},
   {id:'acc_commute_hat',name:'準時下班棒球帽',slot:'head',icon:'🧢',tier:'N',collection:'commute'},
   {id:'acc_commute_pack',name:'準時下班通勤包',slot:'back',icon:'🎒',tier:'R',collection:'commute'},
   {id:'acc_commute_phone',name:'不接電話的手機',slot:'waist',icon:'📱',tier:'N',collection:'commute'},
@@ -424,7 +424,7 @@ export const ACCESSORIES = [
   { id: 'acc_respirator',   name: '防毒半面罩',         slot: 'face',  icon: '😷', tier: 'N' },
   { id: 'acc_talisman',     name: '「機台乖乖」黃符',   slot: 'head',  icon: '🧧', tier: 'R' },
   { id: 'acc_tumbler',      name: '超大容量冰霸杯',     slot: 'hand',  icon: '🥤', tier: 'N' },
-  { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑️', tier: 'SR' },
+  { id: 'acc_energy_helm',  name: '雙罐能量飲頭盔',     slot: 'head',  icon: '⛑', tier: 'SR' },
   { id: 'acc_stool',        name: '折疊小板凳',         slot: 'back',  icon: '🪑', tier: 'N' },
   { id: 'acc_tablet_arm',   name: '無塵平板臂夾',       slot: 'hand',  icon: '📟', tier: 'N' },
   { id: 'acc_multimeter',   name: '三用電錶掛件',       slot: 'waist', icon: '⚡', tier: 'N' },
@@ -501,7 +501,7 @@ export const HELPER_ITEMS = [
     id: 'cs_support',
     name: '原廠 CS 支援',
     shortLabel: 'CS支援',
-    icon: '🛠️',
+    icon: '🛠',
     persistent: true,
     desc: '扭蛋機取得之跨局消耗道具！發動後強力秒解場上最多 3 個 Alarm 並補血。'
   }
@@ -542,6 +542,7 @@ export const MINIGAMES = [
 
 /* ==================== 22 項分級成就（隱藏成就皆附小提示） ==================== */
 export const ACHIEVEMENTS = [
+ {id:'office_small_joy',name:'小確幸',tier:'入門',reward:30,hidden:false,desc:'成功下哨後，第一次在自己的辦公桌抽屜找到扭蛋幣。'},
  {id:'blindbox_work_set',name:'辦公室小廢物收藏家',tier:'進階',reward:100,hidden:false,desc:'集齊第一彈 8 款常規公仔，解鎖專屬場景。'},
  {id:'blindbox_snack_set',name:'辦公室零食百貨',tier:'進階',reward:100,hidden:false,desc:'集齊第二彈 8 款常規公仔，解鎖零食變裝研究所。'},
  {id:'rookie_all',name:'完成所有新人任務',tier:'入門',reward:200,desc:'完成新人認證的全部 29 關。'},
@@ -549,6 +550,7 @@ export const ACHIEVEMENTS = [
   { id: 'play_1',    name: '初次刷卡進場',   tier: '入門', reward: 30,  hidden: false, desc: '累計完成或挑戰 1 場值班' },
   { id: 'play_5',    name: '漸入佳境',       tier: '入門', reward: 40,  hidden: false, desc: '累計遊玩 5 場值班' },
   { id: 'first_win', name: '第一次成功下哨', tier: '入門', reward: 50,  hidden: false, desc: '在標準模式撐完 1:30 成功下哨' },
+  { id: 'fab_takeoff', name: '無塵室起飛', tier: '入門', reward: 40, hidden: false, desc: '在主畫面抓起角色並甩出去一次。' },
   { id: 'tap_char',  name: '職場黑雞湯',     tier: '入門', reward: 30,  hidden: false, desc: '在主畫面點擊角色聽黑雞湯 5 次' },
   { id: 'photo_1',   name: '值班紀念照',     tier: '入門', reward: 40,  hidden: false, desc: '複製、分享或儲存 1 張照片' },
 
@@ -601,7 +603,7 @@ export const STUDIO_POSES = [
 
 /* ==================== v2.0.0 更新日誌 ==================== */
 export const CHANGELOG_V2 = [
- {title:'v0.75 下班放風，盲盒續命',items:['白光辦公室變成真正可以走動的全螢幕小房間。搖桿、第一／第三人稱切換、茶水間、同事廢話與無塵室門口一次到位。','開箱可 360 度欣賞、搖盒、頂部撕封條與刮刮樂瞇牌。重複公仔退 50 幣；兩彈圖鑑獨立蓋章。','第二彈台灣零食玩偶裝加入抽池，齊套解鎖場景與成就。每日全破有 30% 機率加送盲盒券。','角色依稀有度排序。新年五色無塵服改用一般模式最高分 30～50 萬依序解鎖，舊收藏照留。','兩套普通 Blender 配件加入池 B。異界與跨年齊套光效、黃金榮耀裝備加強，省電模式關閉特效。載入時新增值班幹話輪播，辦公室可裝水、微波便當、趴桌休息看飛鳥。新增你提供的抒情女聲歌曲，首頁與辦公室淡入淡出循環。']},
+ {title:'v0.75 下班放風，盲盒續命',items:['白光辦公室變成真正可以走動的全螢幕小房間。搖桿、第一／第三人稱切換、茶水間、同事廢話與無塵室門口一次到位。','開箱可 360 度欣賞、搖盒、頂部撕封條與刮刮樂瞇牌。重複公仔退 50 幣；兩彈圖鑑獨立蓋章。','第二彈台灣零食玩偶裝加入抽池，齊套解鎖場景與成就。每日全破有 30% 機率加送盲盒券。','角色依稀有度排序。新年五色無塵服改用一般模式最高分 30～50 萬依序解鎖，舊收藏照留。','兩套普通 Blender 配件加入池 B。異界與跨年齊套光效、黃金榮耀裝備加強，省電模式關閉特效。載入時新增值班幹話輪播，辦公室可裝水、微波便當、趴桌休息看飛鳥。新增你提供的抒情女聲歌曲，首頁與辦公室淡入淡出循環。','辦公室大改裝成四個工位：有碰撞的桌椅、隨機同事走動、窗外日夜、綠植、交接投影幕、最高分白板與老闆辦公室。成功下哨才能進來；首頁盲盒只連到展示架。','茶水間加了零食架與小名手搖飲（花遊戲幣，喝了不加分）。抽屜偶爾有小確幸，同一班只可翻一次。','主畫面甩角色解鎖無塵室起飛。配件按部位展開、盲盒可縮放，整體換成可愛圓體與 CC0 小圖示。新人第一次進場會有短教學。','兩首主題曲各半機率輪播，女聲播放時辦公室有歌詞；兩首都讀不出來就讓爵士陪你值班。']},
  {title:'v0.74 辦公室放風時間',items:['下班前去茶水間喝口水吧！白光辦公室新增自由探索，用方向鍵或點地板移動。','工位、收藏櫃、茶水間、飲水機、窗戶與休息角落有專屬互動。這些都是放風用，不影響值班分數或扭蛋幣。']},
  {title:'v0.73 2027 新年快樂！機台拜託乖一點',items:['跨年還在值班？至少穿得喜氣一點！六件 2027 EX 慶祝飾品正式進值班裝備扭蛋池，1% 基礎機率，60 抽保底，沒集齊前會優先幫你補缺件。','新年無塵服加五色，赤金、煙火藍、香檳、翠玉、紫銀通通有。換裝稀有度用不同顏色分，一眼就知道那個小廢物有多稀有。','手機玩到像在烤地瓜的同事看過來：省電模式畫面最多 30 FPS、降低解析度與粒子，手機無塵室貼圖也瘦身。不要再讓低 FPS 偷延長關卡時間，現在按前景真實時間計時，切到背景會暫停計時。']},
  {title:'v0.72 新人報到，欸不是要下班了嗎',items:['阿軒、阿森、阿湧、阿韋今天來刷卡啦！角色庫多四個毛茸茸的同事，先別全部抓去加班。','光罩叫阿軒，雷射找阿森。兩個都會秒解自己專精的關卡，阿軒是為了甜點，阿森是自願加班（不要真的幫他多排一班）。','阿湧每解一關幫你多補一點 AVL，彷彿全廠只有他在積功德。阿韋抽扭蛋、盲盒都能打折。有折扣不代表你有錢，請冷靜。','免費配送券先用，沒有券也能花 180 扭蛋幣開盒。記得換阿韋再抽，不要抽完才想起來。','幸福日轉盤不是你的提款機，下哨再來轉。原本的紀錄跟收藏都還在，安心啦。','第一次進遊戲會跳出新版公告，看完就不會一直鬧你。換頁也稍微滑順一點，沒有把轉場做成看不完的電影。']},
@@ -614,7 +616,7 @@ export const CHANGELOG_V2 = [
  {title:'v0.65 今天又出事了',items:['新增三種連鎖事故，每次值班最多一次。沿用現有 Alarm 小遊戲，完成三階段獲得分數獎勵；保留原本值班、音樂及存檔。']},
  {title:'v0.64 值班命運',items:['新增值班輪盤、值班日記、夢境傳說限定裝飾。開場動畫改為載入完成後播放。']},
   { title: '🎁 改版補償（方案 B）', items: ['新架構升級可能無法繼承舊版存檔，首次登入可於上方一鍵領取 850 扭蛋幣（剛好兩次五連抽）。'] },
-  { title: '🕹️ 雙模式與夢境小房間', items: ['新增「無盡模式」獨立紀錄最高分與撐班時間。', '主畫面發呆 10 秒角色自動睡著進入「夢境小房間」：虛擬搖桿移動、踢翻箱子吃漢堡、敲凹機台、按 EMO 驚醒。'] },
+  { title: '🕹 雙模式與夢境小房間', items: ['新增「無盡模式」獨立紀錄最高分與撐班時間。', '主畫面發呆 10 秒角色自動睡著進入「夢境小房間」：虛擬搖桿移動、踢翻箱子吃漢堡、敲凹機台、按 EMO 驚醒。'] },
   { title: '🐶 8 位 3D 角色與 23 款配件', items: ['新增阿祐、阿程、阿嘟、這是卡比獸?，全角色升級立體五官與無塵服細節，支援重複抽角升星（最高 5★）。', '新增 23 款科技業／Fab 外觀配件與 360° 換裝轉盤。'] },
   { title: '🔧 15 款防縮放小遊戲與空中 OHT', items: ['擴充至 15 款全隨機小遊戲（全面取消同點連點防縮放），並加入空中 OHT 天車自動投放晶圓盒演出。', '干擾彈窗改純左右滑動消除，6 顆幫手道具統一常駐主畫面底部。'] },
   { title: '🎰 雙池扭蛋、成就、攝影棚與三軌音效', items: ['新增雙池扭蛋＋五連抽 85 折（425 幣）、22 項分級成就、隨機下班休息插畫、5 姿勢合照攝影棚與三軌 Web Audio 配樂。', '全面去識別化（統稱「黃光一號」、「原廠 CS 支援」）。'] }

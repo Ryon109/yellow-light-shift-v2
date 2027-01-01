@@ -101,7 +101,7 @@ export function claimDailyAll(save,random=Math.random){
 }
 /* ==================== FAB 福利社（消耗多餘扭蛋幣） ==================== */
 export const SHOP_CONSUMABLES = [
-  { id: 'cs_pack',     icon: '🛠️', name: '原廠 CS 支援 ×1', cost: 150, desc: '直接補充跨局 CS 支援庫存 +1，危急時秒解 3 個警報。' },
+  { id: 'cs_pack',     icon: '🛠', name: '原廠 CS 支援 ×1', cost: 150, desc: '直接補充跨局 CS 支援庫存 +1，危急時秒解 3 個警報。' },
   { id: 'coffee',      icon: '☕', name: '超商特大杯冰美式', cost: 80,  desc: '【下局生效】所有小遊戲限時 +1.0 秒（限帶 1 杯）。', singleUse: true },
   { id: 'guaiguai',    icon: '🟩', name: '機台綠色乖乖',     cost: 100, desc: '【下局生效】整局妥善率消耗降低 15%（限放 1 包）。', singleUse: true },
   { id: 'charm',       icon: '🧿', name: '班頭護身符',       cost: 120, desc: '【下局生效】值班輪盤必避開負面事件（地震／手臭／長官）。', singleUse: true },
@@ -154,7 +154,7 @@ export const ENDLESS_BUFFS = [
   { id: 'overtime',    icon: '🔥', name: '高壓加班',     desc: '妥善率消耗 +20%，但所有獲得分數 ×1.45' },
   { id: 'gold_hands',  icon: '⚡', name: '黃金手速',     desc: '速解 PERFECT 額外 +300 分，每層 Combo +60 分' },
   { id: 'call_center', icon: '📞', name: 'Call Center',  desc: '立刻獲得 Call MAE ×1 與 分紅補血 ×1' },
-  { id: 'iron_liver',  icon: '🛡️', name: '鐵打的肝',     desc: '機台妥善率每秒消耗永久減少 18%' }
+  { id: 'iron_liver',  icon: '🛡', name: '鐵打的肝',     desc: '機台妥善率每秒消耗永久減少 18%' }
 ];
 
 export function rollEndlessBuffChoices(count = 3) {

@@ -22,7 +22,7 @@ function city(g,w,h){let sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,
  for(let xx=x+7;xx<x+bw-10;xx+=14)for(let yy=y+10;yy<h;yy+=17){g.fillStyle=r()<.17?'#e9ddac':'#dce8ed';g.fillRect(xx,yy,6,8)}}
  g.fillStyle='#eaf2f8aa';g.fillRect(0,h*.08,w,4);grain(g,w,h)}
 function floor(g,w,h){g.fillStyle='#b8c5cc';g.fillRect(0,0,w,h);for(let i=0;i<=8;i++)for(let j=0;j<=8;j++){g.fillStyle=(i+j)%2?'#d3dce1':'#ccd8de';g.fillRect(i*w/8+2,j*h/8+2,w/8-3,h/8-3)}grain(g,w,h,22)}
-function door(g,w,h){g.fillStyle='#a8c0cb';g.fillRect(0,0,w,h);g.strokeStyle='#7795a2';g.lineWidth=15;g.strokeRect(14,14,w-28,h-28);g.fillStyle='#dce9e9';g.fillRect(w*.16,h*.10,w*.68,h*.28);g.fillStyle='#b1c4ca';g.fillRect(w*.19,h*.12,w*.62,h*.24);g.fillStyle='#253e4c';g.fillRect(w*.11,h*.44,w*.78,h*.12);g.textAlign='center';g.fillStyle='#fff5cb';g.font='bold 28px sans-serif';g.fillText('無塵室',w*.5,h*.495);g.font='14px sans-serif';g.fillText('FAB ACCESS',w*.5,h*.535);g.fillStyle='#4b6571';g.fillRect(w*.78,h*.58,w*.04,h*.17);grain(g,w,h)}
+function door(g,w,h){g.fillStyle='#a8c0cb';g.fillRect(0,0,w,h);g.strokeStyle='#7795a2';g.lineWidth=15;g.strokeRect(14,14,w-28,h-28);g.fillStyle='#dce9e9';g.fillRect(w*.16,h*.10,w*.68,h*.28);g.fillStyle='#b1c4ca';g.fillRect(w*.19,h*.12,w*.62,h*.24);g.fillStyle='#253e4c';g.fillRect(w*.11,h*.44,w*.78,h*.12);g.textAlign='center';g.fillStyle='#fff5cb';g.font='bold 28px FabIcons, FabRound, sans-serif';g.fillText('無塵室',w*.5,h*.495);g.font='14px FabIcons, FabRound, sans-serif';g.fillText('FAB ACCESS',w*.5,h*.535);g.fillStyle='#4b6571';g.fillRect(w*.78,h*.58,w*.04,h*.17);grain(g,w,h)}
 export function createScenery(T,scene,own,{office=false,enclosed=false}={}){
  const group=new T.Group();group.name=office?'office-studio-set':'fab-printed-set';scene.add(group);
  const tex=(w,h,draw)=>{const t=canvasTex(T,w,h,draw);own.textures.add(t);return t};
@@ -37,24 +37,28 @@ export function createScenery(T,scene,own,{office=false,enclosed=false}={}){
  }else{
   // Existing model includes the back window and skyline. Extend its picture with
   // a painted sky and city facade so it never opens onto a plain void.
-  const outside=surface(tex(1024,512,city));plane(0,1.8,-4.45,11.5,4.3,0,0,outside);
+  const outside=surface(tex(1024,512,city));const skyline=plane(-1.5,1.8,-4.45,14.5,4.3,0,0,outside);skyline.name='office-exterior-backdrop';
   if(enclosed){
    // Room's four structurally closed sides. Camera remains within these walls.
-   plane(-4.31,1.48,0,5.74,2.96,Math.PI/2,0,wall);plane(4.31,1.48,0,5.74,2.96,-Math.PI/2,0,wall);
-   plane(0,1.48,2.84,8.64,2.96,Math.PI,0,wall);
+   plane(-7.21,1.48,0,5.74,2.96,Math.PI/2,0,wall);// Right partition with a walkable opening to the manager room.
+   plane(4.31,1.48,-1.785,1.87,2.96,-Math.PI/2,0,wall);plane(4.31,1.48,1.645,2.39,2.96,-Math.PI/2,0,wall);plane(4.31,2.62,-.20,1.30,.65,-Math.PI/2,0,wall);
+   plane(7.25,1.48,0,5.74,2.96,-Math.PI/2,0,wall);
+   plane(5.78,1.48,2.84,2.94,2.96,Math.PI,0,wall);plane(5.78,1.48,-2.84,2.94,2.96,0,0,wall);
+   plane(5.78,2.96,0,2.95,5.74,0,Math.PI/2,wall);
+   plane(-1.45,1.48,2.84,11.54,2.96,Math.PI,0,wall);
    plane(.85,1.02,2.825,1.23,2.04,Math.PI,0,surface(tex(300,480,door)));
-   plane(0,2.96,0,8.64,5.74,0,Math.PI/2,wall);
+   plane(-1.45,2.96,0,11.54,5.74,0,Math.PI/2,wall);
    // North wall's existing window structure remains visible; solid borders close its edges.
-   plane(0,.33,-2.86,8.64,.66,0,0,wall);plane(0,2.80,-2.86,8.64,.32,0,0,wall);
+   plane(-1.45,.33,-2.86,11.54,.66,0,0,wall);plane(-1.45,2.80,-2.86,11.54,.32,0,0,wall);
    // Four broad translucent-looking luminaires.
    const glow=new T.MeshBasicMaterial({color:0xf8fbff,toneMapped:false,side:T.DoubleSide});own.materials.add(glow);
-   for(const x of [-2.5,2.5])for(const z of [-1.2,1.2])plane(x,2.943,z,2.45,.27,0,Math.PI/2,glow);
+   for(const x of [-5.3,-1.7,2.5])for(const z of [-1.2,1.2])plane(x,2.943,z,2.45,.27,0,Math.PI/2,glow);
   }else{
-   plane(0,-.38,0,15,12,0,-Math.PI/2,floorMat);
-   plane(-8,2.2,0,12,6,Math.PI/2,0,wall);plane(8,2.2,0,12,6,-Math.PI/2,0,wall);
+   plane(-1.45,-.38,0,17,12,0,-Math.PI/2,floorMat);
+   plane(-9.5,2.2,0,12,6,Math.PI/2,0,wall);plane(8,2.2,0,12,6,-Math.PI/2,0,wall);
   }
  }
- const amb=new T.AmbientLight(office?0xe9f2ff:0xbac7cf,office?.44:.23);group.add(amb);
- const fill=new T.DirectionalLight(office?0xe6efff:0xf6dba9,office?.35:.45);fill.position.set(-2,3,2);group.add(fill);
+ const amb=new T.AmbientLight(office?0xe9f2ff:0xbac7cf,office?.17:.23);group.add(amb);
+ const fill=new T.DirectionalLight(office?0xe6efff:0xf6dba9,office?.17:.45);fill.position.set(-2,3,2);group.add(fill);
  return group
 }

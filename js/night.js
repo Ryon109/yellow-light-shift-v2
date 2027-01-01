@@ -39,7 +39,7 @@ function corridor(g){
  for(const i of [60,140,790])poly('#fffde422',i,512,i+290,0,i+370,0,i+80,512);
  rect('#393735',0,0,1024,12);rect('#393735',0,495,1024,17);
  rect('#393735',505,0,14,512);rect('#ffda73',0,344,1024,7);
- rect('#262c30',32,37,197,64);g.fillStyle='#ffe08a';g.font='bold 38px monospace';g.fillText('BAY  07',50,82);
+ rect('#262c30',32,37,197,64);g.fillStyle='#ffe08a';g.font='bold 38px FabIcons, FabRound, sans-serif';g.fillText('BAY  07',50,82);
 }
 export function installNight(v,T,room){
  const world=new T.Group();world.visible=false;room.add(world);

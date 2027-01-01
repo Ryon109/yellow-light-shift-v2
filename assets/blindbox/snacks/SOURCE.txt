@@ -1,0 +1,4 @@
+Kenney Food Kit 2.0 by Kenney, CC0. Original creator license included. https://kenney-assets.itch.io/food-kit
+Mirror archive: https://github.com/WaviestSun/atelier-packs/releases/download/packs-2/kenney_food-kit.zip
+Archive checksum SHA256: cdad90853682499b94c9fda2f87678b24bfd8f3264e0ed323f6b6a27fd7c6f6f
+GLBs copied unmodified.

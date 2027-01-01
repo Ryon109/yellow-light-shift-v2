@@ -70,10 +70,14 @@ class AudioManager {
     this._theme = null;
     this._themeSource = null;
     this._themeBuffer = null;
+    this._themeSong = null;this._themeBuffers=new Map();this._themeLoads=new Map();this._themeErrors=new Set();
     this._themeLoading = false;
     this._themeGain = null;
     this._themeFailed = false;
     this._themePending = false;
+    this._themeEarlyEnds=0;
+    this._themeWatch=null;
+    this._boundAudioVisible=()=>{if(!document.hidden&&!this.muted&&this.currentTrack)this._handleFirstGesture()};
     this._fadeTimer = null;
     this._transitionId = 0;
     this._trackBus = null;
@@ -97,6 +101,8 @@ class AudioManager {
 
     this._ensureContext();
     this._updateUnlockBanner();
+    document.addEventListener('visibilitychange',this._boundAudioVisible);window.addEventListener('pageshow',this._boundAudioVisible);
+    if(!this._themeWatch)this._themeWatch=setInterval(()=>{if(document.hidden||this.muted||!this.currentTrack)return;this._updateUnlockBanner();if(this.ctx?.state==='running'&&!this._fadeTimer){if(this._usesTheme())this._syncTheme();else if(!this._timerId)this._startSequencer()}},1600);
   }
 
   _ensureContext() {
@@ -124,11 +130,14 @@ class AudioManager {
       this.masterGain.connect(this.ctx.destination);
 
       this.unlocked = this.ctx.state === 'running';
+      this.ctx.onstatechange=()=>{this._updateUnlockBanner();if(this.ctx?.state==='running'&&!this.muted&&this.currentTrack&&!this._fadeTimer){if(this._usesTheme())this._syncTheme();else if(!this._timerId)this._startSequencer()}};
       return true;
     } catch (_) {
       return false;
     }
   }
+
+  themePlaybackPosition() {const d=this._themeBuffer?.duration;if(this.currentTrack!=='lobby'||this._themeSong!=='after-shift-theme'||!d||!this._themeSource||this.muted||!this.ctx)return null;return ((this.ctx.currentTime-(this._themeStartedAt??this.ctx.currentTime))%d+d)%d;}
 
   _usesTheme() { return !this._themeFailed && this.currentTrack === 'lobby'; }
 
@@ -146,39 +155,60 @@ class AudioManager {
 
   _stopTheme() {
     if (this._themeSource) {
-      try { this._themeSource.stop(); this._themeSource.disconnect(); } catch (_) {}
+      try { this._themeSource.onended=null;this._themeSource.stop(); this._themeSource.disconnect(); } catch (_) {}
       this._themeSource = null;
     }
     if (this._themeFade) { try { this._themeFade.disconnect(); } catch (_) {} this._themeFade = null; }
   }
 
+  _loadThemeSong(name) {
+    if(this._themeBuffers.has(name))return Promise.resolve(this._themeBuffers.get(name));
+    if(this._themeLoads.has(name))return this._themeLoads.get(name);
+    const job=fetch(new URL('../assets/'+name+'.mp3?v=075',import.meta.url))
+      .then(r=>{if(!r.ok)throw Error('Theme unavailable');return r.arrayBuffer()})
+      .then(bytes=>new Promise((resolve,reject)=>this.ctx.decodeAudioData(bytes,resolve,reject)))
+      .then(buffer=>{this._themeBuffers.set(name,buffer);return buffer})
+      .catch(err=>{this._themeErrors.add(name);throw err})
+      .finally(()=>this._themeLoads.delete(name));
+    this._themeLoads.set(name,job);return job;
+  }
   _syncTheme() {
-    if (this._fadeTimer) return;
-    if (!this._usesTheme() || this.muted) { this._stopTheme(); return; }
-    if (!this._ensureContext() || this.ctx.state !== 'running') return;
-    if (this._themeSource) return;
-    if (this._themeBuffer) {
-      const source = this.ctx.createBufferSource();
-      source.buffer = this._themeBuffer;
-      source.loop = true;
-      const fade = this.ctx.createGain();
-      fade.gain.setValueAtTime(0, this.ctx.currentTime);
-      fade.gain.linearRampToValueAtTime(1, this.ctx.currentTime + .4);
-      source.connect(fade);
-      fade.connect(this._themeGain);
-      this._themeFade = fade;
-      source.start();
-      this._themeSource = source;
-      if (this._timerId) { clearInterval(this._timerId); this._timerId = null; }
-      return;
+    if(this._fadeTimer)return;
+    if(!this._usesTheme()||this.muted){this._stopTheme();return}
+    if(!this._ensureContext()||this.ctx.state!=='running')return;
+    if(this._themeSource){
+      // iOS implementations may occasionally fail to report the ended event.
+      if(this.ctx.currentTime-this._themeStartedAt>(this._themeBuffer?.duration||Infinity)+.6){this._stopTheme();this._themeSong=null;this._themeBuffer=null}
+      else return;
     }
-    if (this._themeLoading) return;
-    this._themeLoading = true;
-    fetch(new URL('../assets/after-shift-theme.mp3?v=075', import.meta.url))
-      .then(r => { if (!r.ok) throw new Error('Theme unavailable'); return r.arrayBuffer(); })
-      .then(bytes => new Promise((resolve, reject) => this.ctx.decodeAudioData(bytes, resolve, reject)))
-      .then(buffer => { this._themeBuffer = buffer; this._themeLoading = false; this._syncTheme(); })
-      .catch(() => { this._themeLoading = false; this._themeFailed = true; if (this._usesTheme() === false && ['lobby','game'].includes(this.currentTrack)) this._startSequencer(); });
+    const available=['shift-theme','after-shift-theme'].filter(n=>!this._themeErrors.has(n));
+    if(!available.length){this._themeFailed=true;this._startSequencer();return}
+    if(!available.includes(this._themeSong))this._themeSong=available[Math.floor(Math.random()*available.length)];
+    const name=this._themeSong;
+    this._themeBuffer=this._themeBuffers.get(name)||null;
+    if(!this._themeBuffer){
+      if(!this._themeLoading){this._themeLoading=true;
+        this._loadThemeSong(name).catch(()=>{}).finally(()=>{this._themeLoading=false;if(this.currentTrack==='lobby'&&!this.muted)this._syncTheme()});
+      }return
+    }
+    const source=this.ctx.createBufferSource();source.buffer=this._themeBuffer;source.loop=false;
+    const fade=this.ctx.createGain();fade.gain.setValueAtTime(0,this.ctx.currentTime);fade.gain.linearRampToValueAtTime(1,this.ctx.currentTime+.40);
+    const duration=this._themeBuffer.duration;const now=this.ctx.currentTime;
+    if(duration>1.4){fade.gain.setValueAtTime(1,now+duration-.45);fade.gain.linearRampToValueAtTime(0,now+duration)}
+    source.connect(fade);fade.connect(this._themeGain);this._themeFade=fade;this._themeStartedAt=now;this._themeSource=source;
+    source.onended=()=>{
+      if(this._themeSource!==source)return;
+      const age=this.ctx.currentTime-this._themeStartedAt;this._themeSource=null;
+      try{source.disconnect();fade.disconnect()}catch{}if(this._themeFade===fade)this._themeFade=null;
+      if(this.muted||this.currentTrack!=='lobby'||this._fadeTimer)return;
+      if(age<duration-1.2){this._themeEarlyEnds=age<3?this._themeEarlyEnds+1:0;if(this._themeEarlyEnds>=2){this._themeErrors.add(name);this._themeSong=null;this._themeEarlyEnds=0}}
+      else{this._themeSong=null;this._themeEarlyEnds=0}
+      this._themeBuffer=null;this._syncTheme();
+    };
+    try{source.start()}catch(e){this._stopTheme();this._themeErrors.add(name);this._themeSong=null;this._themeBuffer=null;this._syncTheme();return}
+    if(this._timerId){clearInterval(this._timerId);this._timerId=null}
+    // Defer decoding the second track until the first starts. It will be ready before its 2–3 minute turn.
+    for(const n of available)if(n!==name&&!this._themeBuffers.has(n))this._loadThemeSong(n).catch(()=>{});
   }
 
   _handleFirstGesture() {
@@ -225,6 +255,7 @@ class AudioManager {
     this._fadeTimer = null;
     const previous = this.currentTrack;
     this.currentTrack = trackName;
+    if(trackName==='lobby'&&previous!=='lobby'){this._themeSong=null;this._themeBuffer=null;this._themeEarlyEnds=0;}
     this._stepIndex = 0;
     this.tempoScale = 1.0;
     this._ensureContext();
@@ -525,7 +556,7 @@ class AudioManager {
     clearTimeout(this._fadeTimer);
     this._fadeTimer = null;
     this.currentTrack = null;
-    this.stopTrack();
+    this.stopTrack();clearInterval(this._themeWatch);this._themeWatch=null;document.removeEventListener('visibilitychange',this._boundAudioVisible);window.removeEventListener('pageshow',this._boundAudioVisible);
     window.removeEventListener('pointerdown', this._boundUnlock);
     window.removeEventListener('keydown', this._boundUnlock);
     window.removeEventListener('pointerup', this._boundUnlock, true);

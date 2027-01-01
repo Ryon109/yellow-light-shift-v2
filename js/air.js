@@ -7,7 +7,7 @@ function tools(T,parent){
  function sign(title,x,y,z,w,h,color='#234153',fg='#fff'){
   const c=document.createElement('canvas');c.width=768;c.height=128;
   const g=c.getContext('2d');g.fillStyle=color;g.fillRect(0,0,768,128);g.fillStyle=fg;
-  g.font='bold 84px sans-serif';g.textAlign='center';g.fillText(title,384,94,706);
+  g.font='bold 84px FabIcons, FabRound, sans-serif';g.textAlign='center';g.fillText(title,384,94,706);
   const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));
   parent.add(o);o.position.set(x,y,z)
  }

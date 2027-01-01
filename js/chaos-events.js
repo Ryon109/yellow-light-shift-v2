@@ -28,7 +28,7 @@ export const CAMEO_EVENTS = [
   { id: 'rong', icon: '🦕', name: '榮哥路過',     text: '「辛苦啦，拿去買飲料！」獲得 +30 🪙' },
   { id: 'wang', icon: '🐶', name: '旺哥路過',     text: '「先喘口氣，這 3 秒我幫你頂著！」妥善率暫停下降 3 秒' },
   { id: 'atu',  icon: '👴', name: '凸槌阿塗路過', text: '「欸我碰一下…怎麼警報換位置了？」警報順序隨機洗牌！' },
-  { id: 'dd',   icon: '🕶️', name: 'DD 突擊盯場', text: '盯場 8 秒：不失誤發 +500 分獎金，失誤多扣 6% 妥善率！' }
+  { id: 'dd',   icon: '🕶', name: 'DD 突擊盯場', text: '盯場 8 秒：不失誤發 +500 分獎金，失誤多扣 6% 妥善率！' }
 ];
 
 export function rollCameo(activeCharId, rng = Math.random) {
@@ -60,7 +60,7 @@ export function rollTemptation(rng = Math.random) {
 }
 
 export const FINAL_15_EVENTS = [
-  { id: 'early_relief', icon: '🌤️', name: '下一班提早來接', desc: '最後 15 秒妥善率消耗減半！' },
+  { id: 'early_relief', icon: '🌤', name: '下一班提早來接', desc: '最後 15 秒妥善率消耗減半！' },
   { id: 'final_rush',   icon: '🔥', name: '全線最後衝刺',   desc: '最後 15 秒分數 ×2，但警報加速連發！' },
   { id: 'calm_tool',    icon: '🍀', name: '設備突然乖了',   desc: '6 秒內暫停產出新 Alarm！' }
 ];
@@ -72,7 +72,7 @@ export function rollFinal15(rng = Math.random) {
 export function rollScratchPrizes(rng = Math.random) {
   const pool = [
     { id: 'c120', icon: '💰', label: '+120 🪙', coins: 120, cs: 0 },
-    { id: 'cs1',  icon: '🛠️', label: 'CS 支援 ×1', coins: 0, cs: 1 },
+    { id: 'cs1',  icon: '🛠', label: 'CS 支援 ×1', coins: 0, cs: 1 },
     { id: 'c60',  icon: '🪙', label: '+60 🪙', coins: 60, cs: 0 },
     { id: 'c30',  icon: '🪙', label: '+30 🪙', coins: 30, cs: 0 },
     { id: 'praise', icon: '👏', label: '主管口頭嘉獎', coins: 0, cs: 0 }

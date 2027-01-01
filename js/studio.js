@@ -91,7 +91,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     drawRoundRect(ctx, -bodyW / 2 - 14, -44, 24, 44, 5);
     ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 10px sans-serif';
+    ctx.font = 'bold 10px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('乖', -bodyW / 2 - 2, -20);
   } else if (accValues.includes('acc_mini_foup')) {
@@ -656,7 +656,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.lineWidth = 1.5;
     ctx.fillRect(-6, -24, 12, 26); ctx.strokeRect(-6, -24, 12, 26);
     ctx.fillStyle = '#dc2626';
-    ctx.font = 'bold 9px sans-serif';
+    ctx.font = 'bold 9px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('乖', 0, -10);
   }
@@ -791,7 +791,7 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
     ctx.fillStyle = '#0ea5e9';
     ctx.fillRect(60, 78, 80, 48);
     ctx.fillStyle = '#fff';
-    ctx.font = 'bold 13px monospace';
+    ctx.font = 'bold 13px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('SHIFT DONE', 100, 106);
 
@@ -818,7 +818,7 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
 
     // 喘氣符號 & 咖啡杯
     ctx.fillStyle = '#93c5fd';
-    ctx.font = 'bold 18px sans-serif';
+    ctx.font = 'bold 18px FabIcons, FabRound, sans-serif';
     ctx.fillText('呼… 哈…', 290, 92);
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(102, 122, 26, 28);
@@ -852,7 +852,7 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
   drawRoundRect(ctx, 12, 10, 96, 26, 6);
   ctx.fill();
   ctx.fillStyle = '#fde047';
-  ctx.font = 'bold 13px sans-serif';
+  ctx.font = 'bold 13px FabIcons, FabRound, sans-serif';
   ctx.textAlign = 'left';
   ctx.fillText(`考績評價：${grade}`, 20, 28);
 
@@ -864,7 +864,7 @@ export function renderRestIllustration(canvas, { cleared = true, grade = 'S' } =
   ctx.beginPath(); ctx.moveTo(0, h - 42); ctx.lineTo(w, h - 42); ctx.stroke();
 
   ctx.fillStyle = '#fff3c4';
-  ctx.font = 'bold 18px "Noto Sans TC", sans-serif';
+  ctx.font = 'bold 18px FabIcons, FabRound, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(COPY.REST_ART_LINE, w / 2, h - 21);
@@ -984,7 +984,7 @@ export class StudioController {
     ctx.lineWidth = 2;
     ctx.strokeRect(92, 82, 222, 34);
     ctx.fillStyle = '#ffd24c';
-    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.font = 'bold 20px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(`${MACHINE_NAME}  LITHO-01`, 203, 99);
@@ -1021,11 +1021,11 @@ export class StudioController {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#ffd24c';
-    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.font = 'bold 20px FabIcons, FabRound, sans-serif';
     ctx.fillText(`《值班大作戰》值班紀念`, 42, 350);
 
     ctx.fillStyle = '#fff7dc';
-    ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
+    ctx.font = 'bold 15px FabIcons, FabRound, sans-serif';
     ctx.fillText(`值班員：${charDef.name} ${starStr}（${suitDef.name}）`, 42, 376);
 
     const isEndless = this.context.mode === 'endless';
@@ -1038,7 +1038,7 @@ export class StudioController {
     const showGrade = this.context.grade || save.stats.bestStdGrade || 'I';
 
     ctx.fillStyle = '#86efac';
-    ctx.font = 'bold 14px monospace';
+    ctx.font = 'bold 14px FabIcons, FabRound, sans-serif';
     if (isEndless) {
       ctx.fillText(`無盡模式紀錄：${showScore.toLocaleString()} 分｜撐班 ${formatTimeSec(showTime)}`, 42, 404);
     } else {
@@ -1057,7 +1057,7 @@ export class StudioController {
     drawRoundRect(ctx, 414, 384, 280, 40, 8);
     ctx.fill();
     ctx.fillStyle = '#fde68a';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = 'bold 13px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(`姿勢：${poseLabel} ｜ 裝備：${accIcons || '標準無塵服'}`, 554, 409);
 
@@ -1074,7 +1074,7 @@ export class StudioController {
     });
 
     ctx.fillStyle = 'rgba(255, 243, 196, 0.75)';
-    ctx.font = 'bold 12px monospace';
+    ctx.font = 'bold 12px FabIcons, FabRound, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(`PHOTO STUDIO // ${APP_VERSION}`, w - 26, 30);
   }
@@ -1107,8 +1107,8 @@ export class StudioController {
     g.fillStyle='#fffdf4';g.fillRect(0,0,1040,1040);
     $('picNote').textContent='';
     if(empty){
-      g.fillStyle='#292838';g.fillRect(40,40,960,800);g.textAlign='center';g.fillStyle='#ffd477';g.font='900 68px sans-serif';g.fillText('尚未收藏拍立得',520,401);
-      g.fillStyle='white';g.font='bold 38px sans-serif';g.fillText('進入夢境，找找學長遺失的東西',520,505);
+      g.fillStyle='#292838';g.fillRect(40,40,960,800);g.textAlign='center';g.fillStyle='#ffd477';g.font='900 68px FabIcons, FabRound, sans-serif';g.fillText('尚未收藏拍立得',520,401);
+      g.fillStyle='white';g.font='bold 38px FabIcons, FabRound, sans-serif';g.fillText('進入夢境，找找學長遺失的東西',520,505);
       g.fillStyle='#343243';g.fillText('解鎖隱藏成就後，就能在這裡看照片。',520,950);return
     }
     g.save();g.translate(40,40);
@@ -1125,7 +1125,7 @@ export class StudioController {
       const stats=s.stats, endless=this.context.mode==='endless',best=endless?stats.bestEndlessScore:stats.bestStdScore;
       const score=this.context.score??best;
       const stamp=egg?new Date(s.achievements[egg.id]):new Date();
-      const txt=(str,x,y,size,color,max)=>{g.fillStyle=color;g.font='900 '+size+'px sans-serif';g.fillText(str,x,y,max)};
+      const txt=(str,x,y,size,color,max)=>{g.fillStyle=color;g.font='900 '+size+'px FabIcons, FabRound, sans-serif';g.fillText(str,x,y,max)};
       const badge=egg?'SECRET   /   '+String(ACHIEVEMENTS.filter(a=>a.hidden).indexOf(egg)+1).padStart(2,'0'):'FAB   /   01';
       g.fillStyle='#252333';drawRoundRect(g,69,68,egg?258:201,63,16);g.fill();txt(badge,91,111,30,'#ffda79',222);
       txt(egg?egg.name:def.name+'  ·  '+STUDIO_POSES.find(p=>p.id===id).label,54,921,51,'#262331',692);

@@ -11,7 +11,7 @@ function disc(g,c,x,y,z,r,h){return mesh(g,new T.CylinderGeometry(r,r,h,40),c,x,
 function label(g,text,w,h,x,y,z,bg='#242834',fg='#fff0a8'){
  const c=document.createElement('canvas');c.width=512;c.height=256;
  const a=c.getContext('2d');a.fillStyle=bg;a.fillRect(0,0,512,256);
- a.font='900 150px sans-serif';a.fillStyle=fg;a.textAlign='center';a.fillText(text,256,181,458);
+ a.font='900 150px FabIcons, FabRound, sans-serif';a.fillStyle=fg;a.textAlign='center';a.fillText(text,256,181,458);
  const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(c)}));
  o.position.set(x,y,z);g.add(o);return o
 }
