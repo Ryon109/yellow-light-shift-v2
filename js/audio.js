@@ -174,7 +174,7 @@ class AudioManager {
     }
     if (this._themeLoading) return;
     this._themeLoading = true;
-    fetch(new URL('../assets/shift-theme-original.mp3?v=064vol', import.meta.url))
+    fetch(new URL('../assets/after-shift-theme.mp3?v=075', import.meta.url))
       .then(r => { if (!r.ok) throw new Error('Theme unavailable'); return r.arrayBuffer(); })
       .then(bytes => new Promise((resolve, reject) => this.ctx.decodeAudioData(bytes, resolve, reject)))
       .then(buffer => { this._themeBuffer = buffer; this._themeLoading = false; this._syncTheme(); })

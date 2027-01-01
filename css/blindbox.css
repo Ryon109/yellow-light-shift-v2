@@ -17,7 +17,7 @@
 @keyframes bbflash{0%{background:#fff7d6;opacity:1}100%{background:#fff7d6;opacity:0}}
 @keyframes bbshake{0%,100%{transform:translate(0)}25%{transform:translate(5px,-4px)}50%{transform:translate(-4px,3px)}75%{transform:translate(2px,1px)}}
 #bb-tear-track{position:absolute;left:15%;right:15%;top:53%;height:31px;border:2px solid #ede5ce;border-radius:18px;background:repeating-linear-gradient(135deg,#ce5250 0px,#ce5250 10px,#a13232 10px,#a13232 20px);box-shadow:0 3px 16px #0008;touch-action:none;z-index:3}#bb-tear-track[hidden]{display:none}#bb-tear-fill{height:100%;width:0;background:repeating-linear-gradient(135deg,#e6d8b9 0px,#e6d8b9 8px,#bdaf8c 8px,#bdaf8c 16px);border-radius:16px}#bb-tear-handle{position:absolute;left:0;top:-13px;font-size:43px;line-height:1;color:#fff0d8;text-shadow:0 3px 3px #0009;transform:translateX(-15%);pointer-events:none}
-.bb-body{padding:12px 15px 7px;flex:none;max-height:34%;overflow:auto;background:#f7f3e8}.bb-body h3{font-size:19px;margin:0 0 5px;font-weight:950}.bb-body p{margin:3px 0 7px;font-size:13px;color:#48535b}.bb-body strong{color:#2b3440}.bb-footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#eee8d8;flex:none;border-top:1px solid #c5baa3}
+.bb-body{padding:12px 15px 7px;flex:0 1 auto;min-height:0;max-height:34%;overflow:auto;background:#f7f3e8}.bb-body h3{font-size:19px;margin:0 0 5px;font-weight:950}.bb-body p{margin:3px 0 7px;font-size:13px;color:#48535b}.bb-body strong{color:#2b3440}.bb-footer{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px max(12px,env(safe-area-inset-bottom));background:#eee8d8;flex:none;border-top:1px solid #c5baa3}
 .bb-footer button{flex:1;white-space:normal}.bb-footer button.primary{background:#f5c64f;border:2px solid #776025;box-shadow:0 3px 0 #b59d60}.bb-footer button.secondary{background:#fdf9ec}
 .bb-series{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:8px 0}.bb-series button{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:11px;padding:6px;line-height:1.15;text-align:left;min-height:36px}.bb-series button.locked{background:#e7e3d7;color:#7b817d}.bb-series button.gold{background:#f8dc83}.bb-series b{font-size:11px;white-space:nowrap}
 .bb-odds{color:#687277;font-size:11px!important}.bb-reveal{color:#b4661c!important}.bb-stage [hidden]{display:none!important}#bb-fallback{position:absolute;inset:0;display:grid;place-items:center;color:white;text-align:center;padding:22px;background:#253542}
@@ -27,3 +27,42 @@
 @media(prefers-reduced-motion:reduce){.bb-stage.shake,#bb-flash.flash{animation:none}}
 
 .bb-walk-ui{position:absolute;inset:0;pointer-events:none;z-index:4;display:flex;align-items:flex-end;justify-content:space-between;padding:12px;gap:8px}.bb-walk-ui button{pointer-events:auto;touch-action:none;user-select:none}.bb-walk-pad{display:grid;grid-template-columns:repeat(3,45px);grid-template-rows:43px 43px;gap:4px}.bb-walk-pad button{padding:0;background:#fef9e6d9;color:#283949;border:1px solid #6b7a7c}.bb-walk-pad button[data-walk=up]{grid-area:1/2}.bb-walk-pad button[data-walk=left]{grid-area:2/1}.bb-walk-pad button[data-walk=down]{grid-area:2/2}.bb-walk-pad button[data-walk=right]{grid-area:2/3}.bb-walk-hint{position:absolute;top:44px;left:10px;max-width:90%;padding:7px 10px;border-radius:9px;background:#fffcf1eb;color:#304351;font-weight:750;font-size:12px}.bb-walk-interact{background:#f5cb66!important;min-width:72px}.bb-walk-interact:disabled{opacity:.45!important}
+
+/* v0.75 immersive office; exactly the screen-size dream HUD layout. */
+#modal-blindbox.bb-office-full{padding:0!important;inset:0;background:#b4c5ce!important}
+#modal-blindbox.bb-office-full>.bb-panel{width:100%!important;height:100dvh!important;max-width:100%;max-height:100%;border:0;border-radius:0;display:flex;box-shadow:none;background:#c3d0d5}
+.bb-office-full .bb-header,.bb-office-full .bb-tabs,.bb-office-full .bb-body,.bb-office-full .bb-footer,.bb-office-full #bb-stage-label{display:none!important}
+.bb-office-full #bb-stage{height:100%;width:100%;min-height:0;flex:1}
+.bb-office-full #bb-canvas{width:100%;height:100%}
+.bb-office-hud{position:absolute;inset:0;z-index:7;pointer-events:none;display:flex;align-items:center;flex-direction:column;padding:calc(env(safe-area-inset-top) + 9px) 8px 0;gap:8px;box-sizing:border-box}
+.bb-office-look{position:absolute;inset:0;pointer-events:auto;touch-action:none}
+.bb-office-hud .dream-header{pointer-events:auto;z-index:2}
+.bb-office-hud .dream-header .bb-office-pov,.bb-office-actions .dream-action-btn{background:#ffd063;color:#252331;border:2px solid #27222e;border-radius:13px;box-shadow:0 3px #211e27;font-weight:900}
+.bb-office-tip{z-index:2}
+.bb-office-hud.first .bb-office-cross{position:absolute;left:50%;top:50%;width:11px;height:11px;border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #252331;transform:translate(-50%,-50%)}
+.bb-office-hud .bb-office-joy{position:absolute;left:18px;bottom:calc(env(safe-area-inset-bottom) + 24px);width:112px;height:112px;border-radius:50%;background:#29253180;pointer-events:auto;touch-action:none;display:grid;place-items:center}
+.bb-office-hud .joy-knob{width:49px;height:49px;border:3px solid #252331;background:#ffcf5d;border-radius:50%;box-shadow:0 3px #1916227a;pointer-events:none}
+.bb-office-hud .bb-office-actions{position:absolute;right:14px;bottom:calc(env(safe-area-inset-bottom) + 18px);display:grid;gap:7px;pointer-events:auto;z-index:2;align-items:stretch}
+.bb-office-actions button{min-height:44px;font-size:14px;padding:7px 10px}
+.bb-office-actions .bb-office-act:disabled{opacity:.38}
+.bb-office-speech{position:absolute;top:calc(env(safe-area-inset-top) + 118px);pointer-events:none;left:50%;transform:translateX(-50%);color:#283242;background:#fff4dc;border:2px solid #2a303d;border-radius:16px;box-shadow:0 4px #24252b66;max-width:74%;padding:8px 12px;font-weight:800;font-size:13px}
+.bb-bubble{position:absolute;z-index:3;right:9px;top:48px;width:min(185px,58%);padding:8px 10px;background:#fff3d9;color:#26323a;border:2px solid #293340;border-radius:14px;font-weight:800;box-shadow:0 4px 9px #0004;pointer-events:none;font-size:13px}
+.bb-bubble::after{content:'';position:absolute;bottom:-8px;right:18px;width:11px;height:11px;background:#fff3d9;border-right:2px solid #293340;border-bottom:2px solid #293340;transform:rotate(45deg)}
+#bb-stage #bb-scratch{position:absolute;inset:8% 8% 6%;width:84%;height:86%;z-index:5;border-radius:13px;border:2px solid #edd298;box-shadow:0 5px 18px #0008;touch-action:none;cursor:grab}
+#bb-stage #bb-scratch.complete{pointer-events:none;visibility:hidden}
+.bb-series-pick{display:flex;gap:6px;margin:9px 0 5px}.bb-series-pick button{flex:1;font-size:11px;padding:4px;background:#eee4d3}.bb-series-pick button[aria-pressed=true]{background:#ffd56c;border-color:#7c5a24}
+.bb-dex-title{margin:7px 0 3px;font-size:13px;color:#47525b}
+.bb-series button{position:relative;min-height:43px;align-items:center;flex-direction:column;justify-content:center}.bb-series button.owned{border-color:#c5774d;background:#fff3cd}.bb-series button.gold{border-color:#bb9139;background:#ffeab2}
+.bb-stamp{display:inline-block;color:#b04532;border:1px solid #b04532;border-radius:6px;transform:rotate(-8deg);padding:2px 3px;font-size:10px!important;letter-spacing:.03em}.bb-series button.locked .bb-stamp{border:0;color:#888}
+.bb-series button img{width:52px;height:52px;object-fit:contain}
+.bb-series button.locked img{filter:grayscale(1);opacity:.36}
+@media(max-height:510px) and (orientation:landscape){#modal-blindbox.bb-office-full>.bb-panel{display:flex}.bb-office-hud .bb-office-joy{width:86px;height:86px}.bb-office-hud .bb-office-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.bb-secret-silhouette{display:grid;place-items:center;width:52px;height:52px;border-radius:22px;background:#26343e;color:#f6d27b;font-size:28px;font-weight:1000}.bb-series button.owned img{border-radius:8px}.bb-series button{min-height:92px}
+
+/* Leave the action row in view on short phones. The catalogue scrolls. */
+@media(max-height:640px) and (orientation:portrait){
+ .bb-header{padding:5px 10px}.bb-tabs{padding:5px 8px}
+ .bb-panel .bb-footer button{padding:6px 5px;font-size:12px}
+ .bb-stage{min-height:155px}
+}

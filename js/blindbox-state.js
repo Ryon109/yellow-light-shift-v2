@@ -1,3 +1,4 @@
+import {SNACK_FIGURES} from './snack-figures.js';
 import {blindboxPrice} from './crew-perks.js';
 // Independent cosmetic collection. One earned ticket per completed standard shift,
 // or an endless run of >=90 s. Earned game coins may pay for a box; no real money. Cosmetic only.
@@ -12,13 +13,18 @@ export const FIGURES=[
  {id:'snorlax',name:'這是卡比獸？',en:'Is that Snorlax?',tag:'佛系重開機',quote:'Zen reboot.'},
  {id:'acheng',name:'阿程',en:'A-Cheng',tag:'傳說準時下班',quote:'Legendary on-time departure.',hidden:true}
 ];
+export const SERIES={series1:FIGURES,series2:SNACK_FIGURES};
+export const seriesFor=id=>SNACK_FIGURES.some(f=>f.id===id)?'series2':'series1';
+export const figuresFor=series=>SERIES[series]||FIGURES;
+export const allFigures=()=>[...FIGURES,...SNACK_FIGURES];
+export const completeSet=(owned,series)=>figuresFor(series).filter(f=>!f.hidden).every(f=>Number(owned?.[f.id])>0);
 const count=(v,max=99999)=>Math.max(0,Math.min(max,Math.floor(Number(v)||0)));
-const ids=new Set(FIGURES.map(x=>x.id));
+const ids=new Set(allFigures().map(x=>x.id));
 export function sanitizeBlindbox(raw){
  const r=raw&&typeof raw==='object'?raw:{};
- const owned=Object.fromEntries(FIGURES.map(f=>[f.id,count(r.owned?.[f.id])]).filter(([,v])=>v>0));
- const pending=r.pending&&ids.has(r.pending.id)?{id:r.pending.id,stage:['delivered','torn','peek'].includes(r.pending.stage)?r.pending.stage:'delivered'}:null;
- return {tickets:raw==null?1:count(r.tickets),owned,pending,total:Math.max(count(r.total),Object.values(owned).reduce((a,b)=>a+b,0)),last:r.last&&ids.has(r.last)?r.last:null};
+ const owned=Object.fromEntries(allFigures().map(f=>[f.id,count(r.owned?.[f.id])]).filter(([,v])=>v>0));
+ const pending=r.pending&&ids.has(r.pending.id)?{id:r.pending.id,series:seriesFor(r.pending.id),stage:['delivered','torn','peek'].includes(r.pending.stage)?r.pending.stage:'delivered'}:null;
+ return {tickets:raw==null?1:count(r.tickets),owned,pending,total:Math.max(count(r.total),Object.values(owned).reduce((a,b)=>a+b,0)),seriesTotals:{series1:Math.max(count(r.seriesTotals?.series1??r.total),FIGURES.reduce((n,f)=>n+(owned[f.id]||0),0)),series2:Math.max(count(r.seriesTotals?.series2),SNACK_FIGURES.reduce((n,f)=>n+(owned[f.id]||0),0))},last:r.last&&ids.has(r.last)?r.last:null};
 }
 export function awardShiftTicket(save,{cleared,isEndless,elapsedSec}){
  if((!isEndless&&cleared)||(isEndless&&elapsedSec>=90)){
@@ -26,7 +32,7 @@ export function awardShiftTicket(save,{cleared,isEndless,elapsedSec}){
  }
  return false;
 }
-export function beginBox(save,random=Math.random,{pay=false}={}){
+export function beginBox(save,random=Math.random,{pay=false,series='series1'}={}){
  const b=save.blindbox;if(b.pending)return b.pending;
  if(!b.tickets){
   if(!pay)return null;
@@ -36,8 +42,8 @@ export function beginBox(save,random=Math.random,{pay=false}={}){
  }else b.tickets--;
  // Fixed, disclosed probabilities: hidden 2%; common types each 12.25%.
  const r=Math.max(0,Math.min(.999999999,random()));
- const id=FIGURES[r<.02?8:Math.min(7,Math.floor((r-.02)/.1225))].id;
- b.pending={id,stage:'delivered'};return b.pending;
+ const pool=figuresFor(series);const id=pool[r<.02?8:Math.min(7,Math.floor((r-.02)/.1225))].id;
+ b.pending={id,series:seriesFor(id),stage:'delivered'};return b.pending;
 }
 export function setBoxStage(save,stage){
  const p=save.blindbox.pending;
@@ -46,5 +52,5 @@ export function setBoxStage(save,stage){
 }
 export function finishBox(save){
  const b=save.blindbox,p=b.pending;if(!p||p.stage!=='peek')return null;
- const duplicate=!!b.owned[p.id];b.owned[p.id]=count((b.owned[p.id]||0)+1);b.total=count(b.total+1);b.last=p.id;b.pending=null;return {id:p.id,duplicate};
+ const duplicate=!!b.owned[p.id],refund=duplicate?50:0;if(duplicate)save.coins=Math.max(0,Math.floor(Number(save.coins)||0))+refund;else b.owned[p.id]=1;const series=seriesFor(p.id);b.total=count(b.total+1);b.seriesTotals=b.seriesTotals||{series1:0,series2:0};b.seriesTotals[series]=count((b.seriesTotals[series]||0)+1);b.last=p.id;b.pending=null;return {id:p.id,series,duplicate,refund};
 }

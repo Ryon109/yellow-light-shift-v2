@@ -43,17 +43,27 @@ export function getDailyDefsForDate(dateKey) {
   });
 }
 
-export function ensureDailyState(save) {
+export function ensureDailyState(save,random=Math.random) {
   const today = getTodayKey();
   const defs = getDailyDefsForDate(today);
-  if (!save.daily || save.daily.date !== today || !Array.isArray(save.daily.quests) || save.daily.quests.length !== 3) {
+  if (!save.daily || save.daily.date !== today) {
     save.daily = {
       date: today,
       allClaimed: false,
+      ticketRoll: random()<.30,
       quests: defs.map(d => ({ id: d.id, progress: 0, claimed: false }))
     };
   }
-  return { state: save.daily, defs };
+  // Repair only damaged rows. Preserve valid progress and all prior claims.
+  const d=save.daily, rows=Array.isArray(d.quests)?d.quests:[];
+  if(rows.length!==3 || defs.some((def,i)=>rows[i]?.id!==def.id || !Number.isFinite(rows[i].progress))){
+    d.quests=defs.map((def,i)=>{
+      const q=rows.find(row=>row?.id===def.id) || (rows[i]?.id ? null : rows[i]);
+      return {id:def.id, progress:Math.max(0,Math.min(def.target,Number(q?.progress)||0)), claimed:!!q?.claimed};
+    });
+  }
+  if(!d.allClaimed && typeof d.ticketRoll!=='boolean')d.ticketRoll=random()<.30;
+  return { state: d, defs };
 }
 
 export function trackDailyProgress(save, type, amount = 1) {
@@ -79,6 +89,16 @@ export function hasClaimableDaily(save) {
   return anyQuest || (allDone && !state.allClaimed);
 }
 
+// Grant coins, CS and a possible shared blindbox ticket as one idempotent update.
+export function claimDailyAll(save,random=Math.random){
+ const {state,defs}=ensureDailyState(save,random);if(state.allClaimed||!state.quests.every((q,i)=>q.progress>=defs[i].target))return null;
+ const ticket=typeof state.ticketRoll==='boolean'?state.ticketRoll:random()<.30;
+ state.ticketRoll=ticket;state.ticketAwarded=ticket;state.allClaimed=true;
+ save.coins=Math.max(0,Number(save.coins)||0)+DAILY_ALL_BONUS.coins;
+ save.csSupport=Math.max(0,Number(save.csSupport)||0)+DAILY_ALL_BONUS.cs;
+ if(ticket)save.blindbox.tickets=Math.min(99999,(Number(save.blindbox.tickets)||0)+1);
+ return {ticket,coins:DAILY_ALL_BONUS.coins,cs:DAILY_ALL_BONUS.cs}
+}
 /* ==================== FAB 福利社（消耗多餘扭蛋幣） ==================== */
 export const SHOP_CONSUMABLES = [
   { id: 'cs_pack',     icon: '🛠️', name: '原廠 CS 支援 ×1', cost: 150, desc: '直接補充跨局 CS 支援庫存 +1，危急時秒解 3 個警報。' },

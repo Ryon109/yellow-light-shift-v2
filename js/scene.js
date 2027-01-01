@@ -30,7 +30,7 @@ function makeCanvasTexture(THREE, width, height, drawFn) {
 }
 
 export class CleanroomScene {
-  constructor({ canvas, fallbackCanvas, onCharClick, onCharThrow, onAlarmClick, powerSaving=false } = {}) {
+  constructor({ canvas, fallbackCanvas, onCharClick, onCharThrow, onAlarmClick, powerSaving=false, deferBayLoad=false } = {}) {
     this.canvas = canvas;
     this.fallbackCanvas = fallbackCanvas;
     this.onCharClick = onCharClick || (() => {});
@@ -38,7 +38,7 @@ export class CleanroomScene {
     this.onAlarmClick = onAlarmClick || (() => {});
 
     this.use2D = false;
-    this.powerSaving=!!powerSaving;this._lastRenderedTs=0;
+    this.powerSaving=!!powerSaving;this.deferBayLoad=!!deferBayLoad;this._lastRenderedTs=0;
     this.mode = 'home'; // 'home' | 'play' | 'wardrobe' | 'dream'
     this.time = 0;
     this.rafId = null;
@@ -132,12 +132,14 @@ export class CleanroomScene {
       this._buildOHT(THREE);
       this._initParticlePools(THREE);
       this._buildSleepSprite(THREE);
-      loadBay(this,THREE);
+      if(!this.deferBayLoad)this.beginBayLoad();
     } catch (err) {
       console.warn('[CleanroomScene] WebGL 初始化失敗，切換至 Canvas 2D 備援:', err);
       this._enable2DFallback();
     }
   }
+
+  beginBayLoad(){if(this._bayStarted||this.use2D)return;this._bayStarted=true;loadBay(this,window.THREE)}
 
   _enable2DFallback() {
     this.use2D = true;
@@ -634,7 +636,7 @@ export class CleanroomScene {
     this.charGroup = group;
     if (this.charGroup) {
       this.charGroup.position.set(this.charPos.x, 0, this.charPos.z);
-      this.scene.add(this.charGroup);
+      this.scene.add(this.charGroup);this.charGroup.traverse(o=>{if(o.userData?.cosmeticFX)o.visible=!this.powerSaving});
     }
   }
 
@@ -1076,7 +1078,7 @@ export class CleanroomScene {
       this.charGroup.rotation.set(this.mode === 'home' ? this.toss.rx : 0, this.charPos.yaw, this.mode === 'home' ? this.toss.rz : 0);
 
       // 驅動角色肢體（若 chars.js 有掛載 animRefs）
-      this.charGroup.userData.effects?.forEach(effect=>effect(this.time));
+      if(!this.powerSaving)this.charGroup.userData.effects?.forEach(effect=>effect(this.time));
       const refs = this.charGroup.userData.animRefs;
       if (refs) {
         const swing = walking ? Math.sin(this.time * 12) * 0.65 : 0;
@@ -1135,7 +1137,9 @@ export class CleanroomScene {
 
   _updateCamera(dt) {
     const night=this.mode==='dream'&&this.night;
-    const cam=this.camera, fov=night?(this.first?(cam.aspect<.8?90:74):(cam.aspect<.8?81:62)):48;
+    const cam=this.camera;
+    const wardrobeHat=this.mode==='wardrobe' && this.charGroup?.userData.tallHat;
+    const fov=night?(this.first?(cam.aspect<.8?90:74):(cam.aspect<.8?81:62)):(wardrobeHat?53:48);
     if(cam.fov!==fov){cam.fov=fov;cam.updateProjectionMatrix()}
     if(this.charGroup)this.charGroup.visible=!(night&&this.first);
     if(night&&this.caught){cam.position.set(-1.65,2.17,4.55);cam.lookAt(-1.65,1.13+this.charGroup.position.y,1.93);return}
@@ -1495,7 +1499,7 @@ export class CleanroomScene {
 
   setPowerSaving(enabled){
     enabled=!!enabled;if(this.powerSaving===enabled)return;
-    this.powerSaving=enabled;this._lastRenderedTs=0;
+    this.powerSaving=enabled;this._lastRenderedTs=0;this.charGroup?.traverse(o=>{if(o.userData?.cosmeticFX)o.visible=!enabled});
     if(this.renderer)this.renderer.setPixelRatio(renderPixelRatio(enabled,window.devicePixelRatio,window.innerWidth));
     this.resize();
   }

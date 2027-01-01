@@ -1,6 +1,7 @@
+import {NORMAL_GEAR} from './normal-gear-data.js';
 import {NEWYEAR_GEAR} from './newyear-gear-data.js';
 export function buildAccessoryMesh(T,id){
- const newYear=NEWYEAR_GEAR[id];
+ const newYear=NEWYEAR_GEAR[id]||NORMAL_GEAR[id];
  if(newYear){
   const group=new T.Group();
   for(const part of newYear.chunks){
@@ -11,7 +12,7 @@ export function buildAccessoryMesh(T,id){
   }
   // A few decorative star motes, only on statement pieces.
   if(['acc_ny27_hat','acc_ny27_balloons','acc_ny27_popper'].includes(id)){
-   const fx=new T.Group();group.add(fx);
+   const fx=new T.Group();fx.userData.cosmeticFX=true;group.add(fx);
    const geo=new T.OctahedronGeometry(.019,0);
    for(let i=0;i<5;i++)fx.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:i%2?0xffd988:0xf9e8cb})));
    const back=id==='acc_ny27_balloons';
@@ -51,7 +52,7 @@ export function buildAccessoryMesh(T,id){
   else if(key==='dream_ghost'){const r=disk(c,0,0,0,.21,.025);r.rotation.x=Math.PI/2;pairDream();}
   else {stamp(c,0,0,.05,.16);hoop(0xe2e1ff,0,0,.05,.19,.014)}
   function pairDream(){orb(navy,-.07,.035,.023,.025);orb(navy,.07,.035,.023,.025);orb(white,0,-.07,.025,.035,.018,.012,true)}
-  const fx=new T.Group();g.add(fx);for(let i=0;i<6;i++){const a=i*Math.PI/3;const o=orb(c,.29*Math.cos(a),.29*Math.sin(a),.05,.022,.022,.022,true);fx.add(o)}g.userData.pulse=t=>{fx.rotation.z=t*.8};return g;
+  const fx=new T.Group();fx.userData.cosmeticFX=true;g.add(fx);for(let i=0;i<6;i++){const a=i*Math.PI/3;const o=orb(c,.29*Math.cos(a),.29*Math.sin(a),.05,.022,.022,.022,true);fx.add(o)}g.userData.pulse=t=>{fx.rotation.z=t*.8};return g;
  }
  switch(key){
  case 'snorlax_hood':case 'energy_helm':case 'radio_set':case 'led_headlamp':case 'earmuffs':case 'bunny':case 'sprout':
@@ -128,8 +129,9 @@ export function buildAccessoryMesh(T,id){
   if(key==='clean_note')pad(ruby,.161,0,.066,.022,.385,.028)
  }
  }
+ if(key==='gold_honor')g.traverse(o=>{if(o.isMesh){const c=o.material.color.clone();o.material.dispose();o.material=new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.19,emissive:c.clone().multiplyScalar(.22)})}});
  if(['halo','wings','orbit','gold_honor'].includes(key)){
-  const fx=new T.Group();g.add(fx);
+  const fx=new T.Group();fx.userData.cosmeticFX=true;g.add(fx);
   for(let j=0;j<10;j++){const a=j*Math.PI/5,r=key==='wings'?1.04:key==='halo'?.406:key==='gold_honor'?.15:.331;
    const o=stamp([gold,white,0x76f6ff,pink][j%4],r*Math.sin(a),key==='halo'?.127+Math.sin(a*2)*.06:r*Math.cos(a),key==='halo'?r*Math.cos(a):.04,.044);
    fx.add(o)

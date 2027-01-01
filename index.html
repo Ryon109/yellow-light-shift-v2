@@ -5,17 +5,60 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>值班大作戰 v0.74</title>
-  <link rel="stylesheet" href="./css/style.css?v=074" />
-  <link rel="stylesheet" href="./css/blindbox.css?v=074">
+  <title>值班大作戰 v0.75</title>
+  <link rel="stylesheet" href="./css/style.css?v=075" />
+  <link rel="stylesheet" href="./css/blindbox.css?v=075qa2">
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
   <link rel="stylesheet" href="./css/incident-chain.css?v=069" />
+  <script type="importmap">
+{
+  "imports": {
+    "./js/accessory-gacha.js": "./js/accessory-gacha.js?v=075qa2",
+    "./js/air.js": "./js/air.js?v=075qa2",
+    "./js/audio.js": "./js/audio.js?v=075qa2",
+    "./js/bay.js": "./js/bay.js?v=075qa2",
+    "./js/blindbox-actors.js": "./js/blindbox-actors.js?v=075qa2",
+    "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=075qa2",
+    "./js/blindbox-state.js": "./js/blindbox-state.js?v=075qa2",
+    "./js/blindbox.js": "./js/blindbox.js?v=075qa2",
+    "./js/booth.js": "./js/booth.js?v=075qa2",
+    "./js/chaos-events.js": "./js/chaos-events.js?v=075qa2",
+    "./js/chars.js": "./js/chars.js?v=075qa2",
+    "./js/config.js": "./js/config.js?v=075qa2",
+    "./js/crew-perks.js": "./js/crew-perks.js?v=075qa2",
+    "./js/daily-shop.js": "./js/daily-shop.js?v=075qa2",
+    "./js/dream.js": "./js/dream.js?v=075qa2",
+    "./js/gear.js": "./js/gear.js?v=075qa2",
+    "./js/i18n-dict.js": "./js/i18n-dict.js?v=075qa2",
+    "./js/i18n.js": "./js/i18n.js?v=075qa2",
+    "./js/incident-chain.js": "./js/incident-chain.js?v=075qa2",
+    "./js/intro.js": "./js/intro.js?v=075qa2",
+    "./js/minigames.js": "./js/minigames.js?v=075qa2",
+    "./js/new-character-heads.js": "./js/new-character-heads.js?v=075qa2",
+    "./js/newyear-gear-data.js": "./js/newyear-gear-data.js?v=075qa2",
+    "./js/night.js": "./js/night.js?v=075qa2",
+    "./js/normal-gear-data.js": "./js/normal-gear-data.js?v=075qa2",
+    "./js/office-explore.js": "./js/office-explore.js?v=075qa2",
+    "./js/performance-settings.js": "./js/performance-settings.js?v=075qa2",
+    "./js/save-codec.js": "./js/save-codec.js?v=075qa2",
+    "./js/save-pack.js": "./js/save-pack.js?v=075qa2",
+    "./js/scene.js": "./js/scene.js?v=075qa2",
+    "./js/scratch-card.js": "./js/scratch-card.js?v=075qa2",
+    "./js/shift-events.js": "./js/shift-events.js?v=075qa2",
+    "./js/shift-fate.js": "./js/shift-fate.js?v=075qa2",
+    "./js/skills.js": "./js/skills.js?v=075qa2",
+    "./js/snack-figures.js": "./js/snack-figures.js?v=075qa2",
+    "./js/storage.js": "./js/storage.js?v=075qa2",
+    "./js/studio.js": "./js/studio.js?v=075qa2"
+  }
+}
+  </script>
 </head>
 <body>
 <div id="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
   <div class="welcome-card">
-    <div class="welcome-badge">SHIFT SURVIVAL · v0.74</div>
+    <div class="welcome-badge">SHIFT SURVIVAL · v0.75</div>
     <h1 id="welcome-title">值班大作戰</h1>
     <p class="welcome-intro">化身黃光無塵室值班工程師，在 1:30 內排除層出不窮的機台 Alarm、閃避緊急來電、體驗連鎖事故與夢境探索，拼出傳說考績 O！</p>
     <div class="welcome-disclaimer">
@@ -28,7 +71,7 @@
     </div>
   </div>
 </div>
-<div id="boot6" hidden><div><b>值班大作戰　/　v0.74</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress></div></div>
+<div id="boot6" hidden><div><b>值班大作戰　/　v0.75</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress><span id="bootPercent">8%</span><aside id="bootJoke" role="status"><small>值班幹話載入中</small><p></p></aside></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -556,7 +599,7 @@
       <div class="tabs-row" id="wardrobe-tabs">
         <button class="tab-btn active" data-wtab="chars" type="button">角色 (18)</button>
         <button class="tab-btn" data-wtab="suits" type="button">無塵服色 (12)</button>
-        <button class="tab-btn" data-wtab="accs" type="button">配件 (45)</button>
+        <button class="tab-btn" data-wtab="accs" type="button">配件 (51)</button>
       </div>
       <div id="wardrobe-grid" class="wardrobe-grid scrollable"></div>
     </div>
@@ -589,7 +632,7 @@
 
       <div class="tabs-row" id="gacha-pool-tabs">
         <button class="tab-btn active" data-pool="pool_char" type="button">夥伴與服色</button>
-        <button class="tab-btn" data-pool="pool_acc" type="button">值班裝備 (41)</button>
+        <button class="tab-btn" data-pool="pool_acc" type="button">值班裝備 (47)</button>
       </div>
 
       <p id="gacha-pool-desc" class="muted-text small-pad"></p>
@@ -847,10 +890,10 @@
   <section class="bb-panel">
     <header class="bb-header"><div><small>FAB WORKPLACE CLUB · SERIES 01</small><h2>厭世職場系列</h2></div><button type="button" id="bb-close" aria-label="關閉">✕</button></header>
     <nav class="bb-tabs"><button id="bb-tab-delivery" type="button">📦 OHT 配送</button><button id="bb-tab-office" type="button">🖥 我的工位</button><span id="bb-tickets"></span></nav>
-    <div id="bb-stage" class="bb-stage"><canvas id="bb-canvas" aria-label="3D 盲盒與辦公室"></canvas><div id="bb-fallback" hidden></div><div id="bb-flash"></div><div id="bb-stage-label"></div><div id="bb-shade"></div><div id="bb-tear-track" hidden><div id="bb-tear-fill"></div><span id="bb-tear-handle">☛</span></div><div id="bb-effect"></div></div>
+    <div id="bb-stage" class="bb-stage"><canvas id="bb-canvas" aria-label="3D 盲盒與辦公室"></canvas><div id="bb-fallback" hidden></div><div id="bb-flash"></div><div id="bb-stage-label"></div><div id="bb-shade"></div><div id="bb-tear-track" hidden><div id="bb-tear-fill"></div><span id="bb-tear-handle">☛</span></div><div id="bb-effect"></div><div id="bb-bubble" class="bb-bubble" role="status" hidden></div><canvas id="bb-scratch" aria-label="刮開銀膜看剪影" hidden></canvas></div>
     <div id="bb-body" class="bb-body" aria-live="polite"></div>
     <footer id="bb-footer" class="bb-footer"></footer>
   </section></div>
-  <script type="module" src="./js/main.js?v=074"></script>
+  <script type="module" src="./js/main.js?v=075qa2"></script>
 </body>
 </html>

@@ -70,6 +70,9 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   const palette=new Map();
   function cloth(color){
     if(palette.has(color))return palette.get(color);
+    if(suitDef.honor&&!casual&&(color===suit||color===trim)){
+      const gold=new T.MeshStandardMaterial({color,roughness:.23,metalness:.48,emissive:new T.Color(color).multiplyScalar(.14)});palette.set(color,gold);return gold;
+    }
     const m=new T.MeshBasicMaterial({color,map:nap(T)});
     m.onBeforeCompile=shader=>{
       shader.vertexShader='varying vec3 pileN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pileN=normalize(normalMatrix*normal);');
@@ -283,8 +286,8 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   // 掛載已裝備配件
   const effects=[];
   if(suitDef.honor&&!casual){
-    const spark=new T.Group();root.add(spark);
-    for(let i=0;i<12;i++){const o=new T.Mesh(new T.OctahedronGeometry(.035),new T.MeshBasicMaterial({color:i%2?0xffd34f:0xfff6bc}));spark.add(o);}
+    const spark=new T.Group();spark.userData.cosmeticFX=true;root.add(spark);
+    for(let i=0;i<18;i++){const o=new T.Mesh(new T.OctahedronGeometry(.045),new T.MeshBasicMaterial({color:i%2?0xffd34f:0xfff6bc}));spark.add(o);}
     effects.push(t=>{spark.children.forEach((o,i)=>{const a=i*Math.PI/6+t*.8;o.position.set(Math.cos(a)*.65,.25+(i%4)*.4+.12*Math.sin(t*2+i),Math.sin(a)*.48);o.scale.setScalar(.7+.4*Math.sin(t*4+i));o.rotation.y=t;});});
   }
   Object.values(equippedAccs || {}).forEach(accId => {
@@ -298,10 +301,23 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
 
 
 
+  const equipped=new Set(Object.values(equippedAccs||{})),dreamSet=['acc_dream_moon','acc_dream_ghost','acc_dream_star'].every(i=>equipped.has(i)),nySet=['acc_ny27_hat','acc_ny27_glasses','acc_ny27_badge','acc_ny27_balloons','acc_ny27_ribbon','acc_ny27_popper'].every(i=>equipped.has(i));
+  if(!casual&&(dreamSet||nySet)){
+    const aura=new T.Group();aura.userData.cosmeticFX=true;root.add(aura);
+    const ringColor=dreamSet?0xb2a6ff:0xffd473;
+    if(dreamSet){const ring=new T.Mesh(new T.TorusGeometry(.68,.012,6,48),new T.MeshBasicMaterial({color:ringColor,transparent:true,opacity:.75}));ring.rotation.x=Math.PI/2;ring.position.y=.21;aura.add(ring);}
+    const motes=new T.Group();aura.add(motes);const g=new T.OctahedronGeometry(nySet?.033:.027);
+    for(let i=0;i<16;i++)motes.add(new T.Mesh(g,new T.MeshBasicMaterial({color:nySet?[0xffdb80,0xfbf0c6,0xf9a4ad,0x91e5d9][i%4]:[0xbaa0ff,0x84d2ff,0xe9dcff][i%3]})));
+    effects.push(t=>{motes.children.forEach((m,i)=>{let a=i*2.399+t*(nySet?.8:.43),r=.52+(i%4)*.07;m.position.set(Math.cos(a)*r,.25+(i%6)*.22+Math.sin(t*2.1+i)*.12,Math.sin(a)*r);m.rotation.set(t+i,t*.7,0);m.scale.setScalar(.60+.38*Math.sin(t*4+i))})});
+  }
+  // When building a preview or scene, use the actual player's power-saving setting.
+  root.traverse(o=>{if(o.userData?.cosmeticFX)o.visible=!getSave().powerSaving});
+
   root.userData = {
     charId: charDef.id,
     suitHex: suitDef.hex,
     furColor: charDef.furColor,
+    tallHat:equipped.has("acc_ny27_hat"),
     effects,animRefs: { leftLeg, rightLeg, leftArm, rightArm, head: headGroup }
   };
 
@@ -463,11 +479,7 @@ export class WardrobeController {
 
     if (this.activeTab === 'chars') {
       const sortedChars = [...CHARACTERS].sort((a, b) => {
-        const sa = s.unlockedChars[a.id] || 0;
-        const sb = s.unlockedChars[b.id] || 0;
-        if ((sb > 0) !== (sa > 0)) return sb > 0 ? 1 : -1;
-        if (sb !== sa) return sb - sa;
-        return 0;
+        const order={UR:0,SR:1,R:2,N:3};return (order[crewTier(a)]??4)-(order[crewTier(b)]??4);
       });
       sortedChars.forEach(c => {
         const stars = s.unlockedChars[c.id] || 0;
@@ -525,13 +537,13 @@ export class WardrobeController {
           <span class="own-pill ${equipped ? 'equip' : unlocked ? 'owned' : 'lock'}">${equipped ? '穿戴中' : unlocked ? '已獲得' : '🔒 未獲得'}</span>
           <span class="suit-swatch" style="background:${suit.hex};border-color:${suit.accent};"></span>
           <strong>${suit.name}</strong>
-          <span class="muted-text">${unlocked ? '點擊穿戴' : (suit.honor ? '全成就獎勵' : '池 A 解鎖')}</span>
+          <span class="muted-text">${unlocked ? '點擊穿戴' : (suit.honor ? '全成就獎勵' : suit.scoreUnlock?'一般模式最高分 '+(suit.scoreUnlock/10000)+'萬':'池 A 解鎖')}</span>
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
             this.preview=true;
             this.scene.setCharacterMesh(buildCharacter3D({charId:s.selectedChar,suitId:suit.id,equippedAccs:s.equippedAccs}));
-            this.charInfoEl.textContent='試穿中 · '+suit.name+'｜'+(suit.honor?'全成就獎勵':'池 A 解鎖');
+            this.charInfoEl.textContent='試穿中 · '+suit.name+'｜'+(suit.honor?'全成就獎勵':suit.scoreUnlock?'一般模式最高分 '+(suit.scoreUnlock/10000)+'萬':'池 A 解鎖');
             audio.playSfx('click');return;
           }
           this.clearPreview();s.selectedSuit = suit.id;

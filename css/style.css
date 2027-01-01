@@ -1821,3 +1821,13 @@ html[lang=en] .modal-head h2,html[lang=en] .hud-skill-pill,html[lang=en] .alarm-
 .gacha-card[data-tier]{background:var(--rare-tint);border:2px solid var(--rare-color)}
 .gacha-card[data-tier=EX]{background:linear-gradient(125deg,#ffe7a8,#ffd6ea,#fff3d4);border:3px double #b91d72;color:#4b1940;box-shadow:0 0 12px #efb7d3}
 #btn-power-saving[aria-pressed=true]{background:#d0eddb;border:2px solid #397953;color:#245b3b}
+
+#boot6{background:radial-gradient(ellipse at 50% 40%,#3f433c,#222b30 80%);z-index:10000}
+#boot6>div{width:min(88vw,410px);border:2px solid #263238;border-radius:16px;box-shadow:0 18px 60px #06111791;overflow:hidden;background:#f4ecd6;color:#24303a}
+#boot6 b{background:#2d3942;color:#ffe49b;border-bottom:4px solid #eec66b;font-size:17px;padding:11px 14px}
+#bootText{font-weight:800;margin:18px 16px 8px!important}#bootBar{accent-color:#d9a740;height:17px;width:calc(100% - 86px);margin:0 10px 10px 16px}
+#bootPercent{display:inline-block;font-size:13px;font-weight:900}
+#bootJoke{margin:2px 12px 14px;padding:12px 12px;background:#fff7e5;border:1px dashed #bf9662;border-radius:12px;min-height:74px}
+#bootJoke small{font-size:10px;color:#8b795e;letter-spacing:.1em;font-weight:900}#bootJoke p{margin:7px 0 0;font-weight:800;line-height:1.42}
+
+.update-cover{display:block;grid-column:1/-1;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:11px;border:2px solid #493f2c;box-shadow:0 4px 10px #141e2c33;margin:0 0 4px;}

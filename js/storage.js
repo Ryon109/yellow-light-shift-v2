@@ -1,5 +1,5 @@
 import {sanitizeShiftFate} from './shift-fate.js';
-import {sanitizeBlindbox} from './blindbox-state.js';
+import {sanitizeBlindbox,completeSet} from './blindbox-state.js';
 import {encodeSave,decodeSave} from './save-codec.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — safeStorage、存檔管理、舊版遷移預留與繼承碼
@@ -26,10 +26,10 @@ export const safeStorage = {
   },
   setItem(key, val) {
     const str = String(val);
-    _memStore[key] = str;
+
     try {
       window.localStorage.setItem(key, str);return true;
-    } catch (_) { /* 沙盒環境僅寫入記憶體 */ }
+    } catch (_) { if(key!==SAVE_KEY)_memStore[key]=str;return false; }
   },
   removeItem(key) {
     delete _memStore[key];
@@ -131,6 +131,7 @@ function sanitizeSave(parsed) {
   };
 
   if (!merged.unlockedChars[merged.selectedChar]) merged.selectedChar = 'rookie';
+  unlockScoreSuits(merged);
   if (!merged.unlockedSuits.includes(merged.selectedSuit)) merged.selectedSuit = 'suit_white';
   merged.training=MINIGAMES.filter(m=>Array.isArray(parsed.training)&&parsed.training.includes(m.id)).map(m=>m.id);
   if(!merged.shift||!Array.isArray(merged.shift.alarms)||!merged.shift.items||!['standard','endless'].includes(merged.shift.mode)||!merged.unlockedChars[merged.shift.charId]||!Number.isFinite(merged.shift.elapsed))merged.shift=null;
@@ -145,14 +146,33 @@ function sanitizeSave(parsed) {
 }
 
 let _save = null;
+let protectedSave=false;
+let warningTimer;
+function warnSave(){
+  if(typeof document==='undefined'||!document.body)return;
+  let notice=document.getElementById('save-warning');
+  if(!notice){
+    notice=document.createElement('div');notice.id='save-warning';
+    notice.className='game-toast';notice.setAttribute('role','alert');
+    notice.style.zIndex=10000;document.body.append(notice);
+  }
+  notice.textContent=protectedSave?'無法讀取舊存檔，已保留原資料。暫時無法儲存，請從「更多」匯入備份。':'無法儲存，請檢查瀏覽器權限與剩餘空間，離開前請備份存檔碼。';
+  notice.hidden=false;clearTimeout(warningTimer);warningTimer=setTimeout(()=>notice.hidden=true,6000);
+}
 
 export function loadSave() {
-  const raw = safeStorage.getItem(SAVE_KEY);
-  if (raw) {
-    try {
-      _save = sanitizeSave(JSON.parse(raw));
+  protectedSave=false;
+  try{
+    const raw=window.localStorage.getItem(SAVE_KEY);
+    if(raw!==null){
+      const data=JSON.parse(raw);
+      if(!data || typeof data!=='object' || Array.isArray(data) || !['coins','stats','version','unlockedChars','blindbox'].some(k=>Object.hasOwn(data,k)))throw Error('invalid save');
+      _save=sanitizeSave(data);
       return _save;
-    } catch (_) {}
+    }
+  }catch(_){
+    // Never let startup, welcome or automatic checkpoints replace unreadable data.
+    protectedSave=true;_save=createDefaultSave();warnSave();return _save;
   }
   _save = tryMigrateLegacyData(createDefaultSave());
   persistSave();
@@ -164,8 +184,10 @@ export function getSave() {
 }
 
 export function persistSave() {
-  if (!_save) return;
-  return !!safeStorage.setItem(SAVE_KEY, JSON.stringify(_save));
+  if (!_save) return;unlockScoreSuits(_save);
+  if(protectedSave || !safeStorage.setItem(SAVE_KEY, JSON.stringify(_save))){warnSave();return false}
+  if(typeof document!=='undefined')document.getElementById('save-warning')?.remove();
+  return true;
 }
 
 export function claimMigrationBonus() {
@@ -260,6 +282,11 @@ export function unlockAchievement(achId) {
   return def;
 }
 
+export function unlockScoreSuits(s){
+ const score=Math.max(0,Number(s.stats?.bestStdScore)||0);let changed=false;
+ for(const suit of SUIT_COLORS){if(suit.scoreUnlock&&score>=suit.scoreUnlock&&!s.unlockedSuits.includes(suit.id)){s.unlockedSuits.push(suit.id);changed=true}}
+ return changed;
+}
 export function checkProgressAchievements() {
   const s = getSave();
   const newlyUnlocked = [];
@@ -269,6 +296,7 @@ export function checkProgressAchievements() {
       if (a) newlyUnlocked.push(a);
     }
   };
+  if(unlockScoreSuits(s))persistSave();check(completeSet(s.blindbox?.owned,'series1'),'blindbox_work_set');check(completeSet(s.blindbox?.owned,'series2'),'blindbox_snack_set');
   check(s.stats.plays >= 1, 'play_1');
   check(s.stats.plays >= 5, 'play_5');
   check(s.stats.plays >= 10, 'play_10');
@@ -296,16 +324,18 @@ export async function importSaveCode(code) {
   const next=sanitizeSave(parsed);
   // Reading this release's notice is a device preference, independent of progression.
   if (_save?.seenChangelogVersion === APP_VERSION) next.seenChangelogVersion = APP_VERSION;
-  _save=next;
-  persistSave();
+  if(!replaceSave(next))throw Error("無法寫入本機，原存檔未變更");
   return _save;
 }
 
+function replaceSave(next){
+  const previous=_save,guard=protectedSave;
+  _save=next;protectedSave=false;
+  if(persistSave())return true;
+  _save=previous;protectedSave=guard;return false;
+}
 export function resetSave() {
-  safeStorage.removeItem(SAVE_KEY);
-  _save = createDefaultSave();
-  persistSave();
-  return _save;
+  return replaceSave(createDefaultSave())?_save:null;
 }
 
 export function getActiveCharSpec() {

@@ -3,9 +3,9 @@ import {rollAccessoryReward,NEWYEAR_PITY,GEAR_ODDS} from './accessory-gacha.js';
 import {collectorRate,gachaPrice,successAVLHeal} from './crew-perks.js';
 import {lockFortune,claimHappyFortune,releaseFortune} from './shift-fate.js';
 import {initBlindbox, refreshBlindboxBadge} from './blindbox.js';
-import {awardShiftTicket} from './blindbox-state.js';
+import {awardShiftTicket,completeSet} from './blindbox-state.js';
 import {initLanguage, tr} from './i18n.js';
-import {ensureDailyState, trackDailyProgress, hasClaimableDaily, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, ENDLESS_BUFFS, rollEndlessBuffChoices} from './daily-shop.js';
+import {ensureDailyState, trackDailyProgress, hasClaimableDaily, claimDailyAll, DAILY_ALL_BONUS, SHOP_CONSUMABLES, SHOP_UPGRADES, getUpgradeEffects, ENDLESS_SHIFT_NAMES, ENDLESS_BUFFS, rollEndlessBuffChoices} from './daily-shop.js';
 import {rollMutation, rollOhtMysteryBox, rollCameo, rollTemptation, rollFinal15, rollScratchPrizes} from './chaos-events.js';
 import {planIncident,restoreIncident,nextIncidentStage,activateIncident,resolveIncident,incidentInfo,incidentDiary} from './incident-chain.js';
 import {rollShift, showWheel, showDiary, recordDiary, SHIFT_EVENTS, HAPPY_COINS, showHappy, initMarquee} from './shift-events.js';
@@ -1683,7 +1683,7 @@ function refreshGachaView() {
   const p = getSave().crewPity;
   $('gacha-pool-desc').textContent = activeGachaPool === 'pool_char'
     ? '基礎機率：角色 70%・服色 20%・CS 10%' + Object.entries(CREW_GACHA.tiers).map(([tier,rate]) => `\n${tier} ${rate}%（各 ${(rate/crewGroups[tier].length).toFixed(2)}%） ${crewGroups[tier].map(c=>c.name).join('、')}`).join('') + `\n剩餘保底：角色 ${4-p.character} 抽 / SR以上 ${20-p.sr} 抽 / UR ${50-p.ur} 抽`
-    : '41 款裝備　'+Object.entries(GEAR_ODDS).map(([k,v])=>k+' '+v+'%').join(' · ')+'。2027 EX 60 抽保底，剩 '+(NEWYEAR_PITY-getSave().newYearPity)+' 抽；未集齊優先補缺件。';
+    : ACCESSORIES.filter(a=>a.tier!=='EX'||a.draw).length+' 款裝備　'+Object.entries(GEAR_ODDS).map(([k,v])=>k+' '+v+'%').join(' · ')+'。2027 EX 60 抽保底，剩 '+(NEWYEAR_PITY-getSave().newYearPity)+' 抽；未集齊優先補缺件。';
 }
 function rollSingleItem(poolId) {
   const r = Math.random();
@@ -1713,7 +1713,7 @@ function rollSingleItem(poolId) {
       };
     }
     if (tier === 'suit') {
-      const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked && !u.honor);
+      const suitPool = SUIT_COLORS.filter(u => !u.defaultUnlocked && !u.honor && !u.scoreUnlock);
       const picked = pickRandom(suitPool);
       const res = grantSuit(picked.id);
       return {
@@ -1857,6 +1857,7 @@ function openUpdateReminder(proceed=null){
   $('update-news-version').textContent=APP_VERSION;
   $('update-news-title').textContent=latest.title.replace(APP_VERSION,'').trim();
   const items=$('update-news-items');items.replaceChildren();
+  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/update-v075.webp';banner.alt='v0.75 下班放風！值班大作戰';items.append(banner);
   const icons=['🐾','⚙️','💗','📦','📋'];
   latest.items.forEach((line,i)=>{
     const card=document.createElement('article'),icon=document.createElement('span'),txt=document.createElement('p');
@@ -2093,6 +2094,9 @@ function bindUIEvents() {
     const code=saveArea.value;setSaveBusy(true);
     try {
       await importSaveCode(code);
+      for(const [pool,id] of [['series1','blindbox_work_set'],['series2','blindbox_snack_set']]){
+        if(completeSet(getSave().blindbox.owned,pool))triggerAchievement(id);
+      }
       wardrobe.refreshSceneCharacter();
       refreshHomeUI();
       audio.playSfx('success');
@@ -2107,7 +2111,7 @@ function bindUIEvents() {
   $('btn-save-reset').addEventListener('click', () => {
     if(saveBusy)return;
     if (!window.confirm('確定要清空本機所有紀錄嗎？建議先複製存檔碼備份。')) return;
-    resetSave();
+    if(!resetSave())return;
     wardrobe.refreshSceneCharacter();
     refreshHomeUI();
     showToast('已清空本機存檔');
@@ -2124,7 +2128,7 @@ function bootstrap() {
   scene = new CleanroomScene({
     canvas: $('game-canvas'),
     fallbackCanvas: $('fallback-2d'),
-    powerSaving:save.powerSaving,
+    powerSaving:save.powerSaving,deferBayLoad:true,
     onCharClick: () => {
       if (dream && dream.active) return;
       const { def } = getActiveCharSpec();
@@ -2175,7 +2179,9 @@ function bootstrap() {
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
   bindUIEvents();setupShift();setupTraining();
-  initBlindbox({onChange:refreshHomeUI});
+  initBlindbox({onChange:refreshHomeUI,onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
+  if(completeSet(getSave().blindbox.owned,'series1'))triggerAchievement('blindbox_work_set');
+  if(completeSet(getSave().blindbox.owned,'series2'))triggerAchievement('blindbox_snack_set');
   refreshHomeUI();
   setupWelcomeGate();
   startIdleMonitor();
@@ -2272,21 +2278,23 @@ function setupWelcomeGate(){
   $('btn-welcome-mute').onclick = () => enter(true);
 }
 function startLoading(){
- const el=$('boot6'),bar=$('bootBar'),message=$('bootText');let ended=false;
+ const el=$('boot6'),bar=$('bootBar'),message=$('bootText'),tip=$('bootJoke')?.querySelector('p'),percent=$('bootPercent');let ended=false,lastTip=-1;
+ const lines=['沒事不要亂動，動了有事就是你的事。','手滑不叫失誤，叫研發結果超出預期。','沒有 Alarm 的機台，八成只是還沒開。','早班交給小夜班，小夜班交給大夜班，大夜班交給命運。','機台在我下班前五分鐘，突然有了自己的想法。','交接內容：持續觀察。觀察了三年。','值班第一守則：不要說今天很閒。','PM 是預防保養，不是 Prevent My 下班。','先 Reset 再說？先寫檢討書再說啦。','早餐是晚餐、晚餐是早餐，只有咖啡永遠是咖啡。','機台：我沒有壞，我只是在考驗你。'];
+ const first=Math.floor(Math.random()*lines.length);bar.value=8;if(percent)percent.textContent='8%';if(tip)tip.textContent=lines[first];
  function finish(ok){
   if(ended)return;
   ended=true;
-  bar.value=100;message.textContent=ok?'場景就緒':'已啟動備援場景';
+  bar.value=100;if(percent)percent.textContent='100%';message.textContent=ok?'場景就緒':'已啟動備援場景';
   requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();if(getSave().seenChangelogVersion!==APP_VERSION)openUpdateReminder();});}))
  }
  const start=performance.now();
  function check(){
   if(scene.use2D||scene.studioFailed||performance.now()-start>30000)return finish(false);
   if(scene.photoMachine&&scene.night&&scene.charGroup)return finish(true);
-  bar.value=Math.max(28,scene.bayLoad||0);message.textContent=bar.value>=88?'準備角色與機台…':'讀取黃光無塵室…';
+  bar.value=Math.max(28,scene.bayLoad||0);if(percent)percent.textContent=Math.floor(bar.value)+'%';let slot=Math.floor((performance.now()-start)/2000);if(tip&&slot!==lastTip){lastTip=slot;tip.textContent=lines[(first+slot)%lines.length]}message.textContent=bar.value>=88?'準備角色與機台…':'讀取黃光無塵室…';
   requestAnimationFrame(check)
  }
- check()
+ requestAnimationFrame(()=>{scene.beginBayLoad?.();check()})
 }
 
 
@@ -2304,6 +2312,7 @@ function renderHonorRewards(list){
  }list.append(box);
 }
 function checkHonorCelebration(){
+ if(introRunning || ($('welcome-gate')&&!$('welcome-gate').hidden))return;
  const s=getSave();
  if(s.honorCelebrated||!s.unlockedSuits.includes('suit_gold_honor')||!s.unlockedAccs.includes('acc_gold_honor')||run||isAnyModalOpen()||$('screen-home').classList.contains('hidden')||document.getElementById('honor-celebration'))return;
  const boot=$('boot6');if(boot&&getComputedStyle(boot).display!=='none'&&!boot.classList.contains('hidden')&&boot.isConnected)return;
@@ -2360,20 +2369,19 @@ function renderDailyModal() {
   const allBtn = $('btn-daily-all');
   const allDesc = $('daily-all-desc');
   if (allBtn && allDesc) {
-    allDesc.textContent = `今日進度：${completedCount} / 3`;
+    allDesc.textContent = `今日進度：${completedCount} / 3 · 30% 額外盲盒券`;
     if (state.allClaimed) {
-      allBtn.textContent = '已領取 ✓';
+      allBtn.textContent = state.ticketAwarded?'已領取 ✓ 另得盲盒券':'已領取 ✓';
       allBtn.disabled = true;
     } else if (completedCount >= 3) {
       allBtn.textContent = '領取大獎';
       allBtn.disabled = false;
       allBtn.onclick = () => {
-        if (state.allClaimed) return;
-        state.allClaimed = true;
-        addCoins(DAILY_ALL_BONUS.coins);
-        addCsSupport(DAILY_ALL_BONUS.cs);
+        const before={coins:s.coins,csSupport:s.csSupport,blindbox:{...s.blindbox},daily:{...s.daily}};
+        const result=claimDailyAll(s);if(!result)return;
+        if(!persistSave()){Object.assign(s,before);renderDailyModal();return}
         audio.playSfx('gacha_rare');
-        showToast(`🎁 每日全破！獲得 +${DAILY_ALL_BONUS.coins} 🪙 ＋ 原廠 CS 支援 ×1！`, 2600);
+        showToast(`🎁 每日全破！+${DAILY_ALL_BONUS.coins} 🪙 ＋ 原廠 CS ×1`+(result.ticket?' ＋ 盲盒券 ×1！':'！'),3400);
         renderDailyModal();
         refreshHomeUI();
       };
