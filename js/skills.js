@@ -42,19 +42,20 @@ export const tasks = {
     const b = board(ctx, '按住無塵布中央的方框擠 IPA，達到 70–85% 時放開。', '<div class="cloth"><div class="dose"><i></i><b>按住擠壓</b></div></div><output>0%　目標 70–85%</output>');
     const zone = b.querySelector('.dose'), out = b.querySelector('output');
     const flow = pick([33, 38, 42, 45]) * (1 + Math.min(0.75, d * 0.22));
-    let amount = 0, last, raf;
+    let amount = 0, since, raf;
+    const current = () => amount + (ctx.now() - since) / 1000 * flow;
     function update() {
-      const now = performance.now();
-      amount += Math.min(0.1, (now - last) / 1000) * flow;
-      last = now;
-      zone.firstChild.style.transform = 'scale(' + Math.sqrt(Math.min(100, amount) / 100) + ')';
-      zone.lastChild.textContent = amount >= 70 ? '放開！' : '擠壓中';
-      out.textContent = Math.floor(amount) + '%　目標 70–85%';
-      if (amount >= 86) { ctx.fail('IPA 過量', 'ipa'); return; }
+      const value = current();
+      zone.firstChild.style.transform = 'scale(' + Math.sqrt(Math.min(100, value) / 100) + ')';
+      zone.lastChild.textContent = value >= 70 ? '放開！' : '擠壓中';
+      out.textContent = Math.floor(value) + '%　目標 70–85%';
+      if (value >= 86) return ctx.fail('IPA 過量', 'ipa');
       raf = requestAnimationFrame(update);
     }
-    drag(ctx, zone, () => { last = performance.now(); update(); }, () => {}, () => {
+    drag(ctx, zone, () => { since = ctx.now(); update(); }, () => {}, () => {
       cancelAnimationFrame(raf);
+      amount = current();
+      if (amount >= 86) return ctx.fail('IPA 過量', 'ipa');
       if (amount >= 70) ctx.pass();
       else zone.lastChild.textContent = '繼續擠壓';
     });
@@ -241,26 +242,39 @@ export const tasks = {
     const fallMs = Math.max(720, Math.round(1280 - d * 190));
     const b = board(ctx, '點選跑道、拖曳或按左右鍵，接住 3 片晶圓。', '<div class="lotTrack"><i></i><b>HOLD</b></div><output></output>');
     const field = b.firstChild, wafer = field.firstChild, tray = field.lastChild;
-    let lane = 1, target = pick([0, 2]), count = 0, elapsed = 0, last = performance.now(), raf;
+    let lane = 1, target = pick([0, 2]), count = 0, raf;
+    let due = ctx.now() + fallMs;
     const set = n => { lane = Math.max(0, Math.min(2, n)); tray.style.left = (lane + 0.5) * 100 / 3 + '%'; };
-    function move(e) { const r = field.getBoundingClientRect(); set(Math.floor(3 * (e.clientX - r.left) / r.width)); }
+    function move(e) {
+      if (!advance()) return;
+      const r = field.getBoundingClientRect();
+      set(Math.floor(3 * (e.clientX - r.left) / r.width));
+    }
     drag(ctx, field, move, move, () => {});
     set(1);
-    const key = e => { if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); set(lane + (e.key === 'ArrowLeft' ? -1 : 1)); } };
+    const key = e => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+      e.preventDefault();
+      if (advance()) set(lane + (e.key === 'ArrowLeft' ? -1 : 1));
+    };
     window.addEventListener('keydown', key);
-    const drop = () => { elapsed = 0; wafer.style.left = (target + 0.5) * 100 / 3 + '%'; wafer.style.top = '0'; b.lastChild.textContent = 'ISSUE LOT　' + count + ' / 3'; };
+    const drop = () => { wafer.style.left = (target + 0.5) * 100 / 3 + '%'; wafer.style.top = '0'; b.lastChild.textContent = 'ISSUE LOT　' + count + ' / 3'; };
     drop();
-    function frame(t) {
-      elapsed += Math.max(0, Math.min(100, t - last));
-      last = t;
-      wafer.style.top = 70 * Math.min(1, elapsed / fallMs) + '%';
-      if (elapsed >= fallMs) {
-        if (lane !== target) return ctx.fail('晶圓掉落，試著提早移到正下方。');
-        if (++count === 3) return ctx.pass();
+    // Settle every elapsed drop before accepting a lane change.
+    function advance() {
+      const now = ctx.now();
+      while (now >= due) {
+        if (lane !== target) { ctx.fail('晶圓掉落，試著提早移到正下方。'); return false; }
+        if (++count === 3) { ctx.pass(undefined, due); return false; }
         target = pick([0, 1, 2].filter(n => n !== target));
+        due += fallMs;
         drop();
       }
-      raf = requestAnimationFrame(frame);
+      wafer.style.top = 70 * (1 - (due - now) / fallMs) + '%';
+      return true;
+    }
+    function frame() {
+      if (advance()) raf = requestAnimationFrame(frame);
     }
     raf = requestAnimationFrame(frame);
     ctx.addCleanup(() => { cancelAnimationFrame(raf); window.removeEventListener('keydown', key); });

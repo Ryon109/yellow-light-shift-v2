@@ -1,4 +1,5 @@
-// Versioned, lossless save handoff. YLS2 is always readable. YLS3 is gzip + base64url.
+import {packSave,unpackSave} from './save-pack.js';
+// Versioned lossless handoff: YLS2 JSON, YLS3 gzip JSON, YLS4 gzip compact JSON.
 // Only the export string is compressed; localStorage structure is unmodified.
 const MAX_JSON_BYTES=2*1024*1024;
 const MAX_CODE_CHARS=4*1024*1024;
@@ -36,14 +37,24 @@ export function encodeLegacySave(save){
  if(bytes.byteLength>MAX_JSON_BYTES)throw Error('存檔過大');
  return 'YLS2:'+b64(bytes);
 }
+async function gzip(bytes){
+ return readLimited(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')),MAX_JSON_BYTES);
+}
 export async function encodeSave(save){
  const legacy=encodeLegacySave(save);
  if(typeof CompressionStream!=='function'||typeof Blob!=='function')return legacy;
  try{
   const bytes=enc.encode(JSON.stringify(save));
-  const out=await readLimited(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')),MAX_JSON_BYTES);
-  const compressed='YLS3:'+b64(out,true);
-  return compressed.length<legacy.length?compressed:legacy
+  const compressed='YLS3:'+b64(await gzip(bytes),true);
+  let best=compressed.length<legacy.length?compressed:legacy;
+  try{
+   const packed=enc.encode(JSON.stringify(packSave(JSON.parse(dec.decode(bytes)))));
+   if(packed.byteLength<=MAX_JSON_BYTES){
+    const compact='YLS4:'+b64(await gzip(packed),true);
+    if(compact.length<best.length)best=compact;
+   }
+  }catch{ /* preserve lossless YLS3 fallback */ }
+  return best
  }catch{return legacy}
 }
 export async function decodeSave(code){
@@ -52,7 +63,7 @@ export async function decodeSave(code){
  const normalized=raw.replace(/\s+/g,'');
  let bytes;
  if(normalized.startsWith('YLS2:'))bytes=unb64(normalized.slice(5));
- else if(normalized.startsWith('YLS3:')){
+ else if(normalized.startsWith('YLS3:')||normalized.startsWith('YLS4:')){
   if(typeof DecompressionStream!=='function'||typeof Blob!=='function')throw Error('此瀏覽器不支援新版短存檔碼，請更新瀏覽器');
   const payload=unb64(normalized.slice(5),true);
   if(payload[0]!==31||payload[1]!==139)throw Error('存檔碼損毀');
@@ -60,7 +71,7 @@ export async function decodeSave(code){
  }else throw Error('存檔碼格式不符');
  if(bytes.byteLength>MAX_JSON_BYTES)throw Error('存檔過大');
  let parsed;
- try{parsed=JSON.parse(dec.decode(bytes))}catch{throw Error('存檔碼損毀')}
+ try{parsed=JSON.parse(dec.decode(bytes));if(normalized.startsWith('YLS4:')){parsed=unpackSave(parsed);if(enc.encode(JSON.stringify(parsed)).length>MAX_JSON_BYTES)throw Error('存檔過大')}}catch{throw Error('存檔碼損毀')}
  if(!parsed||typeof parsed!=='object'||Array.isArray(parsed)||!['version','coins','stats','unlockedChars'].some(k=>Object.hasOwn(parsed,k)))throw Error('存檔資料格式不符');
  return parsed
 }

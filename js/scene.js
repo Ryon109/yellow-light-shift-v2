@@ -1,3 +1,4 @@
+import {renderPixelRatio,allowRender,sparkBudget} from './performance-settings.js';
 import {loadBay, markers} from './bay.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — PS1 3D 黃光無塵室場景、OHT 天車、物件池＋2D 備援
@@ -29,7 +30,7 @@ function makeCanvasTexture(THREE, width, height, drawFn) {
 }
 
 export class CleanroomScene {
-  constructor({ canvas, fallbackCanvas, onCharClick, onCharThrow, onAlarmClick } = {}) {
+  constructor({ canvas, fallbackCanvas, onCharClick, onCharThrow, onAlarmClick, powerSaving=false } = {}) {
     this.canvas = canvas;
     this.fallbackCanvas = fallbackCanvas;
     this.onCharClick = onCharClick || (() => {});
@@ -37,6 +38,7 @@ export class CleanroomScene {
     this.onAlarmClick = onAlarmClick || (() => {});
 
     this.use2D = false;
+    this.powerSaving=!!powerSaving;this._lastRenderedTs=0;
     this.mode = 'home'; // 'home' | 'play' | 'wardrobe' | 'dream'
     this.time = 0;
     this.rafId = null;
@@ -104,10 +106,10 @@ export class CleanroomScene {
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
         antialias: false, // 懷舊 PS1 質感 + 手機 60fps 省資源
-        powerPreference: 'high-performance',
+        powerPreference: this.powerSaving?'low-power':'high-performance',
         preserveDrawingBuffer: true
       });
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth<760 ? 1.5 : 1.75));
+      this.renderer.setPixelRatio(renderPixelRatio(this.powerSaving,window.devicePixelRatio,window.innerWidth));
       this.renderer.setClearColor(0x231908, 1);
 
       this.scene = new THREE.Scene();
@@ -825,6 +827,7 @@ export class CleanroomScene {
 
   spawnSparks(x, y, z, count = 10, color = 0xffe066) {
     if (this.use2D) return;
+    count=sparkBudget(this.powerSaving,count);
     let spawned = 0;
     for (let i = 0; i < this.sparkPool.length && spawned < count; i++) {
       const p = this.sparkPool[i];
@@ -899,6 +902,8 @@ export class CleanroomScene {
     this.rafId = requestAnimationFrame(t => this._loop(t));
     const dt = Math.min(0.05, (ts - this.lastFrameTs) / 1000);
     this.lastFrameTs = ts;
+    // Main simulation is independent; do not waste GPU time when another main overlay owns the viewport.
+    if(document.hidden||(this.mode==='home'&&document.body.classList.contains('bb-open')))return;
     this.time += dt;
 
     this._updateOHT(dt);
@@ -906,13 +911,14 @@ export class CleanroomScene {
     this._updateDreamProps(dt);
 
     if (this.use2D) {
-      this._render2D();
+      if(allowRender(this.powerSaving,ts,this._lastRenderedTs)){this._lastRenderedTs=ts;this._render2D();}
       return;
     }
 
     this._updateCamera(dt);
     this._updateEffects(dt);
-    if (!document.hidden) this.renderer.render(this.scene, this.camera);
+    if (!document.hidden && !document.body.classList.contains('bb-open')&&allowRender(this.powerSaving,ts,this._lastRenderedTs)) {this._lastRenderedTs=ts;this.renderer.render(this.scene,this.camera);}
+
   }
 
   _updateOHT(dt) {
@@ -1081,7 +1087,7 @@ export class CleanroomScene {
         if (refs.leftArm) refs.leftArm.rotation.x = waving ? -1.4 + Math.sin(this.time * 14) * 0.45 : -swing * 0.7;
         if (refs.rightArm) refs.rightArm.rotation.x = this.introPose?.phone ? -2.1 : waving ? -1.6 + Math.cos(this.time * 14) * 0.45 : swing * 0.7;
         if (refs.head) {
-          refs.head.rotation.x = this.sleeping ? 0.35 : this.mode==='home' ? -.19 : -.07;
+          refs.head.rotation.x = this.sleeping ? 0.35 : this.mode==='home' ? (this.charGroup.userData.charId==='axuan'?.04:-.19) : -.07;
           refs.head.rotation.z = Math.sin(this.time*(walking?10:2.2))*(walking ? .06:.035);
         }
       }
@@ -1367,10 +1373,17 @@ export class CleanroomScene {
 
     ctx.fillStyle = suitHex;
     ctx.fillRect(cx - 20, cy - 26, 40, 48);
+    const animal=this.char2DMeta?.charId;
+    ctx.fillStyle=furHex;
+    if(animal==='axuan')for(const d of [-1,1]){ctx.beginPath();ctx.arc(cx+d*20,cy-44,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d4b4b8';ctx.beginPath();ctx.arc(cx+d*21,cy-44,7,0,Math.PI*2);ctx.fill();ctx.fillStyle=furHex;}
+    if(['asen','ayong','awei'].includes(animal))for(const d of [-1,1]){ctx.beginPath();ctx.moveTo(cx+d*12-7,cy-52);ctx.lineTo(cx+d*16,cy-72);ctx.lineTo(cx+d*12+7,cy-52);ctx.closePath();ctx.fill();}
     ctx.fillStyle = furHex;
     ctx.beginPath();
     ctx.arc(cx, cy - 40, 20, 0, Math.PI * 2);
     ctx.fill();
+    if(animal==='asen'){ctx.fillStyle='#c9874d';ctx.beginPath();ctx.ellipse(cx-10,cy-49,9,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#554149';ctx.beginPath();ctx.ellipse(cx+11,cy-48,8,10,0,0,Math.PI*2);ctx.fill();}
+    if(animal==='awei'){ctx.fillStyle='#fff1d8';ctx.beginPath();ctx.ellipse(cx,cy-35,15,11,0,0,Math.PI*2);ctx.fill();}
+    if(animal==='axuan'){ctx.fillStyle='#39434f';ctx.beginPath();ctx.ellipse(cx,cy-40,5,7,0,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle = '#111';
     ctx.fillRect(cx - 8, cy - 44, 4, 4);
     ctx.fillRect(cx + 4, cy - 44, 4, 4);
@@ -1478,6 +1491,13 @@ export class CleanroomScene {
     t.spinX = (t.vz >= 0 ? 1 : -1) * (4 + Math.random() * 4);
     t.spinZ = (t.vx >= 0 ? -1 : 1) * (5 + Math.random() * 5);
     this.onCharThrow();
+  }
+
+  setPowerSaving(enabled){
+    enabled=!!enabled;if(this.powerSaving===enabled)return;
+    this.powerSaving=enabled;this._lastRenderedTs=0;
+    if(this.renderer)this.renderer.setPixelRatio(renderPixelRatio(enabled,window.devicePixelRatio,window.innerWidth));
+    this.resize();
   }
 
   resize() {

@@ -1,9 +1,10 @@
+import {NEW_HEADS} from './new-character-heads.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 8 位立體五官 3D 角色、23 款配件與 360° 換裝轉盤
    ===================================================================== */
 import {
   CHARACTERS,
-  CHAR_MAP,
+  CHAR_MAP, crewTier,
   SUIT_COLORS,
   ACCESSORIES,
   SLOT_LABELS,
@@ -38,7 +39,7 @@ function renderStars(stars) {
 }
 
 /* ==================== 1. 角色 3D 建模（含立體五官與無塵服細節） ==================== */
-export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = false }) {
+export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = false, lowDetail=false }) {
   const charDef = CHAR_MAP[charId] || CHARACTERS[0];
   const suitDef = SUIT_COLORS.find(s => s.id === suitId) || SUIT_COLORS[0];
   const THREE = window.THREE;
@@ -50,19 +51,20 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
         charId: charDef.id,
         suitHex: suitDef.hex,
         furColor: charDef.furColor,
+        modelType: charDef.modelType,
         equippedAccs
       }
     };
   }
 
-  const T=THREE, root=new T.Group(),type=charDef.modelType;
+  const T=THREE, root=new T.Group(),type=charDef.modelType,custom=NEW_HEADS[charId];
   root.scale.setScalar(.76);
   const human=type==='snorlax_human', rhino=type==='rhino', dino=type==='stegosaurus', bull=type==='bulldog', sunny=type==='golden', tw=type==='dog_tw', patch=type==='snoopy_dog';
   const suit=casual?'#526d85':suitDef.hex,trim=casual?'#d9e1e8':suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
   const cream='#fff1d6',ink='#382433',pink='#ff9d99',milk='#fffaf4';
   const senior=type==='veteran',big=type==='dispatcher',fluff=type==='maltese',cat=type==='tabby',shiba=type==='shiba',long=type==='dachshund';
   const person=senior||big;
-  const wide=big?1.66:senior?1.04:shiba?1.15:human?1.23:rhino||bull?1.13:1;
+  const wide=big?1.66:senior?1.04:shiba?1.15:human?1.23:type==='koala_custom'?1.19:rhino||bull||type==='corgi_custom'?1.13:1;
   function group(parent,x,y,z){const o=new T.Group();o.position.set(x,y,z);parent.add(o);return o}
   const headGroup=group(root,0,1.39,0),torsoGroup=group(root,0,.66,0);
   const palette=new Map();
@@ -82,14 +84,14 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     };
     palette.set(color,m);return m;
   }
-  const ballGeo=new T.SphereGeometry(1,24,16),little=new T.SphereGeometry(1,12,10);
+  const ballGeo=new T.SphereGeometry(1,lowDetail?14:24,lowDetail?10:16),little=new T.SphereGeometry(1,lowDetail?8:12,lowDetail?6:10);
   function ball(parent,col,x,y,z,a,b,c,angle=0,gloss=false){
     const o=new T.Mesh(a>.19||b>.19?ballGeo:little,gloss?basicMat(T,col):cloth(col));
     o.position.set(x,y,z);o.scale.set(a,b,c);o.rotation.z=angle;parent.add(o);return o;
   }
   function thread(parent,color,pts,r=.009){
     const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
-    const o=new T.Mesh(new T.TubeGeometry(curve,16,r,6,false),basicMat(T,color));parent.add(o);return o;
+    const o=new T.Mesh(new T.TubeGeometry(curve,lowDetail?8:16,r,lowDetail?4:6,false),basicMat(T,color));parent.add(o);return o;
   }
   const h=(...v)=>ball(headGroup,...v),body=(...v)=>ball(torsoGroup,...v);
   body(suit,0,0,0,.354*wide,.412,.302);
@@ -122,13 +124,38 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     for(const l of [leftLeg,rightLeg]){l.position.x*=1.5;l.scale.x=1.32}
     headGroup.scale.x=1.13;
   }
+  if(type==='koala_custom'){
+    torsoGroup.scale.y=1.045;torsoGroup.scale.z=1.13;
+    for(const a of [leftArm,rightArm])a.scale.set(1.08,1,1.08);
+    headGroup.scale.x=1.025;
+  }
   if(long){
     torsoGroup.scale.y=1.18;
     for(const l of [leftLeg,rightLeg]){l.scale.y=.74;l.position.y=.29}
     headGroup.scale.set(.94,.92,1.03)
   }
   h(casual?fur:suit,0,0,-.037,.54,.486,.454);
-  h(casual?fur:trim,0,-.022,.145,.501,.424,.336);
+  h(casual?fur:trim,0,-.022,custom ? .128 : .145,.501,.424,custom ? .315 : .336);
+  if(custom){
+    // Author-supplied Blender head: retain native hood, limb rig and accessory anchors.
+    // The material chunks use the same nap shader as the original clothed characters.
+    for(const c of custom.chunks){
+      const g=new T.BufferGeometry(),pos=new Float32Array(c.verts),uv=new Float32Array(pos.length/3*2);
+      for(let i=0,j=0;i<pos.length;i+=3,j+=2){uv[j]=(pos[i]+.85)/1.7;uv[j+1]=(pos[i+1]+.46)/1.25;}
+      g.setAttribute('position',new T.BufferAttribute(pos,3));
+      g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(c.faces);g.computeVertexNormals();g.computeBoundingSphere();
+      const color='#'+c.color;const mesh=new T.Mesh(g,c.kind==='gloss'?basicMat(T,color):cloth(color));mesh.position.z=.009;headGroup.add(mesh);
+    }
+    if(type==='calico_custom'||type==='bluecat_custom'){
+      thread(torsoGroup,fur,[[.02,-.14,-.3],[.44,-.18,-.36],[.53,.16,-.39],[.42,.31,-.32]],.075);
+      if(type==='calico_custom')thread(torsoGroup,'#c9874d',[[.53,.16,-.39],[.42,.31,-.32]],.073);
+    }
+    if(type==='corgi_custom'){
+      body(cream,.19,-.09,-.34,.17,.14,.17);
+      body(fur,.16,-.09,-.4,.13,.12,.13);
+      for(const l of [leftLeg,rightLeg]){l.scale.y=.87;l.position.y=.35;}
+    }
+  }else{
   h(fur,0,-.025,.185,.48,.404,.344);
   // Curved hood seam on the reverse.
   thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
@@ -243,12 +270,14 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     if(sunny||bull||shiba||fluff)h('#ec7c85',0,-.166,.58,.032,.046,.013);
     if(bull)for(const side of [-1,1])h(milk,side*.107,-.179,.567,.023,.034,.02);
   }
+  }
   const anchors={
     head:group(headGroup,0,.45,0),face:group(headGroup,0,.003,.548),
     chest:group(torsoGroup,-.14*wide,.059,.287),back:group(torsoGroup,0,0,-.296),
     waist:group(torsoGroup,.308*wide,-.175,.147),hand:group(rightArm,0,-.351,.166)
   };
   if(long)anchors.face.position.z=.692;
+  if(custom){anchors.face.position.z=.65;anchors.head.position.y=type==='corgi_custom'?.62:.49;}
   if(big)anchors.chest.scale.z=.67;
   anchors.head.scale.setScalar(1.25);anchors.face.scale.setScalar(1.27);
   // 掛載已裝備配件
@@ -321,6 +350,7 @@ export class WardrobeController {
       this.tabsEl.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
       audio.playSfx('click');
       this.renderGrid();
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.gridEl?.animate?.([{opacity:.35,translate:'4px 0'},{opacity:1,translate:'0 0'}],{duration:160});
     };
 
     this._onPtrDown = (e) => {
@@ -454,9 +484,11 @@ export class WardrobeController {
         btn.type = 'button';
         btn.className = `w-item${equipped ? ' equipped' : ''}${unlocked ? '' : ' locked'}`;
         btn.dataset.person = c.id;
+        const tier = crewTier(c);
+        if (tier) btn.dataset.tier = tier;
         btn.innerHTML = `
           ${badgeHtml}
-          <strong>${c.name}</strong>
+          <strong>${tier ? `<span class="tierMark">${tier}</span> ` : ''}${c.name}</strong>
           <span class="muted-text">${c.species}</span>
           <span class="star-text">${unlocked ? renderStars(stars) : '點擊預覽 · 池 A 解鎖'}</span>
           <small style="font-size:10px;color:#fde68a;line-height:1.25;">${skill.text}</small>
@@ -497,10 +529,12 @@ export class WardrobeController {
         `;
         btn.addEventListener('click', () => {
           if (!unlocked) {
-            audio.playSfx('fail');
-            return;
+            this.preview=true;
+            this.scene.setCharacterMesh(buildCharacter3D({charId:s.selectedChar,suitId:suit.id,equippedAccs:s.equippedAccs}));
+            this.charInfoEl.textContent='試穿中 · '+suit.name+'｜'+(suit.honor?'全成就獎勵':'池 A 解鎖');
+            audio.playSfx('click');return;
           }
-          s.selectedSuit = suit.id;
+          this.clearPreview();s.selectedSuit = suit.id;
           persistSave();
           audio.playSfx('click');
           this.refreshSceneCharacter();
@@ -516,7 +550,7 @@ export class WardrobeController {
       const unlocked = s.unlockedAccs.includes(acc.id);
       const equipped = s.equippedAccs[acc.slot] === acc.id;
       const shortSource = acc.tier === 'EX'
-        ? (acc.honor ? '值班 50 次' : '夢境傳說')
+        ? (acc.draw ? '池 B · 2027' : acc.honor ? '值班 50 次' : '夢境傳說')
         : '池 B';
       const hintText = acc.unlockHint || '池 B 解鎖';
 

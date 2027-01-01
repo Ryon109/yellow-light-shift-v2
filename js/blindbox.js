@@ -1,3 +1,7 @@
+import {OfficeExplorer} from './office-explore.js';
+import {buildCharacter3D} from './chars.js';
+import {renderPixelRatio,allowRender} from './performance-settings.js';
+import {collectorRate,blindboxPrice} from './crew-perks.js';
 import {makeAnimatedFigure,animateActor,ACTOR_DEFS} from './blindbox-actors.js';
 import {getSave,persistSave} from './storage.js';
 import {audio} from './audio.js';
@@ -13,12 +17,14 @@ const def=id=>FIGURES.find(f=>f.id===id);
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let onChange=()=>{},open=false,tab='delivery',phase='idle',reveal=null,loadToken=0,start=0,raf=0,tear=0;
 let renderer,scene,cam,lights,rail,trolley,boxRoot,strip,glove,showcase,officeRoom,roomFigures=[],figure,figureId,orbit=0.7,zoom=1,officeFocus=false,drag=null,sceneMode;
-let figureActor=null,roomActors=[];
+let figureActor=null,roomActors=[],officeExplorer=null;
+function stopExplore(){if(officeExplorer){officeExplorer.destroy();officeExplorer=null}}
 const fullSet=()=>FIGURES.filter(f=>!f.hidden).every(f=>state().owned[f.id]>0);
+let lastBoxRender=0,officeDirty=true,lastOfficeSignature='';
 let loader,loading=new Map(),textures={},fallback=false,figureBaseScale=1;
 let temporaryGeometries=new Set(),temporaryMaterials=new Set();
 function tempMat(m){temporaryMaterials.add(m);return m;}
-function cleanupScene(){for(const g of temporaryGeometries)g.dispose();for(const m of temporaryMaterials)m.dispose();temporaryGeometries.clear();temporaryMaterials.clear();}
+function cleanupScene(){stopExplore();for(const g of temporaryGeometries)g.dispose();for(const m of temporaryMaterials)m.dispose();temporaryGeometries.clear();temporaryMaterials.clear();}
 const state=()=>getSave().blindbox;
 const time=()=>performance.now();
 const ease=t=>t*t*(3-2*t);
@@ -40,7 +46,7 @@ function ensureRenderer(){
  try{
   if(!T||!T.GLTFLoader)throw Error('3D unavailable');
   renderer=new T.WebGLRenderer({canvas:$('bb-canvas'),alpha:false,antialias:true,powerPreference:'low-power'});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.setPixelRatio(renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true}));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   cam=new T.PerspectiveCamera(42,1,.05,120);loader=new T.GLTFLoader();
   $('bb-canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback=true;renderer=null;showFallback()},{once:true});
   const tex=new T.TextureLoader();for(const x of ['front','back','side','top']){const v=tex.load(ROOT+x+'.jpg');v.encoding=T.sRGBEncoding;v.anisotropy=2;textures[x]=new T.MeshStandardMaterial({map:v,roughness:.63,color:0xffffff})}
@@ -52,11 +58,11 @@ function resource(id){
 }
 function setupScene(mode){
  if(fallback)return;
- cleanupScene();scene=new T.Scene();sceneMode=mode;renderer.toneMappingExposure=mode==='office'?.85:.88;renderer.shadowMap.enabled=mode==='office';renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
+ cleanupScene();scene=new T.Scene();sceneMode=mode;officeDirty=true;lastOfficeSignature='';renderer.toneMappingExposure=mode==='office'?.85:.88;renderer.shadowMap.enabled=mode==='office'&&!getSave().powerSaving;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
  scene.fog=mode==='office'?null:new T.FogExp2(0x172537,.046);
  lights=new T.Group();scene.add(lights);
  lights.add(new T.HemisphereLight(mode==='office'?0xf4faff:0xe9eafb,mode==='office'?0xe2ded6:0x8a6855,mode==='office'?.75:1.02));
- const key=new T.DirectionalLight(mode==='office'?0xffffff:0xffe3ad,mode==='office'?1.15:1.65);key.position.set(5,8,5);if(mode==='office'){key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:.1,far:30});key.shadow.bias=-.0004;key.shadow.normalBias=.018}lights.add(key);
+ const key=new T.DirectionalLight(mode==='office'?0xffffff:0xffe3ad,mode==='office'?1.15:1.65);key.position.set(5,8,5);if(mode==='office'&&!getSave().powerSaving){key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:.1,far:30});key.shadow.bias=-.0004;key.shadow.normalBias=.018}lights.add(key);
  const rim=new T.DirectionalLight(0xa8cbff,mode==='office'?.55:1.25);rim.position.set(-5,5,-4);lights.add(rim);
 }
 function makeBox(){
@@ -118,7 +124,16 @@ async function setupOffice(tableau=false){
  officeRoom=null;roomFigures=[];roomActors=[];
  try{
    const model=await resource('office');if(token!==loadToken||!open||tab!=='office')return;
-   officeRoom=model.clone(true);officeRoom.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(officeRoom);renderer.shadowMap.needsUpdate=true;
+   officeRoom=model.clone(true);officeRoom.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(officeRoom);renderer.shadowMap.needsUpdate=true;officeDirty=true;
+   if(phase==='explore'){
+    const save=getSave(),avatar=buildCharacter3D({charId:save.selectedChar,suitId:save.selectedSuit,casual:true,lowDetail:true});
+    avatar.scale.setScalar(.44);
+    avatar.traverse(o=>{if(o.isMesh){temporaryGeometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])temporaryMaterials.add(m);o.castShadow=false}});
+    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,language:en,markDirty:()=>officeDirty=true,onInteract:p=>{
+     $('bb-body').innerHTML='<h3>'+htmlEscape(L(p.zh,p.en))+'</h3><p>'+htmlEscape(L(p.line,p.english))+'</p>';sfx('click');
+     if(p.id==='display'){const b=document.createElement('button');b.type='button';b.textContent=L('查看收藏','View collection');b.onclick=toOffice;$('bb-body').append(b)}
+    }});
+   }
    if(tableau){
     // A distinct living diorama: the same CC0 office architecture, with
     // eight animated colleagues at different corners instead of a shelf.
@@ -126,7 +141,7 @@ async function setupOffice(tableau=false){
     const spots=[[-1.65,1.45,.12],[-.25,-.12,.5],[-3.15,1.72,.18],[-.43,-1.35,0],[.85,1.52,-.20],[-2.98,-1.35,.25],[1.15,.05,.1],[2.75,1.64,-.42],[3.8,.15,-.3]];
     for(let i=0;i<FIGURES.length;i++){
       const f=FIGURES[i];if(!state().owned[f.id])continue;
-      try{const a=makeAnimatedFigure(f.id,{base:false});a.offset=i*.72;const [x,z,yaw]=spots[i];a.group.scale.setScalar(.64);a.group.position.set(x,.085,z);a.group.rotation.y=yaw;scene.add(a.group);roomActors.push(a);}catch(e){console.warn('actor',f.id,e);}
+      try{const a=makeAnimatedFigure(f.id,{base:false,lowDetail:true});a.offset=i*.72;const [x,z,yaw]=spots[i];a.group.scale.setScalar(.64);a.group.position.set(x,.085,z);a.group.rotation.y=yaw;scene.add(a.group);roomActors.push(a);}catch(e){console.warn('actor',f.id,e);}
     }
     // Miniature diorama presentation: gold plaque on the front edge and warmer side light.
     const plaque=document.createElement('canvas');plaque.width=640;plaque.height=160;const c=plaque.getContext('2d');
@@ -138,11 +153,11 @@ async function setupOffice(tableau=false){
    }
    for(let i=0;i<FIGURES.length;i++){
     const f=FIGURES[i];if(!state().owned[f.id])continue;
-    resource(f.id).then(src=>{
+    resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
       if(token!==loadToken||tab!=='office'||!open)return;
       const g=src.clone(true);g.scale.setScalar(.20);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.rotation.y=Math.PI/2;
       const j=Math.floor(i/3),k=i%3;g.position.set(-3.62,.19+j*.51,.54-k*.46);
-      scene.add(g);roomFigures.push(g);renderer.shadowMap.needsUpdate=true;
+      scene.add(g);roomFigures.push(g);renderer.shadowMap.needsUpdate=true;officeDirty=true;
     }).catch(console.warn);
    }
  }catch(err){console.warn('office',err);showFallback(true)}
@@ -150,7 +165,7 @@ async function setupOffice(tableau=false){
 function showFallback(force=false){
  if(force)fallback=true;
  const el=$('bb-fallback');el.hidden=false;
- if(tab==='office'){el.innerHTML='<strong>'+L('3D 暫不可用，收藏清單仍可使用。','3D unavailable; your collection is still accessible.')+'</strong>'}
+ if(tab==='office'){stopExplore();el.innerHTML='<strong>'+L('3D 暫不可用，收藏清單仍可使用。','3D unavailable; your collection is still accessible.')+'</strong>'}
  else if(phase==='peek'){el.textContent='◼  '+L('剪影已就緒','Silhouette ready')}
  else if(phase==='reveal'||phase==='inspect'){el.textContent=reveal?name(def(reveal.id)):'📦'}
  else{el.innerHTML='<img alt="Series 01" src="'+ROOT+'front.jpg">'}
@@ -158,12 +173,14 @@ function showFallback(force=false){
 function resize(){
  if(!renderer)return;
  const e=$('bb-stage'),w=Math.max(1,e.clientWidth),h=Math.max(1,e.clientHeight);
- if(renderer.domElement.width!==Math.round(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
+ const pr=renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true});if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);officeDirty=true;}
+ if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);officeDirty=true;}
  cam.aspect=w/h;cam.updateProjectionMatrix();
 }
 function beginDelivery(){
- if(!state().tickets&&!state().pending)return;
- const existing=!!state().pending;const pending=beginBox(getSave());notify();if(!pending)return;
+ const s=getSave(),b=state(),pay=!b.tickets&&!b.pending;
+ if(pay&&s.coins<blindboxPrice(s))return;
+ const existing=!!b.pending;const pending=beginBox(s,Math.random,{pay});if(!pending)return;notify();
  if(existing){phase=pending.stage==='delivered'?'tear':pending.stage==='torn'?'peekReady':'peek';start=time();sync();setupDelivery();return}
  phase='shipping';start=time();tear=0;sync();setupDelivery();sfx('item');
 }
@@ -192,12 +209,14 @@ function closePanel(){
  $('modal-blindbox').classList.add('hidden');document.body.classList.remove('bb-open');if(raf)cancelAnimationFrame(raf);raf=0;cleanupScene();scene=null;figureActor=null;roomActors=[];sfx('click');onChange();
  $('btn-blindbox').focus({preventScroll:true});
 }
+function tabEffect(){if(!reduced())$('bb-stage').animate?.([{opacity:.5},{opacity:1}],{duration:160})}
 function toOffice(){
- tab='office';officeFocus=false;phase='office';orbit=.7;zoom=1;start=time();sync();setupOffice();sfx('click');
+ tab='office';officeFocus=false;phase='office';orbit=.7;zoom=1;start=time();sync();setupOffice();tabEffect();sfx('click');
 }
-function toTableau(){if(!fullSet())return;tab='office';phase='tableau';officeFocus=false;orbit=.6;zoom=1;start=time();sync();setupOffice(true);sfx('success')}
+function toExplore(){if(fallback)return;tab='office';phase='explore';officeFocus=false;start=time();sync();setupOffice();tabEffect();sfx('click')}
+function toTableau(){if(!fullSet())return;tab='office';phase='tableau';officeFocus=false;orbit=.6;zoom=1;start=time();sync();setupOffice(true);tabEffect();sfx('success')}
 function toDelivery(){
- tab='delivery';reveal=null;tear=0;orbit=.28;phase=state().pending?state().pending.stage==='delivered'?'tear':state().pending.stage==='torn'?'peekReady':'peek':'idle';start=time();sync();setupDelivery();sfx('click')
+ tab='delivery';reveal=null;tear=0;orbit=.28;phase=state().pending?state().pending.stage==='delivered'?'tear':state().pending.stage==='torn'?'peekReady':'peek':'idle';start=time();sync();setupDelivery();tabEffect();sfx('click')
 }
 function inspect(id){
  if(!state().owned[id])return;tab='office';reveal={id};orbit=.28;phase='inspect';start=time();sync();setupDelivery();sfx('click')
@@ -216,13 +235,15 @@ function sync(){
  const b=state(),body=$('bb-body'),stage=$('bb-stage'),footer=$('bb-footer');
  const isOffice=tab==='office'&&phase!=='inspect';stage.classList.toggle('office',isOffice);
  $('bb-tab-delivery').setAttribute('aria-selected',String(tab==='delivery'));$('bb-tab-office').setAttribute('aria-selected',String(tab==='office'));
- $('bb-tickets').textContent=L('配送券 ','Tickets ')+b.tickets+' 📦';footer.replaceChildren();$('bb-tear-track').hidden=phase!=='tear';
+ $('bb-tickets').textContent=L('券 ','Tickets ')+b.tickets+' 📦 · '+getSave().coins.toLocaleString()+' 🪙';footer.replaceChildren();$('bb-tear-track').hidden=phase!=='tear';
  if(phase==='tear')renderTear();
  let title='',desc='',label='';const owned=Object.keys(b.owned).length;
  switch(phase){
  case 'idle':
-  title=L('今天也要努力下班。','Clock out on time, please.');desc=L('第一彈 8 款常規＋1 款隱藏。完成值班可獲得配送券，首張免費。','8 regular figures + 1 secret. Earn delivery tickets by finishing shifts; first ticket is free.');
-  label='OHT · DISPATCH TERMINAL';button(b.tickets?L('呼叫 OHT 配送','Call OHT delivery'):L('尚無配送券','No delivery tickets'),beginDelivery,{primary:true,disabled:!b.tickets});button(L('去我的工位','My workstation'),toOffice);
+  title=L('今天也要努力下班。','Clock out on time, please.');desc=L('第一彈 8 款常規＋1 款隱藏。完成值班可獲得配送券，首張免費；沒券可花遊戲幣。','8 regular figures + 1 secret. Earn tickets by finishing shifts; first ticket free, or use game coins.');
+  label='OHT · DISPATCH TERMINAL';
+  const price=blindboxPrice(getSave()),rate=collectorRate(getSave());
+  button(b.tickets?L('呼叫 OHT 配送（用券）','Call OHT delivery (ticket)'):L('單抽 ','Single box ')+price+' 🪙'+(rate?L('（阿韋折扣）',' (A-Wei discount)'):''),beginDelivery,{primary:true,disabled:!b.tickets&&getSave().coins<price});button(L('去我的工位','My workstation'),toOffice);
   break;
  case 'shipping':
   title=L('OHT 配送中…','OHT en route…');desc=L('天車正在運送你的下班快樂。','Transporting your little clock-out happiness.');
@@ -245,9 +266,13 @@ function sync(){
   label=f.hidden?'SECRET · LEGEND':'04 / COLLECTION UNLOCKED';button(L('放回我的工位','Put in my workstation'),toOffice,{primary:true});button(L('繼續配送','Next delivery'),toDelivery);
   break;
  }
+ case 'explore':
+  title=L('辦公室放風時間','Office break');desc=L('用方向鍵、WASD 或點擊地板探索；走近景點再按互動。','Walk with arrows, WASD, or tap the floor. Interact when nearby.');
+  label='OFFICE · FREE EXPLORATION';button(L('回收藏工位','Back to collection'),toOffice,{primary:true});break;
  case 'office':
   title=L('我的白光辦公工位','My white-light office')+' · '+owned+'/9';desc=L('拖曳旋轉視角，展示櫃只放已獲得的公仔。點選收藏可近距離欣賞。','Drag to orbit. The shelf displays only figures you own; tap one in the list for a close-up.');
   label='OFFICE · PERSONAL COLLECTION';button(officeFocus?L('房間全景','Whole room'):L('展示櫃近看','Zoom to shelf'),()=>{officeFocus=!officeFocus;zoom=1;orbit=officeFocus?1.25:.7;sync()},{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});
+  button(L('🚶 辦公室探索','🚶 Explore office'),toExplore,{primary:true,disabled:fallback});
   button(fullSet()?L('🎬 齊套小劇場','🎬 Complete-set diorama'):L('🔒 集齊8款解鎖場景','🔒 Collect 8 for diorama'),toTableau,{disabled:!fullSet(),primary:fullSet()});
   break;
  case 'tableau':
@@ -260,7 +285,7 @@ function sync(){
  }
  $('bb-stage-label').textContent=label;
  body.innerHTML='<h3 class="'+(phase==='reveal'?'bb-reveal':'')+'">'+htmlEscape(title)+'</h3><p>'+htmlEscape(desc)+'</p>'+
- (phase==='idle'?'<p class="bb-odds">'+L('常規每款 12.25%｜隱藏 2%｜收藏無能力加成、不出售券。','Regular 12.25% each · Secret 2% · Cosmetic only, no tickets sold.')+'</p>':'')+(phase==='office'?series():'');
+ (phase==='idle'?'<p class="bb-odds">'+L('常規每款 12.25%｜隱藏 2%｜免費券優先，無券可用遊戲扭蛋幣單抽。','Regular 12.25% each · Secret 2% · Free tickets first, or spend earned in-game coins.')+'</p>':'')+(phase==='office'?series():'');
  if(phase==='office')body.querySelectorAll('[data-fig]').forEach(el=>el.onclick=()=>inspect(el.dataset.fig));
  if(fallback)showFallback();else $('bb-fallback').hidden=true;
 }
@@ -270,10 +295,12 @@ function loop(now){
  if(phase==='shipping'&&(now-start>(reduced()?250:3600)))startTear();
  if(!renderer||!scene||fallback)return;resize();
  if(sceneMode==='office'){
+  if(phase==='explore'){if(officeExplorer?.update(now))officeDirty=true;}else{
   const target=officeFocus?new T.Vector3(-3.5,1.1,.1):new T.Vector3(0,1.1,-.15);
   const r=(officeFocus?3.15:14.25)*Math.max(1,1/cam.aspect*.9)/zoom;
   cam.position.set(target.x+Math.sin(orbit)*r,target.y+(officeFocus?1.2:7.1)/zoom,target.z+Math.cos(orbit)*r);cam.lookAt(target);
   if(phase==='tableau'&&!reduced())for(const a of roomActors)animateActor(a,(now-start)/1000);
+  }
  }else{
   scene.background.setHex(phase==='peek'?0x67788c:0x172537);const elapsed=(now-start)/1000;const shipping=phase==='shipping',t=clamp(elapsed/3.6,0,1);
   boxRoot.visible=['idle','shipping','tear','peekReady'].includes(phase);trolley.visible=['idle','shipping'].includes(phase);rail.visible=['idle','shipping','tear','peekReady'].includes(phase);
@@ -299,7 +326,14 @@ function loop(now){
     }
    }
  }
- renderer.render(scene,cam)
+ // The shelf room is static. Only update when a model loads, camera changes,
+ // zoom changes or the canvas resizes. The animated diorama keeps its animation.
+ const sig=sceneMode==='office'?[orbit,zoom,officeFocus,cam.aspect].join('|'):'';
+ const demand=phase==='office'||phase==='explore';
+ if(phase==='office'&&sig!==lastOfficeSignature)officeDirty=true;
+ if(!document.hidden&&(!demand||officeDirty)&&allowRender(getSave().powerSaving,now,lastBoxRender)){
+   lastBoxRender=now;renderer.render(scene,cam);if(demand){officeDirty=false;lastOfficeSignature=sig;}
+ }
 }
 function initTearGesture(){
  const track=$('bb-tear-track');let id=null;

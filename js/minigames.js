@@ -1,3 +1,4 @@
+import {foregroundElapsed} from './performance-settings.js';
 import {tasks} from './skills.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 15 款全隨機防縮放小遊戲引擎（無局內道具列）
@@ -66,6 +67,24 @@ export class MinigameManager {
     const mutDelta = Number(this.mutation?.timeDelta) || 0;
     this.totalTime = Math.max(3.2, baseTime + extraSec + mutDelta);
     this.remainingTime = this.totalTime;
+    this.timerStarted = false;
+    this.penalty = 0;
+    // A shared monotonic clock for input, scoring, animation and delayed actions.
+    let pausedAt = document.hidden ? performance.now() : null;
+    let pausedMs = 0;
+    this.now = () => (pausedAt ?? performance.now()) - pausedMs;
+    const visibility = () => {
+      if (document.hidden && pausedAt === null) {
+        pausedAt = performance.now();
+        this.timeouts.forEach(timer => clearTimeout(timer.id));
+      } else if (!document.hidden && pausedAt !== null) {
+        pausedMs += performance.now() - pausedAt;
+        pausedAt = null;
+        this.timeouts.forEach(timer => timer.arm());
+      }
+    };
+    document.addEventListener('visibilitychange', visibility);
+    this.cleanups.push(() => document.removeEventListener('visibilitychange', visibility));
 
     this.practice=practice;this.protect=protect;
     this.modal.classList.toggle('practice',practice);
@@ -106,12 +125,13 @@ export class MinigameManager {
 
     const ctx = {
       stage: this.stageEl,
+      now: this.now,
       difficulty: Math.max(1, difficulty),
       setDesc: (txt) => { this.descEl.textContent = txt; },
       addCleanup: (fn) => { this.cleanups.push(fn); },
       setTimeout: (fn, ms) => this._setTimeout(fn, ms),
       penalize: (sec = 0.6) => {
-        if(!practice){this.remainingTime=Math.max(0,this.remainingTime-sec);if(this.remainingTime<=0){this._finish({success:false,reason:'逾時未排除 Alarm'});return;}}
+        if(!practice){this.penalty += sec; this._syncTimer();if(this.remainingTime<=0){this._finish({success:false,reason:'逾時未排除 Alarm'});return;}}
         audio.playSfx('fail');
         if(!matchMedia('(prefers-reduced-motion: reduce)').matches)this.stageEl.animate([{translate:'-5px'},{translate:'5px'},{translate:'-3px'},{translate:'0px'}],190);
         this.stageEl.style.borderColor = '#ef4444';
@@ -119,12 +139,14 @@ export class MinigameManager {
           if (this.stageEl) this.stageEl.style.borderColor = '';
         }, 180);
       },
-      pass: (reason = '排除成功') => this._finish({ success: true, reason }),
+      pass: (reason = '排除成功', at) => this._finish({ success: true, reason }, at),
       fail: (reason = '操作失誤', eggType = null) => this._finish({ success: false, reason, eggType })
     };
 
     const builder = tasks[def.id] || BUILDERS[def.id] || BUILDERS.dry_pump;
+    this.startedAt = this.now();
     builder(ctx);
+    if (!this.active) return;
     const fit=()=>{
       const box=this.modal.firstElementChild;box.style.zoom=1;
       box.style.zoom=Math.min(1,(innerHeight-20)/box.offsetHeight,(innerWidth-12)/box.offsetWidth);
@@ -132,12 +154,10 @@ export class MinigameManager {
     fit();window.addEventListener('resize',fit);ctx.addCleanup(()=>window.removeEventListener('resize',fit));
 
     if(practice)return;
-    this.lastTs = performance.now();
-    const tick = (ts) => {
+    this.timerStarted = true;
+    const tick = () => {
       if (!this.active || this.finished) return;
-      const dt = Math.min(0.05, (ts - this.lastTs) / 1000);
-      this.lastTs = ts;
-      this.remainingTime -= dt;
+      this._syncTimer();
       if (this.remainingTime <= 0) {
         this.remainingTime = 0;
         this._renderTimer();
@@ -162,14 +182,37 @@ export class MinigameManager {
     }
   }
 
-  _setTimeout(fn, ms) {
-    const id = setTimeout(fn, ms);
-    this.timeouts.push(id);
-    return id;
+  _syncTimer(at = this.now()) {
+    this.remainingTime = Math.max(0, this.totalTime - this.penalty - foregroundElapsed(at, this.startedAt));
   }
 
-  _finish(result) {
+  _setTimeout(fn, ms) {
+    const due = this.now() + ms;
+    const timer = {
+      arm: () => {
+        timer.id = setTimeout(() => {
+          if (document.hidden || !this.active) return;
+          if (this.now() < due) return timer.arm();
+          timer.cancel();
+          fn(due);
+        }, Math.max(0, due - this.now()));
+      },
+      cancel: () => {
+        clearTimeout(timer.id);
+        this.timeouts = this.timeouts.filter(t => t !== timer);
+      }
+    };
+    this.timeouts.push(timer);
+    if (!document.hidden) timer.arm();
+    return timer;
+  }
+
+  _finish(result, at) {
     if (this.finished || !this.active) return;
+    if (this.timerStarted && !this.practice && !result.autoPassed) {
+      this._syncTimer(at);
+      if (this.remainingTime <= 0) result = { success: false, reason: '逾時未排除 Alarm' };
+    }
     this.finished = true;
     const cb = this.onComplete;
     const remain = this.remainingTime;
@@ -191,12 +234,12 @@ export class MinigameManager {
   }
 
   _teardown() {
-    this.active = false;
+    this.active = false;this.timerStarted=false;
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.timeouts.forEach(id => clearTimeout(id));
+    this.timeouts.forEach(timer => clearTimeout(timer.id));
     this.timeouts = [];
     this.cleanups.forEach(fn => {
       try { fn(); } catch (_) {}
@@ -328,7 +371,7 @@ const BUILDERS = {
       } else {
         status.textContent = '拖進綠區停穩即可鎖定';
         if (lockTimer) {
-          clearTimeout(lockTimer);
+          lockTimer.cancel();
           lockTimer = null;
         }
       }
@@ -433,7 +476,7 @@ const BUILDERS = {
           }, 200);
         }
       } else if (lockTimer) {
-        clearTimeout(lockTimer);
+        lockTimer.cancel();
         lockTimer = null;
       }
     };
@@ -960,21 +1003,19 @@ const BUILDERS = {
     let level = 8;
     let holding = false;
     let loopId = null;
-    let prevTs = performance.now();
+    let since;
     const fillSpeed = 44 + (ctx.difficulty - 1) * 5;
+    const levelNow = () => 8 + fillSpeed * foregroundElapsed(ctx.now(), since);
 
-    const step = (ts) => {
-      const dt = Math.min(0.05, (ts - prevTs) / 1000);
-      prevTs = ts;
+    const step = () => {
       if (holding) {
-        level += fillSpeed * dt;
+        level = levelNow();
         water.style.height = `${Math.min(100, level)}%`;
         pctEl.textContent = `${Math.floor(level)}%`;
         pctEl.style.color = (level >= zoneMin && level <= zoneMax) ? '#4ade80' : '#38bdf8';
         if (level >= 100) {
           holding = false;
-          ctx.fail('冷卻水溢位！');
-          return;
+          return ctx.fail('冷卻水溢位！');
         }
       }
       loopId = requestAnimationFrame(step);
@@ -983,11 +1024,14 @@ const BUILDERS = {
 
     const startHold = (e) => {
       e.preventDefault();
+      if (holding) return;
+      since = ctx.now();
       holding = true;
       audio.playSfx('click');
     };
     const endHold = () => {
       if (!holding) return;
+      level = levelNow();
       holding = false;
       if (level >= zoneMin && level <= zoneMax) {
         ctx.pass('冷卻水位補充完成');
@@ -1024,18 +1068,14 @@ const BUILDERS = {
     lockBtn.textContent = '🎯 鎖定雷射';
     ctx.stage.append(canvas, lockBtn);
 
-    let phase = Math.random() * Math.PI * 2;
+    const phase = Math.random() * Math.PI * 2;
     const speed = 2.6 + (ctx.difficulty - 1) * 0.45;
     const hitHalf = Math.max(19, 28 - ctx.difficulty * 1.5);
-    let curX = 150;
     let loopId = null;
-    let prev = performance.now();
-
-    const draw = (ts) => {
-      const dt = Math.min(0.05, (ts - prev) / 1000);
-      prev = ts;
-      phase += speed * dt;
-      curX = 150 + Math.sin(phase) * 118;
+    const start = ctx.now();
+    const position = () => 150 + Math.sin(phase + speed * foregroundElapsed(ctx.now(), start)) * 118;
+    const draw = () => {
+      const curX = position();
 
       g.clearRect(0, 0, 300, 120);
       // 軌道線
@@ -1068,7 +1108,7 @@ const BUILDERS = {
 
     lockBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      if (Math.abs(curX - 150) <= hitHalf) {
+      if (Math.abs(position() - 150) <= hitHalf) {
         ctx.pass('雷射鎖定成功');
       } else {
         ctx.fail('雷射偏移靶心！');

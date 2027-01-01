@@ -1,3 +1,6 @@
+import {foregroundElapsed} from './performance-settings.js';
+import {rollAccessoryReward,NEWYEAR_PITY,GEAR_ODDS} from './accessory-gacha.js';
+import {collectorRate,gachaPrice,successAVLHeal} from './crew-perks.js';
 import {lockFortune,claimHappyFortune,releaseFortune} from './shift-fate.js';
 import {initBlindbox, refreshBlindboxBadge} from './blindbox.js';
 import {awardShiftTicket} from './blindbox-state.js';
@@ -12,7 +15,7 @@ import {playShiftIntro} from './intro.js';
    ===================================================================== */
 import {
   APP_VERSION,
-  CREW_GACHA,
+  CREW_GACHA, crewTier,
   MACHINE_NAME,
   MIGRATION_COMPENSATION_COINS,
   GAME_RULES,
@@ -202,6 +205,8 @@ function refreshHomeUI() {
   refreshResume();
   refreshBlindboxBadge();
   const s = getSave();
+  scene?.setPowerSaving(s.powerSaving);
+  if($('btn-power-saving')){$('btn-power-saving').textContent=s.powerSaving?'🔋 省電模式：開（30 FPS）':'🔋 省電模式：關（原畫質）';$('btn-power-saving').setAttribute('aria-pressed',String(s.powerSaving))}
   const { def, stars, skill } = getActiveCharSpec();
   audio.setVolumes(s.musicVolume, s.effectsVolume);
   audio.setMuted(s.muted);
@@ -463,12 +468,13 @@ function getDifficultyLevel() {
   return 1 + (run.elapsed / 26) * mult + (run.eventId==='boss'?.8:0);
 }
 
-function tickGame(ts) {
+function tickGame(ts, beforeHide = false) {
   if (!run || !run.active) return;
-  runRafId = requestAnimationFrame(tickGame);
+  if (!beforeHide) runRafId = requestAnimationFrame(tickGame);
+  if (document.hidden && !beforeHide) return;
 
-  const dt = Math.min(0.05, (ts - run.lastTs) / 1000);
-  run.lastTs = ts;
+  const dt = foregroundElapsed(ts, run.lastTs);
+  run.lastTs = Math.max(ts, run.lastTs);
   if(run.paused){if(run.avl<=0&&getSave().shift)clearShift();return}
 
   const inMinigame = minigames.isOpen();
@@ -768,7 +774,7 @@ function handleMinigameResult(alarmId, res) {
 
     // 回復 AVL（長關卡 +5.5%、一般 +3.5%、Perfect +2%、PM 升級額外回復）
     const upg = getUpgradeEffects(getSave());
-    const healAmt = (isLongGame ? 5.5 : 3.5) + (isPerfect ? 2.0 : 0) + (mut?.bonusHeal || 0) + upg.extraHealPerClear;
+    const healAmt = successAVLHeal({isLongGame,isPerfect,mutation:mut,upgradeHeal:upg.extraHealPerClear,skill:run.skill});
     run.avl = Math.min(100, run.avl + healAmt);
     if (run.skill.comboPauseAvlSec) {
       run.avlPauseTimer = Math.max(run.avlPauseTimer, run.skill.comboPauseAvlSec);
@@ -1666,15 +1672,18 @@ function openGachaModal() {
 
 const crewGroups = { UR: [], SR: [], R: [], N: [] };
 CHARACTERS.filter(c => !c.defaultUnlocked).forEach(c => {
-  const tier = c.getSkillStats(1).autoPassIds ? 'UR' : ['atu','yige'].includes(c.id) ? 'N' : ['ada','ahan','dakoa'].includes(c.id) ? 'R' : 'SR';
+  const tier = crewTier(c);
   crewGroups[tier].push(c);
 });
 function refreshGachaView() {
-  $('gacha-coins').textContent = getSave().coins.toLocaleString();
+  const save=getSave(),rate=collectorRate(save),suffix=rate?'（阿韋省 '+Math.round(rate*1000)/10+'%）':'';
+  $('gacha-coins').textContent = save.coins.toLocaleString();
+  $('btn-pull-1').textContent='單抽 '+gachaPrice(save,1)+' 🪙'+suffix;
+  $('btn-pull-5').textContent='五連抽 '+gachaPrice(save,5)+' 🪙'+(rate?suffix:'（85折）');
   const p = getSave().crewPity;
   $('gacha-pool-desc').textContent = activeGachaPool === 'pool_char'
     ? '基礎機率：角色 70%・服色 20%・CS 10%' + Object.entries(CREW_GACHA.tiers).map(([tier,rate]) => `\n${tier} ${rate}%（各 ${(rate/crewGroups[tier].length).toFixed(2)}%） ${crewGroups[tier].map(c=>c.name).join('、')}`).join('') + `\n剩餘保底：角色 ${4-p.character} 抽 / SR以上 ${20-p.sr} 抽 / UR ${50-p.ur} 抽`
-    : '35 款裝備　N 46% · R 24% · SR 10% · UR 2% · CS 支援 18%。UR 附動態特效。';
+    : '41 款裝備　'+Object.entries(GEAR_ODDS).map(([k,v])=>k+' '+v+'%').join(' · ')+'。2027 EX 60 抽保底，剩 '+(NEWYEAR_PITY-getSave().newYearPity)+' 抽；未集齊優先補缺件。';
 }
 function rollSingleItem(poolId) {
   const r = Math.random();
@@ -1717,15 +1726,15 @@ function rollSingleItem(poolId) {
     return { rare: true, title: '🛠️ 原廠 CS 支援', sub: '跨局道具庫存 +1' };
   }
 
-  // 池 B：35 款配件 + 原廠 CS 支援
-  if (r < 0.82) {
-    const tier=r<.46?'N':r<.70?'R':r<.80?'SR':'UR';
-    const picked=pickRandom(ACCESSORIES.filter(a=>a.tier===tier));
-    const res = grantAccessory(picked.id);
+  // 池 B：舊有四款 EX 成就／夢境仍不可抽；新增六款 2027 EX 進裝備池。
+  const result=rollAccessoryReward(getSave(),r,Math.random());
+  if (result.item) {
+    const tier=result.tier,picked=result.item;
+    const res=grantAccessory(picked.id);
     return {
-      rare: ['SR','UR'].includes(tier),tier,
-      title: `[${tier}] ${picked.icon} ${picked.name}`,
-      sub: res.status === 'new' ? 'NEW！純外觀配件' : `重複配件，退還 ${res.rebate} 🪙`
+      rare:['SR','UR','EX'].includes(tier),tier,
+      title:`[${tier}] ${picked.icon} ${picked.name}`,
+      sub:res.status==='new'?'NEW！純外觀配件':`重複配件，退還 ${res.rebate} 🪙`
     };
   }
   addCsSupport(1);
@@ -1735,7 +1744,7 @@ function rollSingleItem(poolId) {
 function executeGachaPull(count) {
   if (gachaBusy) return;
   const poolAtPull=activeGachaPool;
-  const cost = count === 5 ? GAME_RULES.GACHA_FIVE_COST : GAME_RULES.GACHA_SINGLE_COST;
+  const cost = gachaPrice(getSave(),count);
   if (!spendCoins(cost)) {
     audio.playSfx('fail');
     showToast(`扭蛋幣不足（需要 ${cost} 🪙）！去值班或領取日誌補償吧`, 2000);
@@ -1750,7 +1759,7 @@ function executeGachaPull(count) {
   const resultsEl = $('gacha-results');
   resultsEl.classList.add('hidden');
   stage.classList.remove('hidden');
-  stage.innerHTML = `<div style="font-size:18px;">晶圓盒開啟中（${count === 5 ? '五連抽 85 折' : '單抽'}）…</div>`;
+  stage.innerHTML = `<div style="font-size:18px;">晶圓盒開啟中（${count === 5 ? '五連抽' : '單抽'}）…</div>`;
 
   const pulls = Array.from({ length: count }, () => rollSingleItem(poolAtPull));
   refreshGachaView();
@@ -1838,22 +1847,44 @@ function renderGuideModal() {
   `;
 }
 
+function markChangelogSeen(){
+  const s=getSave();s.seenChangelogVersion=APP_VERSION;persistSave();
+}
+let updateOnContinue=null,updateOnHistoryClose=null;
+function openUpdateReminder(proceed=null){
+  updateOnContinue=typeof proceed==='function'?proceed:null;
+  const latest=CHANGELOG_V2[0];
+  $('update-news-version').textContent=APP_VERSION;
+  $('update-news-title').textContent=latest.title.replace(APP_VERSION,'').trim();
+  const items=$('update-news-items');items.replaceChildren();
+  const icons=['🐾','⚙️','💗','📦','📋'];
+  latest.items.forEach((line,i)=>{
+    const card=document.createElement('article'),icon=document.createElement('span'),txt=document.createElement('p');
+    card.className='update-news-item';icon.className='update-news-icon';icon.textContent=icons[i%icons.length];txt.textContent=line;card.append(icon,txt);items.append(card);
+  });
+  $('update-news-comp').hidden=!!getSave().claimedMigrationV2;
+  $('modal-update-news').classList.remove('hidden');
+  $('btn-update-continue').focus({preventScroll:true});
+}
+function closeUpdateReminder(history=false){
+  markChangelogSeen();$('modal-update-news').classList.add('hidden');resetHomeIdle();
+  const proceed=updateOnContinue;updateOnContinue=null;
+  if(history){updateOnHistoryClose=proceed;openChangelogModal();}
+  else{refreshHomeUI();if(proceed)proceed();}
+}
 function openChangelogModal() {
   const list = $('changelog-list');
-  list.innerHTML = `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>` + CHANGELOG_V2.map(sec => `
+  list.innerHTML = CHANGELOG_V2.map(sec => `
     <div class="changelog-card">
       <h3>${sec.title}</h3>
       <ul style="padding-left:18px;margin:4px 0;">
         ${sec.items.map(it => `<li>${it}</li>`).join('')}
       </ul>
     </div>
-  `).join('');
-
-  const s = getSave();
-  s.seenChangelogVersion = APP_VERSION;
-  persistSave();
-  refreshHomeUI();
+  `).join('') + `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>`;
+  markChangelogSeen();refreshHomeUI();
   $('modal-changelog').classList.remove('hidden');
+  list.scrollTop=0;
 }
 
 function triggerResignEasterEgg() {
@@ -1880,6 +1911,8 @@ function triggerResignEasterEgg() {
 
 /* ==================== 13. 事件綁定與初始化入口 ==================== */
 function bindUIEvents() {
+  $('btn-update-continue').onclick=()=>{audio.playSfx('click');closeUpdateReminder(false)};
+  $('btn-update-history').onclick=()=>{audio.playSfx('click');closeUpdateReminder(true)};
   $('btn-diary').onclick=()=>{$('modal-tools').classList.add('hidden');showDiary(getSave().shiftDiary)};
   $('goNight').onclick=()=>{
     if(run||dream.active)return;
@@ -1903,6 +1936,8 @@ function bindUIEvents() {
         wardrobe.close();
       } else {
         $(targetId).classList.add('hidden');
+        if(targetId==='modal-changelog'&&updateOnHistoryClose){const next=updateOnHistoryClose;updateOnHistoryClose=null;next();}
+
       }
     });
   });
@@ -1982,6 +2017,7 @@ function bindUIEvents() {
     });
     $(id).addEventListener('change', () => { if (key === 'effectsVolume') audio.playSfx('click'); });
   }
+  $('btn-power-saving').addEventListener('click',()=>{const s=getSave();s.powerSaving=!s.powerSaving;persistSave();scene?.setPowerSaving(s.powerSaving);refreshHomeUI();audio.playSfx('click');showToast(s.powerSaving?'🔋 省電模式開啟：30 FPS、低解析度、少特效':'🔋 回到原畫質',1800)});
   // 靜音切換
   $('btn-mute').addEventListener('click', () => {
     const s = getSave();
@@ -2088,6 +2124,7 @@ function bootstrap() {
   scene = new CleanroomScene({
     canvas: $('game-canvas'),
     fallbackCanvas: $('fallback-2d'),
+    powerSaving:save.powerSaving,
     onCharClick: () => {
       if (dream && dream.active) return;
       const { def } = getActiveCharSpec();
@@ -2174,7 +2211,13 @@ function setupShift(){
   abortRunToHome(true);showToast('已暫存，從首頁「繼續值班」接班。')
  };
  window.addEventListener('pagehide',checkpoint);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint()});
+ document.addEventListener('visibilitychange', () => {
+   if (!run) return;
+   if (document.hidden) {
+     tickGame(performance.now(), true);
+     checkpoint();
+   } else run.lastTs = performance.now();
+ });
  setInterval(checkpoint,1000)
 }
 function setupTraining(){
@@ -2212,7 +2255,9 @@ function setupTraining(){
 }
 function setupWelcomeGate(){
   const gate = $('welcome-gate');
-  if (!gate) { $('boot6').hidden = false; startLoading(); audio.playTrack('lobby'); return; }
+  const proceed=()=>{$('boot6').hidden=false;audio.playTrack('lobby');startLoading();};
+  const startOrNotice=()=>{if(getSave().seenChangelogVersion!==APP_VERSION)openUpdateReminder(proceed);else proceed();};
+  if (!gate) { startOrNotice();return; }
   const enter = (mute) => {
     const s = getSave();
     s.muted = mute;
@@ -2221,9 +2266,7 @@ function setupWelcomeGate(){
     audio._handleFirstGesture?.();
     if (!mute) audio.playSfx('click');
     gate.hidden = true;
-    $('boot6').hidden = false;
-    audio.playTrack('lobby');
-    startLoading();
+    startOrNotice();
   };
   $('btn-welcome-enter').onclick = () => enter(false);
   $('btn-welcome-mute').onclick = () => enter(true);
@@ -2234,7 +2277,7 @@ function startLoading(){
   if(ended)return;
   ended=true;
   bar.value=100;message.textContent=ok?'場景就緒':'已啟動備援場景';
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();if(getSave().seenChangelogVersion!==APP_VERSION||!getSave().claimedMigrationV2)openChangelogModal();});}))
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();if(getSave().seenChangelogVersion!==APP_VERSION)openUpdateReminder();});}))
  }
  const start=performance.now();
  function check(){

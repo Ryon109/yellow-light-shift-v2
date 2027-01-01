@@ -29,9 +29,9 @@ function mergedGeometry(meshes,pivot){
  if(!pos.length)return null;
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(normal,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(index);g.computeBoundingSphere();return g;
 }
-function bake(id){
- if(cache.has(id))return cache.get(id);
- const d=ACTOR_DEFS[id],src=buildCharacter3D({charId:id,suitId:d.suit,equippedAccs:d.equip});src.updateMatrixWorld(true);
+function bake(id,lowDetail=false){
+ const key=id+(lowDetail?'-lod':'');if(cache.has(key))return cache.get(key);
+ const d=ACTOR_DEFS[id],src=buildCharacter3D({charId:id,suitId:d.suit,equippedAccs:d.equip,lowDetail});src.updateMatrixWorld(true);
  const refs=src.userData.animRefs,pivots=new Set(Object.values(refs));
  const all=[];src.traverse(o=>{if(o.isMesh)all.push(o)});
  const partSets={};
@@ -39,7 +39,7 @@ function bake(id){
  for(const key of PARTS){const q=refs[key],g=mergedGeometry(all.filter(m=>member(m,q)),q);partSets[key]={geo:g,position:q.position.clone(),scale:q.scale.clone(),rotation:q.rotation.clone()}}
  const trunk=mergedGeometry(all.filter(m=>![...pivots].some(q=>member(m,q))),src);
  const rec={trunk,parts:partSets,rootScale:src.scale.clone()};
- cache.set(id,rec);
+ cache.set(key,rec);
  // The optimized actor retains only 6 colored geometries (plus base and props).
  const geos=new Set(),mats=new Set();for(const m of all){geos.add(m.geometry);for(const q of Array.isArray(m.material)?m.material:[m.material])if(q)mats.add(q)}
  for(const g of geos)g.dispose();for(const m of mats)m.dispose();
@@ -49,8 +49,8 @@ const baseGeo=new T.CylinderGeometry(.58,.63,.11,28),topGeo=new T.CylinderGeomet
 const baseMat=new T.MeshStandardMaterial({color:0x344252,roughness:.45,metalness:.1}),topMat=new T.MeshStandardMaterial({color:0xbfc7cf,roughness:.36}),goldMat=new T.MeshStandardMaterial({color:0xc79526,roughness:.34,metalness:.3}),goldTop=new T.MeshStandardMaterial({color:0xffe797,roughness:.32,metalness:.15});
 const wokGeo=new T.CylinderGeometry(.24,.15,.10,20),wokMat=new T.MeshStandardMaterial({color:0x34353d,roughness:.4,metalness:.25}),handleGeo=new T.BoxGeometry(.30,.04,.06);
 function mesh(parent,g,m,x=0,y=0,z=0){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
-export function makeAnimatedFigure(id,{base=true}={}){
- const rec=bake(id),d=ACTOR_DEFS[id],group=new T.Group(),body=new T.Group(),parts={};group.add(body);body.scale.copy(rec.rootScale);
+export function makeAnimatedFigure(id,{base=true,lowDetail=false}={}){
+ const rec=bake(id,lowDetail),d=ACTOR_DEFS[id],group=new T.Group(),body=new T.Group(),parts={};group.add(body);body.scale.copy(rec.rootScale);
  if(rec.trunk)mesh(body,rec.trunk,vinyl);
  for(const key of PARTS){const p=rec.parts[key],o=new T.Group();o.name=key;o.position.copy(p.position);o.scale.copy(p.scale);o.rotation.copy(p.rotation);body.add(o);if(p.geo)mesh(o,p.geo,vinyl);parts[key]=o}
  if(base){mesh(group,baseGeo,id==='acheng'?goldMat:baseMat,0,.055,0);mesh(group,topGeo,id==='acheng'?goldTop:topMat,0,.116,0)}

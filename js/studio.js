@@ -1,5 +1,5 @@
 /* =====================================================================
-   黃光值班大作戰 v2.0.0 — 結算隨機下班休息插畫 ＋ 5 姿勢合照攝影棚
+   值班大作戰 v2.0.0 — 結算隨機下班休息插畫 ＋ 5 姿勢合照攝影棚
    全面去識別化：畫面與匯出 PNG 嚴禁出現任何真實廠商或機台型號字樣
    ===================================================================== */
 import {
@@ -49,8 +49,10 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   const isShiba = type === 'shiba';
   const isTabby = type === 'tabby';
   const isMaltese = type === 'maltese';
+  const isCustomCat=type==='calico_custom'||type==='bluecat_custom';
+  const isKoala=type==='koala_custom',isCorgi=type==='corgi_custom';
 
-  const bodyW = isBig ? 74 : isChubby ? 68 : (isShiba || type === 'rhino' || type === 'bulldog') ? 60 : 54;
+  const bodyW = isBig ? 74 : isChubby ? 68 : (isShiba || isKoala || isCorgi || type === 'rhino' || type === 'bulldog') ? 60 : 54;
   const suitHex = suitDef.hex;
   const trimHex = suitDef.accent;
   const accValues = Object.values(equippedAccs || {});
@@ -111,7 +113,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.lineTo(-bodyW / 2 + 4, 22);
     ctx.closePath();
     ctx.fill();
-  } else if (isTabby) {
+  } else if (isTabby||isCustomCat) {
     ctx.strokeStyle = charDef.furColor;
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
@@ -120,7 +122,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.quadraticCurveTo(bodyW / 2 + 22, 6, bodyW / 2 + 18, -16);
     ctx.stroke();
     ctx.lineCap = 'butt';
-  } else if (isShiba) {
+  } else if (isShiba||isCorgi) {
     ctx.strokeStyle = charDef.furColor;
     ctx.lineWidth = 9;
     ctx.beginPath();
@@ -303,7 +305,9 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   ctx.fillStyle = charDef.earColor;
   ctx.strokeStyle = '#1e293b';
   ctx.lineWidth = 2;
-  if (type === 'dog_basic' || type === 'dog_tw') {
+  if(isKoala){
+    [-32,32].forEach(ex=>{ctx.fillStyle=charDef.furColor;ctx.beginPath();ctx.arc(ex,-15,16,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle='#d4b4b8';ctx.beginPath();ctx.arc(ex,-15,10,0,Math.PI*2);ctx.fill();});
+  } else if (type === 'dog_basic' || type === 'dog_tw') {
     const eh = type === 'dog_tw' ? 24 : 18;
     [-18, 18].forEach(ex => {
       ctx.beginPath();
@@ -313,9 +317,9 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.closePath();
       ctx.fill(); ctx.stroke();
     });
-  } else if (isTabby || isShiba) {
-    const eh = isTabby ? 19 : 22;
-    const innerCol = isTabby ? '#f7aba2' : '#9c4831';
+  } else if (isTabby || isShiba || isCustomCat || isCorgi) {
+    const eh = isCorgi ? 28 : isTabby||isCustomCat ? 19 : 22;
+    const innerCol = isTabby||isCustomCat||isCorgi ? '#e9b6a0' : '#9c4831';
     [-18, 18].forEach(ex => {
       ctx.fillStyle = charDef.furColor;
       ctx.beginPath();
@@ -379,7 +383,10 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   ctx.fill();
 
   // 角色臉部細節（柴犬白頰、虎斑額紋、人類瀏海、馬爾濟斯毛團與蝴蝶結、阿程眼斑）
-  if (isShiba) {
+  if(isCorgi){ctx.fillStyle='#fff1d8';drawRoundRect(ctx,-21,1,42,18,9);ctx.fill();ctx.fillRect(-3,-19,6,26);}
+  else if(type==='calico_custom'){ctx.save();ctx.beginPath();drawRoundRect(ctx,-23,-20,46,40,10);ctx.clip();ctx.fillStyle='#c9874d';ctx.beginPath();ctx.ellipse(-13,-12,13,16,-.3,0,Math.PI*2);ctx.fill();ctx.fillStyle='#5c4944';ctx.beginPath();ctx.ellipse(16,-12,10,13,.3,0,Math.PI*2);ctx.fill();ctx.restore();}
+  else if(type==='bluecat_custom'){ctx.fillStyle='#537c9e';[-5,0,5].forEach(x=>ctx.fillRect(x-1,-19,2,7));}
+  else if (isShiba) {
     ctx.fillStyle = '#fff1d6';
     drawRoundRect(ctx, -21, 1, 42, 18, 8);
     ctx.fill();
@@ -435,7 +442,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
   }
 
   // 眼睛與高光
-  const sleepy = type === 'snorlax_human' || pose === 'tired';
+  const sleepy = type === 'snorlax_human' || isKoala || pose === 'tired';
   const bigEye = type === 'snoopy_dog';
   [-10, 10].forEach(ex => {
     if (type === 'dispatcher' && pose !== 'tired') {
@@ -529,7 +536,10 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.fillRect(1, 3.2, 2, 1.4);
     ctx.fillStyle = '#fc9389';
     ctx.beginPath(); ctx.ellipse(0, 13, 3, 4, 0, 0, Math.PI * 2); ctx.fill();
-  } else if (isTabby) {
+  } else if(isKoala){
+    ctx.fillStyle='#39434f';ctx.beginPath();ctx.ellipse(0,3,6,9,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#dce5e4';ctx.fillRect(1,-3,2,3);
+    ctx.strokeStyle='#382433';ctx.lineWidth=1.7;ctx.beginPath();ctx.arc(0,15,4,0,Math.PI);ctx.stroke();
+  } else if (isTabby || isCustomCat) {
     // 貓鼻、貓嘴與鬍鬚
     ctx.fillStyle = '#aa5557';
     ctx.beginPath(); ctx.ellipse(0, 4.5, 4.2, 2.8, 0, 0, Math.PI * 2); ctx.fill();
@@ -559,7 +569,7 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.fillRect(-8, 10, 3, 5);
       ctx.fillRect(5, 10, 3, 5);
     }
-    if (type === 'golden' || type === 'bulldog' || isShiba || isMaltese) {
+    if (type === 'golden' || type === 'bulldog' || isShiba || isMaltese || isCorgi) {
       ctx.fillStyle = '#ec7c85';
       ctx.beginPath(); ctx.ellipse(0, 11.5, 2.8, 3.6, 0, 0, Math.PI * 2); ctx.fill();
     }
@@ -1012,7 +1022,7 @@ export class StudioController {
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = '#ffd24c';
     ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
-    ctx.fillText(`《黃光值班大作戰》值班紀念`, 42, 350);
+    ctx.fillText(`《值班大作戰》值班紀念`, 42, 350);
 
     ctx.fillStyle = '#fff7dc';
     ctx.font = 'bold 15px "Noto Sans TC", sans-serif';
@@ -1122,7 +1132,7 @@ export class StudioController {
       const showGrade = this.context.grade || (!endless ? (stats.bestStdGrade || 'I') : '');
       const showTime = this.context.timeSec ?? (endless ? stats.bestEndlessTime : null);
       txt(egg?caption[id]:(endless?'無盡':'標準')+'  /  '+(this.context.score==null?'最高分 ':'本局 ')+score.toLocaleString()+' 分  '+(showGrade?showGrade+' ':'')+(showTime==null?'':' '+formatTimeSec(showTime)),55,987,33,'#736353',695);
-      g.textAlign='right';txt('黃光值班大作戰',984,920,30,'#a65a22',233);txt(stamp.toLocaleDateString('sv-SE'),984,983,26,'#63544a',215);
+      g.textAlign='right';txt('值班大作戰',984,920,30,'#a65a22',233);txt(stamp.toLocaleDateString('sv-SE'),984,983,26,'#63544a',215);
       g.textAlign='left';
     }
     this.filename='黃光值班_'+def.name+'_'+id+'.png';
@@ -1140,7 +1150,7 @@ export class StudioController {
         await navigator.clipboard.write([new ClipboardItem({'image/png':this.blob})]);this.done('已複製圖片，可以貼到聊天室')
       }else{
         const file=new File([this.blob],this.filename,{type:'image/png'});
-        const data={files:[file],title:'黃光值班大作戰'};
+        const data={files:[file],title:'值班大作戰'};
         if(!navigator.share||(navigator.canShare&&!navigator.canShare(data)))return this.send('copy');
         await navigator.share(data);this.done('已交給系統分享')
       }

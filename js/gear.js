@@ -1,4 +1,25 @@
+import {NEWYEAR_GEAR} from './newyear-gear-data.js';
 export function buildAccessoryMesh(T,id){
+ const newYear=NEWYEAR_GEAR[id];
+ if(newYear){
+  const group=new T.Group();
+  for(const part of newYear.chunks){
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(part.verts,3));g.setIndex(part.faces);g.computeVertexNormals();g.computeBoundingSphere();
+   const color='#'+part.color;
+   const material=part.kind==='emit'?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:part.kind==='metal'?.35:part.kind==='gloss'?.46:.76,metalness:part.kind==='metal'?.28:0,emissive:new T.Color(color).multiplyScalar(.055)});
+   group.add(new T.Mesh(g,material));
+  }
+  // A few decorative star motes, only on statement pieces.
+  if(['acc_ny27_hat','acc_ny27_balloons','acc_ny27_popper'].includes(id)){
+   const fx=new T.Group();group.add(fx);
+   const geo=new T.OctahedronGeometry(.019,0);
+   for(let i=0;i<5;i++)fx.add(new T.Mesh(geo,new T.MeshBasicMaterial({color:i%2?0xffd988:0xf9e8cb})));
+   const back=id==='acc_ny27_balloons';
+   const base=id==='acc_ny27_hat'? .37 : back?.48:.16;
+   group.userData.pulse=t=>fx.children.forEach((o,i)=>{const a=i*1.256+t*.65,r=id==='acc_ny27_popper'?.15:.3;o.position.set(Math.cos(a)*r,base+.09*Math.sin(t*2+i),Math.sin(a)*r+(back?-.23:.04));o.rotation.y=t+i;o.scale.setScalar(.75+.25*Math.sin(t*3+i));})
+  }
+  return group;
+ }
  const g=new T.Group(),gold=0xffbf48,navy=0x2b3252,ice=0xc5ecff,ruby=0xff625d,teal=0x38d6bd,white=0xfff8e0,pink=0xff9dcd,blue=0x597ddf;
  const put=(geo,c,x,y,z,lit=false)=>{
   const m=lit?new T.MeshBasicMaterial({color:c}):new T.MeshLambertMaterial({color:c,emissive:new T.Color(c).multiplyScalar(.26)});

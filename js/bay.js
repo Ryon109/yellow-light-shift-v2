@@ -7,7 +7,13 @@ export const markers = [-1.05,1.38,-2.52,2.68,-1.9,1.95].map((x,i)=>({
 
 export function loadBay(view,T) {
   if(!T.GLTFLoader || new URLSearchParams(location.search).get('room')==='classic'){view.studioFailed=true;return;}
-  new T.GLTFLoader().load(window.embeddedBay || new URL('../assets/bay.glb',import.meta.url).href,({scene:room})=>{
+  // Phone texture LOD: same geometry, same materials and node names, reduced image dimensions.
+  // Select once at load; no duplicated 2K/1K texture downloads.
+  const mobile=view.powerSaving||window.innerWidth<760||window.matchMedia('(pointer: coarse)').matches;
+  const bayPath=mobile?'../assets/bay-mobile.glb':'../assets/bay.glb';
+  view.bayQuality=mobile?'mobile-1k':'desktop-2k';
+  view.canvas.dataset.bayQuality=view.bayQuality;
+  new T.GLTFLoader().load(window.embeddedBay || new URL(bayPath,import.meta.url).href,({scene:room})=>{
     if(view.disposed)return;
     const find=name=>room.getObjectByName(name);
     const machines=['01','02'].map(id=>find('MACHINE_'+id));

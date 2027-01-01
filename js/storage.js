@@ -60,6 +60,8 @@ export function createDefaultSave() {
     unlockedAccs: [],
     training: [], shift:null,
     blindbox: sanitizeBlindbox(null),
+    newYearPity:0,
+    powerSaving:false,
     shiftFate: null,
     daily: null,
     shopUpgrades: { shoes: 0, headset: 0, pm: 0 },
@@ -118,6 +120,8 @@ function sanitizeSave(parsed) {
     unlockedSuits: Array.from(new Set(['suit_white', ...(Array.isArray(parsed.unlockedSuits) ? parsed.unlockedSuits : [])])),
     unlockedAccs: Array.from(new Set(Array.isArray(parsed.unlockedAccs) ? parsed.unlockedAccs : [])),
     blindbox: sanitizeBlindbox(parsed.blindbox),
+    newYearPity:Math.max(0,Math.min(59,Math.floor(Number(parsed.newYearPity)||0))),
+    powerSaving:parsed.powerSaving===true,
     shiftFate: sanitizeShiftFate(parsed.shiftFate,parsed.shift,parsed.shiftDiary),
     daily: parsed.daily && typeof parsed.daily === 'object' ? parsed.daily : null,
     shopUpgrades: { shoes: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.shoes) || 0))), headset: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.headset) || 0))), pm: Math.min(5, Math.max(0, Math.floor(Number(parsed.shopUpgrades?.pm) || 0))) },
@@ -290,6 +294,8 @@ export async function importSaveCode(code) {
   // Decode and sanitize completely before replacing the old in-memory or local save.
   const parsed=await decodeSave(code);
   const next=sanitizeSave(parsed);
+  // Reading this release's notice is a device preference, independent of progression.
+  if (_save?.seenChangelogVersion === APP_VERSION) next.seenChangelogVersion = APP_VERSION;
   _save=next;
   persistSave();
   return _save;

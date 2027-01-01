@@ -2,7 +2,7 @@
    黃光值班大作戰 v2.0.0 — 全域常數、去識別化文案、角色/配件/成就設定
    ===================================================================== */
 
-export const APP_VERSION = 'v0.71';
+export const APP_VERSION = 'v0.74';
 export const MACHINE_NAME = '黃光一號';
 export const MIGRATION_COMPENSATION_COINS = 850; // 方案 B：兩次五連抽額度
 
@@ -19,9 +19,15 @@ export const GAME_RULES = {
   ENDLESS_COINS: 0,               // 無盡模式 0 幣
   GACHA_SINGLE_COST: 100,
   GACHA_FIVE_COST: 425,           // 五連抽 85 折
+  BLINDBOX_SINGLE_COST: 180,       // 免費券用完可花遊戲幣
   MAX_CHAR_STARS: 5,
   DUP_MAX_STAR_REBATE: 50         // 滿星重複抽到退幣
 };
+
+export function crewTier(c) {
+  if (c.defaultUnlocked) return null;
+  return c.tier || (c.getSkillStats(1).autoPassIds ? 'UR' : ['atu','yige'].includes(c.id) ? 'N' : ['ada','ahan','dakoa'].includes(c.id) ? 'R' : 'SR');
+}
 
 export const CREW_GACHA = {
   tiers: { UR: 10, SR: 15, R: 20, N: 25 },
@@ -314,6 +320,42 @@ export const CHARACTERS = [
       return { yigeDelaySec: delaySec, yigeBonusPts: bonusPts, text: `每達 5 連擊延後干擾來電 ${delaySec} 秒，並額外 +${bonusPts} 分，齁。` };
     },
     quotes:['我跟你講齁，這台要有耐心。','齁，才剛坐下就叫。','你齁，交接要講清楚啦。','這個齁，我昨天就有說了齁。','齁，下班一起去吃麵啦！']
+  },
+  {
+    id:'axuan', name:'阿軒', species:'無尾熊', modelType:'koala_custom', furColor:'#719fc4',earColor:'#568db9',
+    defaultUnlocked:false, voiceType:'yawn', tier:'UR', skillName:'刷餐速通',
+    getSkillStats(stars=1){
+      const other=Math.max(0,Math.min(16,(stars-1)*4));
+      return {autoPassIds:['scan_rbi','clean_reticle'],autoName:'刷餐速通',randomAutoPassRate:other/100,text:`掃 RBI、清光罩直接成功${other?'；其他關卡 '+other+'% 機率秒過':''}`};
+    },
+    quotes:['走啊刷餐','這周有新甜點ㄝ','先把光罩處理完，我要去看甜點。','躺著能修的，就不要站著修。']
+  },
+  {
+    id:'asen',name:'阿森',species:'三花貓',modelType:'calico_custom',furColor:'#f5e7d5',earColor:'#c78349',
+    defaultUnlocked:false,voiceType:'purr',tier:'UR',skillName:'光路責任制',
+    getSkillStats(stars=1){
+      const other=Math.max(0,Math.min(16,(stars-1)*4));
+      return {autoPassIds:['mirror_laser','laser_lock'],autoName:'光路責任制',randomAutoPassRate:other/100,text:`三面反射鏡對雷射、鎖定雷射直接成功${other?'；其他關卡 '+other+'% 機率秒過':''}`};
+    },
+    quotes:['這顆 Alarm 處理完我再下班。','今天還有什麼可以幫忙的？','沒關係，我留下來交接。','雷射交給我，你先休息。']
+  },
+  {
+    id:'ayong',name:'阿湧',species:'藍貓',modelType:'bluecat_custom',furColor:'#8596ac',earColor:'#62768f',
+    defaultUnlocked:false,voiceType:'purr',tier:'SR',skillName:'聖母守護',
+    getSkillStats(stars=1){
+      const heal=+(1+(Math.max(1,Math.min(5,stars))-1)*.25).toFixed(2);
+      return {extraHealPerSuccess:heal,text:`每次成功排除小關卡額外回復 +${heal}% AVL（不含支援道具直接消警報）`};
+    },
+    quotes:['沒關係啦，我來幫你顧。','你還好嗎？先喝口水。','大家都好好下班就好了。','不要急，我們慢慢處理。']
+  },
+  {
+    id:'awei',name:'阿韋',species:'毛茸茸柯基',modelType:'corgi_custom',furColor:'#e2b45f',earColor:'#c49752',
+    defaultUnlocked:false,voiceType:'bark_high',tier:'SR',skillName:'收藏家小雷達',
+    getSkillStats(stars=1){
+      const discount=10+(Math.max(1,Math.min(5,stars))-1)*2.5;
+      return {collectorDiscount:discount/100,text:`裝備阿韋時，扭蛋與盲盒幣價折扣 ${discount}%（免費配送券仍優先）`};
+    },
+    quotes:['好想抽卡','ㄝ那個小廢物好棒','我需要這個','這個系列沒收齊我真的會睡不著！']
   }
 ];
 
@@ -327,10 +369,15 @@ export const SUIT_COLORS = [
   { id: 'suit_yellow', name: '淡黃色', hex: '#fde047', accent: '#ca8a04', defaultUnlocked: false },
   { id: 'suit_mint',   name: '薄荷綠', hex: '#6ee7b7', accent: '#047857', defaultUnlocked: false },
   { id: 'suit_gold_honor', name: '閃亮亮金色無塵服', hex: '#ffc43b', accent: '#fff2a0', honor: true, defaultUnlocked: false },
-  { id: 'suit_black',  name: '闇影黑', hex: '#334155', accent: '#f59e0b', defaultUnlocked: false }
+  { id: 'suit_black',  name: '闇影黑', hex: '#334155', accent: '#f59e0b', defaultUnlocked: false },
+  { id:'suit_ny_red',name:'新年赤金',hex:'#ca3547',accent:'#f1cf72',defaultUnlocked:false,collection:'2027'},
+  { id:'suit_ny_night',name:'午夜煙火藍',hex:'#334e85',accent:'#f3ce7b',defaultUnlocked:false,collection:'2027'},
+  { id:'suit_ny_champagne',name:'珍珠香檳',hex:'#f1e4c6',accent:'#bb8c46',defaultUnlocked:false,collection:'2027'},
+  { id:'suit_ny_jade',name:'翠玉燈籠',hex:'#379776',accent:'#ffda83',defaultUnlocked:false,collection:'2027'},
+  { id:'suit_ny_violet',name:'星夜紫銀',hex:'#8870ba',accent:'#e5e8f4',defaultUnlocked:false,collection:'2027'}
 ];
 
-/* ==================== 39 種外觀配件（35 款池 B + 4 款 EX 限定） ==================== */
+/* ==================== 45 種外觀配件（41 款池 B + 4 款原 EX 限定） ==================== */
 const TIER_ORDER = ['EX', 'UR', 'SR', 'R', 'N'];
 
 export const ACCESSORIES = [
@@ -339,6 +386,14 @@ export const ACCESSORIES = [
   { id: 'acc_dream_ghost',  name: '幽靈晶圓',         slot: 'hand',  icon: '👻', tier: 'EX', unlockHint: '夢境傳說：OHT 軌道下方觸發' },
   { id: 'acc_dream_star',   name: '異界星徽',         slot: 'chest', icon: '🌌', tier: 'EX', unlockHint: '夢境傳說：二號機右側偷懶角落觸發' },
   { id: 'acc_gold_honor',   name: '閃亮亮金色工牌',   slot: 'chest', icon: '✨', tier: 'EX', honor: true, unlockHint: '榮譽獎勵：累計值班 50 次於成就頁領取' },
+
+  // 新增最高稀有度 EX 2027 系列，六件同組可在池 B 抽到。
+  {id:'acc_ny27_hat',name:'2027 煙火派對帽',slot:'head',icon:'🎉',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組（合計 1%，60 抽保底）'},
+  {id:'acc_ny27_glasses',name:'跨年 2027 眼鏡',slot:'face',icon:'🕶️',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
+  {id:'acc_ny27_badge',name:'新年紀念工牌',slot:'chest',icon:'🏅',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
+  {id:'acc_ny27_balloons',name:'跨年氣球背飾',slot:'back',icon:'🎈',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
+  {id:'acc_ny27_ribbon',name:'金彩帶腰飾',slot:'waist',icon:'🎀',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
+  {id:'acc_ny27_popper',name:'手持彩紙派對筒',slot:'hand',icon:'🎊',tier:'EX',draw:true,collection:'2027',unlockHint:'池 B · 2027 EX 慶祝套組'},
 
   // 指定必備 3 種（SR）
   { id: 'acc_snorlax_hood', name: '卡比獸風格連帽',   slot: 'head',  icon: '🧢', tier: 'SR', required: true },
@@ -537,6 +592,9 @@ export const STUDIO_POSES = [
 
 /* ==================== v2.0.0 更新日誌 ==================== */
 export const CHANGELOG_V2 = [
+ {title:'v0.74 辦公室放風時間',items:['下班前去茶水間喝口水吧！白光辦公室新增自由探索，用方向鍵或點地板移動。','工位、收藏櫃、茶水間、飲水機、窗戶與休息角落有專屬互動。這些都是放風用，不影響值班分數或扭蛋幣。']},
+ {title:'v0.73 2027 新年快樂！機台拜託乖一點',items:['跨年還在值班？至少穿得喜氣一點！六件 2027 EX 慶祝飾品正式進值班裝備扭蛋池，1% 基礎機率，60 抽保底，沒集齊前會優先幫你補缺件。','新年無塵服加五色，赤金、煙火藍、香檳、翠玉、紫銀通通有。換裝稀有度用不同顏色分，一眼就知道那個小廢物有多稀有。','手機玩到像在烤地瓜的同事看過來：省電模式畫面最多 30 FPS、降低解析度與粒子，手機無塵室貼圖也瘦身。不要再讓低 FPS 偷延長關卡時間，現在按前景真實時間計時，切到背景會暫停計時。']},
+ {title:'v0.72 新人報到，欸不是要下班了嗎',items:['阿軒、阿森、阿湧、阿韋今天來刷卡啦！角色庫多四個毛茸茸的同事，先別全部抓去加班。','光罩叫阿軒，雷射找阿森。兩個都會秒解自己專精的關卡，阿軒是為了甜點，阿森是自願加班（不要真的幫他多排一班）。','阿湧每解一關幫你多補一點 AVL，彷彿全廠只有他在積功德。阿韋抽扭蛋、盲盒都能打折。有折扣不代表你有錢，請冷靜。','免費配送券先用，沒有券也能花 180 扭蛋幣開盒。記得換阿韋再抽，不要抽完才想起來。','幸福日轉盤不是你的提款機，下哨再來轉。原本的紀錄跟收藏都還在，安心啦。','第一次進遊戲會跳出新版公告，看完就不會一直鬧你。換頁也稍微滑順一點，沒有把轉場做成看不完的電影。']},
  {title:'v0.71 職場小劇場與輪盤防刷',items:['新增公仔動作及第一彈齊套微縮場景。','修正幸福日輪盤重抽：每次值班結果先存檔，退出或刷新都不重抽；已領取十連抽獎勵後，需完成有效值班才可再轉。保留舊記錄。']},
  {title:'v0.70 厭世職場盲盒',items:['新增 OHT 盲盒配送、撕封條、瞇牌與 8+1 款公仔收藏。','白光商務辦公室工位展示櫃；首張領取券免費，完成標準班或無盡班滿 90 秒再獲得一張。盲盒僅為收藏，無付費、無能力加成。']},
  {title:'v0.69 驚喜大亂鬥',items:['新增 4 大局內高隨機性事件：綠色乖乖絕地鎖血顯靈、OHT 天車空投神秘盲盒、廠區 6 秒微壓降（分數 ×2.5）、29 款小遊戲隨機突變詞綴（黃金題／餘震／接觸不良／買一送一）。','新增 14 位同事局內隨機路過串場（阿霖／榮哥／旺哥救場、阿塗洗牌、DD 盯場 8 秒發獎金）。','新增二選一職場誘惑彈窗、標準模式最後 15 秒交接變數，以及下哨成功三選一分紅刮刮樂。']},
