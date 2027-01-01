@@ -1,0 +1,82 @@
+[
+  {
+    "file": "desk.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/6PbVkqPzEU",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "ec34cdca21215d1cb90a3c63eec1d1d1a3b8592043783c67184158490c34b4f1"
+  },
+  {
+    "file": "chair.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/CKSz6PB1vO",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "5973bad42af36b2c312521066c3269e21cc5c100839c7fdd98838770d319fb53"
+  },
+  {
+    "file": "keyboard.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/vsqTUPFSw6",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "9f7dac7d106c90471cf8530286ca4e355cce7015504561609958f2c63b02d818"
+  },
+  {
+    "file": "monitor.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/V5Qo141OcB",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "be4d698aa13793ed97f425028d633ef899d04c2ad8c89fe36932e5e7810e154e"
+  },
+  {
+    "file": "shelf.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/MTH8ZwnA27",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "c37b34a2d36d3f7583ab1cd28555078c5d4840f1d38341cdce9cc1222e1b7d25"
+  },
+  {
+    "file": "sink.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/nNGtcp9qK2",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "a5c7af7a8095240ef5e95d08e10e58329986d2b8ed8c89a14a96c47e888784e6"
+  },
+  {
+    "file": "microwave.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/vUsvf2HGDv",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "e5cf18193f6fcf16be715ecaaf67453bdaf5692b9c2a876aa890eab8fae03b5d"
+  },
+  {
+    "file": "coffee.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/jBUiOz36vs",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "f60200ffaca35f5d29b7ce4ddc67a79445e4736949cccfb2f30fe6c80afeffbe"
+  },
+  {
+    "file": "cabinet.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/rGZG7vK3fd",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "5aedc3a3926717c0fe9a555bc1a732ec573ef2cf6fd437d934891644b4cccf33"
+  },
+  {
+    "file": "plant.glb",
+    "author": "Kenney",
+    "license": "CC0-1.0",
+    "source": "https://poly.pizza/m/4f6vwL8vo9",
+    "original": "https://kenney.nl/assets/furniture-kit",
+    "sha256": "b856d5a38a8343ec7dc43921dfcc49af8614afbb91d16ef0a18d7ca99a26801c"
+  }
+]
