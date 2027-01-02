@@ -17,7 +17,7 @@ export function artEnvironment(T,kind='studio'){
 }
 export function lightArt(T,scene,kind='studio'){scene.environment=artEnvironment(T,kind);}
 const profiles={
- cloth:[0,.82,.30],vinyl:[0,.42,.52],gloss:[0,.27,.56],rubber:[0,.79,.25],metal:[.83,.31,.72],
+ cloth:[0,.89,.23],plush:[0,.94,.18],vinyl:[0,.42,.52],gloss:[0,.27,.56],rubber:[0,.79,.25],metal:[.83,.31,.72],
  painted:[.095,.50,.40],wood:[0,.62,.30],paper:[0,.88,.24],glass:[0,.20,.53],floor:[.03,.74,.24],food:[0,.58,.30]
 };
 export function surface(T,kind='vinyl',extra={}){
@@ -33,6 +33,23 @@ export function applySurface(m,kind,{keepMaps=true}={}){
 }
 // Reusable tiny procedural bump map. No extra image download, no animation.
 const motifs=new Map();
+// Shared short-pile height texture, deterministic and tiny. No hair geometry.
+export function plushMap(T){
+ if(motifs.has('plush'))return motifs.get('plush');
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ g.fillStyle='#888';g.fillRect(0,0,256,256);let seed=237;
+ const rnd=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+ for(let i=0;i<23000;i++){
+  const x=rnd()*256,y=rnd()*256,angle=(rnd()-.5)*1.9,len=.7+rnd()*2.1;
+  g.strokeStyle=rnd()<.5?'rgba(250,248,242,.18)':'rgba(38,31,30,.17)';
+  g.lineWidth=.45+rnd()*.65;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(angle)*len,y+Math.cos(angle)*len);g.stroke();
+ }
+ const t=new T.CanvasTexture(c);t.name='Fine Japanese plush nap 256';t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;motifs.set('plush',t);return t;
+}
+export function plushSurface(T,color,{fabric=false,lowDetail=false,side}={}){
+ const m=lowDetail?surface(T,fabric?'cloth':'plush',{color}):new T.MeshPhysicalMaterial({color,metalness:0,roughness:fabric?.88:.94,envMapIntensity:fabric?.23:.18,sheen:new T.Color(color).lerp(new T.Color(0xffffff),.30).multiplyScalar(fabric?.10:.24)});
+ m.userData.artProfile=fabric?'cloth':'plush';m.bumpMap=fabric?detailMap(T,'cloth'):plushMap(T);m.bumpScale=fabric?.008:lowDetail?.006:.012;if(side!==undefined)m.side=side;return m;
+}
 export function detailMap(T,kind='vinyl'){
  if(motifs.has(kind))return motifs.get(kind);
  const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');const im=g.createImageData(128,128);let seed=kind==='metal'?12:73;
@@ -62,10 +79,10 @@ export function tuneFigure(T,root,{shelf=false,secretGold=false}={}){
   if(!m.isMeshStandardMaterial)continue;
   // Eyes and shiny base trim stay smooth, costume ornaments retain authored metallic values.
   if(m.map||m.normalMap||m.metalnessMap||m.roughnessMap){m.envMapIntensity=.46;continue}
-  const gold=m.metalness>.25||(secretGold&&/M_(ffc43b|fff2a0|ffbf48|fff6bc|ffd34f|c79526|ffe797|efbe56)/i.test(m.name));const eye=/M_(382433|2b3252|24445c|292b3c)/i.test(m.name);
-  applySurface(m,gold?'metal':eye?'gloss':'vinyl');
+  const gold=m.metalness>.25||(secretGold&&/M_(ffc43b|fff2a0|ffbf48|fff6bc|ffd34f|c79526|ffe797|efbe56)/i.test(m.name));const eye=/M_(382433|2b3252|24445c|292b3c|fffafa|fff9e9|aa5557|4b3840|354454|443238)/i.test(m.name);const hard=/M_(344252|bfc7cf|788693|3d87a9|ffbf48|38d6bd|ff625d|273747|8ea4ad)/i.test(m.name);
+  applySurface(m,gold?'metal':eye?'gloss':hard?'vinyl':'plush');
   if(gold)m.metalness=Math.max(.70,m.metalness);
-  if(!shelf&&!eye&&!gold&&ensureUV(T,o.geometry)){if(!m.bumpMap){m.bumpMap=detailMap(T,'vinyl');m.bumpScale=.009;m.needsUpdate=true;}}
+  if(!eye&&!gold&&!hard&&ensureUV(T,o.geometry)){if(!m.bumpMap){m.bumpMap=plushMap(T);m.bumpScale=shelf?.004:.010;m.needsUpdate=true;}}
  }});
 }
 export function tuneBay(T,room){

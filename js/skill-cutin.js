@@ -35,7 +35,7 @@ export function showSkillCutIn(id,label=null){
  const hud=document.getElementById('screen-hud'),inGame=!!hud&&!hud.classList.contains('hidden');
  root.classList.toggle('in-game',inGame);
  if(inGame){const top=hud.querySelector('.hud-top')?.getBoundingClientRect().bottom||140,dock=hud.querySelector('.alarm-dock')?.getBoundingClientRect().top||innerHeight*.32;
-  const gap=Math.max(54,dock-top-8);root.style.setProperty('--cutin-top',(top+4)+'px');root.style.setProperty('--cutin-height',Math.min(96,gap)+'px');
+  const gap=Math.max(54,dock-top-8);root.style.setProperty('--cutin-top',(top+4)+'px');root.style.setProperty('--cutin-height',Math.min(114,gap)+'px');
  }else{root.style.removeProperty('--cutin-top');root.style.removeProperty('--cutin-height')}
 
  root.hidden=false;root.classList.remove('playing');portrait.classList.remove('missing');portrait.src=ROOT+'portraits/'+id+'.webp';caption.textContent=label||CHAR_MAP[id].skillName;

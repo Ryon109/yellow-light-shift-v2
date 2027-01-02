@@ -42,11 +42,47 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
  for(const key of ['chairdeskbaked','chairbaked'])transform(key,(x,y,z)=>[x,y,z>.50?z-.17:z]);
  // Two screen faces were reversed in the original asset. Rotate each about its own center.
  transform('computerscreenbaked',(x,y,z)=>{const [cx,cz]=z<-.7?[-1.66,-1.49]:[-1.65,-.10];return [2*cx-x,y,2*cz-z]},(x,y,z)=>[-x,y,-z]);
+ // All pantry appliances were authored facing -Z, toward the rear wall.
+ // Rotate each rigid assembly in place, including the screen and attached cup.
+ const turnFront=(key,cx,cz)=>transform(key,(x,y,z)=>[cx*2-x,y,cz*2-z],(x,y,z)=>[-x,y,-z]);
+ turnFront('kitchensinkbaked',2.13,-2.1014);
+ turnFront('kitchenmicrowavebaked',2.92,-2.0511);
+ turnFront('groupbaked',2.92,-2.0511);
+ turnFront('kitchencoffeemachinebaked',3.70,-2.0805);
+ turnFront('mugbaked',3.70,-2.0805);
+ transform('doorbaked',(x,y,z)=>{const cx=x<2.55?2.13:x<3.40?2.99:3.83;return [2*cx-x,y,2*(-2.1014)-z]},(x,y,z)=>[-x,y,-z]);
+ transform('drawer002baked',(x,y,z)=>{const cx=x<3.4?2.99:3.83;return [2*cx-x,y,2*(-2.12)-z]},(x,y,z)=>[-x,y,-z]);
+ // Three loose mugs were floating past the countertop; seat them on its lip.
+ transform('teamugbaked',(x,y,z)=>[x,y-.025,z-.19]);
  // The small plant belongs on the front desktop; keep its base on the desk surface.
  if(nodes.plantsmall1baked)nodes.plantsmall1baked.position.add(new T.Vector3(-.54,-.021,.69));
+ // The original fabric privacy partition started at y=.43; bring the entire
+ // panel to carpet level, keeping its upper edge and existing collision footprint.
+ transform('cubiclepartitionbaked',(x,y,z)=>[x,.081+(y-.43)*(1.49-.081)/(1.49-.43),z]);
  // One additional pair of the same desks, chairs, screens, keyboards and accessories.
  for(const key of ['deskbaked','drawerbaked','chairdeskbaked','chairbaked','computerscreenbaked','computerkeyboardbaked','mousepadbaked','cubiclepartitionbaked','coffeemugbaked','cupdarkcoffeebaked']){
   const node=nodes[key];if(!node)continue;const clone=node.clone(true);clone.name='extra-'+key;clone.position.x+=OFFICE_SHIFT;room.add(clone)
+ }
+ // Existing frame posts stop at .43, and the duplicated panel lacked posts.
+ // The rectangular metal foot extensions and new cap finish both panels.
+ const dividerFrame=mat(0x72818b,.12,.66);
+ for(const dx of [0,OFFICE_SHIFT]){
+  const x=-1.65+dx,z=-.63;
+  for(const edge of [-.81,.81]){
+   const low=dx===0?.081:.081,high=dx===0?.435:1.49;
+   block(room,x+edge,(low+high)/2,z,.046,high-low,.102,dividerFrame).name='Cubicle grounded frame';
+  }
+  block(room,x,.106,z,1.64,.05,.11,dividerFrame).name='Cubicle grounded base';
+  block(room,x,1.49,z,1.64,.045,.11,dividerFrame).name='Cubicle grounded cap';
+ }
+ // Explicitly face the displays toward the corresponding chairs; the old asset
+ // is a one-material monitor casting with indistinguishable front/back.
+ const screenEdge=mat(0x334d5b,0,.70),screenFace=mat(0x7494a2,0,.55);
+ for(const dx of [0,OFFICE_SHIFT]){
+  for(const [x,y,z,d] of [[-1.65,1.075,-1.535,-1],[-1.65,1.10,-.037,1]]){
+   const o=mesh(room,new T.PlaneGeometry(.465,.265),screenEdge,x+dx,y,z+d*.020);o.rotation.y=d<0?Math.PI:0;o.name='Desk monitor front';
+   const q=mesh(room,new T.PlaneGeometry(.412,.225),screenFace,x+dx,y+.005,z+d*.023);q.rotation.y=o.rotation.y;q.name='Desk monitor display';
+  }
  }
  // Add carpet continuation, trim, shelf and a real left window mullion.
  const carpet=mat(0x87939a,0,.97),frame=mat(0x72818b,.12,.66);
@@ -112,7 +148,7 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
   }
   poster(-7.18,1.72,-1.56,Math.PI/2,['先喝水','再救火'],'生命不是 Alarm', '#496b6e');
   poster(-7.18,1.68,.78,Math.PI/2,['今天也有','好好活著'],'辛苦了，各位', '#9b7751');
-  poster(4.20,1.72,-1.60,-Math.PI/2,['準時下班','也是能力'],'別忘記打卡', '#5f7189');
+  poster(4.20,1.72,1.67,-Math.PI/2,['準時下班','也是能力'],'別忘記打卡', '#5f7189');
   poster(-7.18,1.75,-.28,Math.PI/2,['黃光一號','機台要乖'],'虛構 FAB 機台', '#91733e');
   poster(4.19,2.48,-.20,-Math.PI/2,['主管','辦公室'],'敲門再進入', '#52657d');
   // Desk notes and plain binders, placed on actual desk surfaces.
@@ -123,7 +159,7 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
  room.traverse(o=>{if(!o.isMesh)return;const names=[];for(let n=o;n&&n!==room;n=n.parent)names.push(normal(n.name));const name=names.join(' ');
   const original=Array.isArray(o.material)?o.material:[o.material];const materials=original.map(m=>{const v=m.clone();own.materials.add(v);return v});o.material=Array.isArray(o.material)?materials:materials[0];o.castShadow=true;o.receiveShadow=true;
   for(const m of materials){if(!m.color)continue;tuneOfficeMaterial(m,name);
-   if(name.includes('skybaked')){sky.push(m);o.castShadow=false}
+   if(name.includes('skybaked')){sky.push(m);o.castShadow=false;if(explore)o.visible=false}
    else if(name.includes('facadewindows')){windows.push(m);o.castShadow=false}
    else if(name.includes('officedistrictexterior')){city.push([m,m.color.clone()]);o.castShadow=false}
    else if(name.includes('carpet')||name.includes('pantryvinyl')||name.includes('officefloor'))m.color.multiplyScalar(.58);

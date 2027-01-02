@@ -1,18 +1,20 @@
 /* A small manga card not in game's interactive flow. No full-screen flare. */
 #fab-skill-cutin[hidden]{display:none!important}
-.fab-skill-cutin{position:fixed;z-index:8000;right:max(4px,env(safe-area-inset-right));top:clamp(116px,19vh,160px);width:min(185px,45vw);height:clamp(80px,12vh,108px);pointer-events:none;user-select:none;isolation:isolate;--cutin-color:#dfb865}
+.fab-skill-cutin{position:fixed;z-index:8000;right:max(4px,env(safe-area-inset-right));top:clamp(116px,19vh,160px);width:min(224px,52vw);height:clamp(88px,14vh,124px);pointer-events:none;user-select:none;isolation:isolate;--cutin-color:#dfb865}
 .cutin-card{position:absolute;inset:9px 0 8px 9px;transform:skewX(-10deg);background:url('../assets/skill-cutin/effects/card.webp') center/100% 100% no-repeat,linear-gradient(125deg,#1a2430 5%,color-mix(in srgb,var(--cutin-color) 74%,#253444) 55%,#293640);border:2px solid var(--cutin-color);clip-path:polygon(10% 0,100% 0,90% 100%,0 100%);box-shadow:0 3px 9px #20202655}
 .cutin-paper{position:absolute;inset:-6px -2px -3px -10px;background:url('../assets/skill-cutin/effects/speed.webp') center/contain no-repeat,url('../assets/skill-cutin/effects/shards.webp') right center/contain no-repeat,url('../assets/skill-cutin/effects/burst.webp') 28% center/57% auto no-repeat;opacity:.9;pointer-events:none}
-.cutin-character{position:absolute;right:0;top:-11%;width:70%;height:111%;object-fit:contain;object-position:right center;filter:drop-shadow(-2px 2px 0 #1c2433) drop-shadow(1px 1px 4px #24242e66)}
+.cutin-character{position:absolute;right:0;top:-3%;width:79%;height:105%;object-fit:contain;object-position:right center;filter:drop-shadow(-2px 2px 0 #1c2433) drop-shadow(1px 1px 4px #24242e66)}
 .cutin-character.missing{visibility:hidden}
 .cutin-word{position:absolute;left:0;bottom:12%;right:20%;transform:skewX(-8deg);text-align:center;color:#fff8db;text-shadow:0 1px 2px #242631,1px 0 #202632,-1px 0 #202632;font-weight:900;line-height:1.05;font-size:clamp(11px,3.2vw,16px);border-radius:5px;background:#1f2838d9;padding:7px 5px;box-shadow:0 2px 0 var(--cutin-color);border:1px solid var(--cutin-color)}
 .fab-skill-cutin.playing{animation:fabCutIn .92s cubic-bezier(.2,.75,.25,1) both}
-@keyframes fabCutIn{0%{opacity:0;transform:translateX(85%) scale(.92)}14%{opacity:1;transform:translateX(-3px) scale(1)}24%{transform:translateX(0)}78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(22px)}}
-@media(prefers-reduced-motion:reduce){.fab-skill-cutin.playing{animation:fabCutInReduced .92s linear both}@keyframes fabCutInReduced{0%,100%{opacity:0}12%,78%{opacity:1}}}
-@media(max-height:520px) and (orientation:landscape){.fab-skill-cutin{top:85px;width:155px;height:82px}}
+@keyframes fabCutIn{0%{opacity:0;transform:translateX(85%) scale(.92)}14%{opacity:.86;transform:translateX(-3px) scale(1)}24%{transform:translateX(0)}78%{opacity:.86;transform:translateX(0)}100%{opacity:0;transform:translateX(22px)}}
+@media(prefers-reduced-motion:reduce){.fab-skill-cutin.playing{animation:fabCutInReduced .92s linear both}@keyframes fabCutInReduced{0%,100%{opacity:0}12%,78%{opacity:.86}}}
+@media(max-height:520px) and (orientation:landscape){.fab-skill-cutin{top:85px;width:185px;height:92px}}
 .cutin-card{background-color:var(--cutin-color)}
-.fab-skill-cutin:not(.in-game){right:auto;left:max(4px,env(safe-area-inset-left));top:clamp(168px,22vh,210px);width:min(185px,44vw)}
-.fab-skill-cutin.in-game{top:var(--cutin-top,160px);height:var(--cutin-height,90px);width:min(168px,42vw)}
+.fab-skill-cutin:not(.in-game){right:auto;left:max(4px,env(safe-area-inset-left));top:clamp(168px,22vh,210px);width:min(220px,52vw)}
+.fab-skill-cutin.in-game{top:var(--cutin-top,160px);height:var(--cutin-height,90px);width:min(208px,50vw)}
 .fab-skill-cutin:not(.in-game).playing{animation-name:fabCutInLeft}
-@keyframes fabCutInLeft{0%{opacity:0;transform:translateX(-85%) scale(.92)}14%{opacity:1;transform:translateX(3px) scale(1)}24%,78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(-22px)}}
+@keyframes fabCutInLeft{0%{opacity:0;transform:translateX(-85%) scale(.92)}14%{opacity:.86;transform:translateX(3px) scale(1)}24%,78%{opacity:.86;transform:translateX(0)}100%{opacity:0;transform:translateX(-22px)}}
 @media(prefers-reduced-motion:reduce){.fab-skill-cutin:not(.in-game).playing{animation-name:fabCutInReduced}}
+
+.cutin-card{opacity:.80}.cutin-paper{opacity:.69}.cutin-word{background:#1f2838ca}

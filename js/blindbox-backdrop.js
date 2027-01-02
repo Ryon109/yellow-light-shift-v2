@@ -48,12 +48,12 @@ export function createScenery(T,scene,own,{office=false,enclosed=false}={}){
  }else{
   // Existing model includes the back window and skyline. Extend its picture with
   // a painted sky and city facade so it never opens onto a plain void.
-  const outside=surface(tex(1024,512,city));const skyline=plane(-1.5,3.1,-5.55,36,13,0,0,outside);skyline.name='office-exterior-backdrop';
+  const outside=surface(tex(1024,512,city));const skyline=plane(-1.5,4.2,-13.0,88,46,0,0,outside);skyline.name='office-exterior-backdrop';
   // Rear picture covers normal viewpoints; a large wraparound hemisphere catches
   // steep and oblique first-person rays beyond its edges, with no blank void.
   const panoMaterial=new T.MeshBasicMaterial({map:outside.map,side:T.BackSide,depthWrite:false,toneMapped:true});own.materials.add(panoMaterial);
-  const panoGeometry=new T.SphereGeometry(34,24,12);own.geometries.add(panoGeometry);
-  const pano=new T.Mesh(panoGeometry,panoMaterial);pano.name='office-exterior-panorama';pano.position.set(0,1.4,0);pano.renderOrder=-10;group.add(pano);
+  const panoGeometry=new T.SphereGeometry(62,32,16);own.geometries.add(panoGeometry);
+  const pano=new T.Mesh(panoGeometry,panoMaterial);pano.name='office-exterior-panorama';pano.position.set(0,1.4,0);pano.renderOrder=-10;pano.frustumCulled=false;group.add(pano);
   if(enclosed){
    const ceiling=surface(tex(512,256,officeCeiling));
    // Room's four structurally closed sides. Camera remains within these walls.

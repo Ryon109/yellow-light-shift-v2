@@ -1,4 +1,4 @@
-import {surface,detailMap} from './art-materials.js';
+import {surface,detailMap,plushSurface} from './art-materials.js';
 import {NEW_HEADS} from './new-character-heads.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 8 位立體五官 3D 角色、23 款配件與 360° 換裝轉盤
@@ -79,8 +79,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
       const gold=new T.MeshStandardMaterial({color,roughness:.21,metalness:.82,envMapIntensity:.85,emissive:new T.Color(color).multiplyScalar(.14)});palette.set(color,gold);return gold;
     }
     const fabric=color===suit||color===trim;
-    const m=surface(T,fabric?'cloth':'vinyl',{color});
-    if(!lowDetail){m.bumpMap=detailMap(T,fabric?'cloth':'vinyl');m.bumpScale=fabric?.018:.009;}
+    const m=plushSurface(T,color,{fabric,lowDetail});
     // Mild self-fill preserves readable faces under the deliberately amber fab lighting.
     m.emissive.set(color).multiplyScalar(.045);
     palette.set(color,m);return m;
@@ -89,6 +88,27 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   function ball(parent,col,x,y,z,a,b,c,angle=0,gloss=false){
     const o=new T.Mesh(a>.19||b>.19?ballGeo:little,gloss?surface(T,'gloss',{color:col}):cloth(col));
     o.position.set(x,y,z);o.scale.set(a,b,c);o.rotation.z=angle;parent.add(o);return o;
+  }
+  // Radial smooth-union of intersecting ellipsoids. The join is an actual
+  // continuous mesh, not a ring/shader hiding the seam. Stable small vertex count.
+  function softMuzzle(parent,color,rx,ry,rz){
+    const g=new T.SphereGeometry(1,lowDetail?16:28,lowDetail?10:18),a=g.attributes.position,norm=g.attributes.normal;
+    const sep=.056,k=.028,center=[0,-.114,.505];
+    const sdf=(x,y,z,d)=>{const a=Math.hypot((x-d)/rx,y/ry,z/rz);return (a-1)*Math.min(rx,ry,rz)};
+    const field=(x,y,z)=>{const a=sdf(x,y,z,sep),b=sdf(x,y,z,-sep),h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
+    for(let i=0;i<a.count;i++){
+      const x=a.getX(i),y=a.getY(i),z=a.getZ(i);let lo=0,hi=.30;
+      for(let j=0;j<15;j++){const r=(lo+hi)/2;if(field(x*r,y*r,z*r)<0)lo=r;else hi=r}
+      const r=(lo+hi)/2,px=x*r,py=y*r,pz=z*r;
+      a.setXYZ(i,center[0]+px,center[1]+py,center[2]+pz);
+      const e=.0007,nn=new T.Vector3(field(px+e,py,pz)-field(px-e,py,pz),field(px,py+e,pz)-field(px,py-e,pz),field(px,py,pz+e)-field(px,py,pz-e)).normalize();norm.setXYZ(i,nn.x,nn.y,nn.z)
+    }
+    g.computeBoundingSphere();const o=new T.Mesh(g,cloth(color));o.name='continuous-rounded-muzzle';parent.add(o);return o;
+  }
+  function roundedEar(parent,color,x,y,z,height,width,angle){
+    // Rounded triangular plush ear, a sealed sculpted lathe with buried root.
+    const pts=[[0,-.17],[.60,-.16],[.94,-.10],[1,-.02],[.91,.06],[.68,.20],[.42,.34],[.19,.45],[.065,.49],[0,.50]].map(([r,h])=>new T.Vector2(r*width,h*height));
+    const g=new T.LatheGeometry(pts,lowDetail?14:24);g.computeVertexNormals();const o=new T.Mesh(g,cloth(color));o.name='rounded-buried-ear';o.position.set(x,y,z);o.scale.z=.76;o.rotation.z=angle;parent.add(o);return o;
   }
   function thread(parent,color,pts,r=.009){
     const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
@@ -105,14 +125,14 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   thread(torsoGroup,milk,[[.103,.002,.298],[.14,-.002,.298],[.179,-.006,.298]],.007);
   function arm(side){
     const a=group(root,side*.33*wide,.86,0);a.rotation.z=side*.27;
-    ball(a,suit,0,-.136,0,.137,.222,.153);
+    ball(a,suit,-side*.018,-.107,0,.154,.244,.160);
     ball(a,trim,0,-.27,.018,.13,.053,.134);
     ball(a,milk,0,-.344,.043,.131,.13,.139);
     ball(a,milk,-side*.082,-.333,.126,.056,.068,.061);return a;
   }
   function leg(side){
     const l=group(root,side*.173*wide,.389,0);
-    ball(l,suit,0,-.08,0,.154,.206,.161);
+    ball(l,suit,0,-.057,0,.155,.224,.165);
     const knee=l.userData.knee=group(l,0,-.18,0);
     ball(knee,trim,0,0,0,.155,.053,.17);
     ball(knee,trim,0,-.157,.056,.16,.052,.205);
@@ -135,8 +155,10 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     for(const l of [leftLeg,rightLeg]){l.scale.y=.74;l.position.y=.29}
     headGroup.scale.set(.94,.92,1.03)
   }
-  h(casual?fur:suit,0,0,-.037,.54,.486,.454);
-  h(casual?fur:trim,0,-.022,custom ? .128 : .145,.501,.424,custom ? .315 : .336);
+  // The custom sculpt already has a complete front face; an overlapping
+  // generic face shell used to intersect the color patches on the corgi.
+  h(casual?fur:suit,0,0,custom?-.095:-.037,.54,.486,custom?.395:.454);
+  if(!custom||!casual)h(casual?fur:trim,0,-.022,custom?.035:.137,.501,.424,custom?.302:.330);
   if(custom){
     // Author-supplied Blender head: retain native hood, limb rig and accessory anchors.
     // The material chunks use the same nap shader as the original clothed characters.
@@ -226,7 +248,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
       if(j<rows&&i<N){const a=j*(N+1)+i,b=a+N+1;indices.push(a,a+1,b,a+1,b+1,b)}
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
-    const scalpMat=new T.MeshStandardMaterial({color:new T.Color(hairColor).multiplyScalar(.63),roughness:.86,side:T.DoubleSide});
+    const scalpMat=plushSurface(T,new T.Color(hairColor).multiplyScalar(.63),{lowDetail,side:T.DoubleSide});
     const scalp=new T.Mesh(geo,scalpMat);scalp.name='casual-human-full-hairstyle';headGroup.add(scalp);
     // Molded shallow hair grooves sweep from crown to nape; avoid a helmet-like flat sphere.
     const grooveColor='#'+new T.Color(hairColor).multiplyScalar(.42).getHexString();
@@ -252,8 +274,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   for(const side of [-1,1]){
     if(shiba||cat){
       const a=cat?.4:.36;
-      const e=new T.Mesh(new T.ConeGeometry(.157,cat?.298:.354,16),cloth(fur));
-      e.position.set(side*a,cat?.287:.37,.176);e.rotation.z=-side*.36;headGroup.add(e);
+      roundedEar(headGroup,fur,side*a,cat?.277:.348,.176,cat?.40:.43,.161,-side*.36);
       h(cat?'#f7aba2':'#9c4831',side*a,.301,.271,.078,cat?.101:.127,.032,-side*.38);
       if(shiba){
         h(cream,side*.194,.122,.487,.064,.03,.018,side*.39);
@@ -262,13 +283,13 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     }else if(fluff){
       for(let i=0;i<4;i++)h(ear,side*(.441+.049*Math.sin(i)),.089-i*.11,.189,.136,.148,.139);
     }else if(long){
-      h(ear,side*.463,-.067,.18,.161,.361,.147,side*.183);
+      h(ear,side*.428,-.058,.156,.169,.365,.155,side*.183);
       h('#c68857',side*.191,.109,.486,.06,.032,.018);
     }else if(tw||rhino||bull){
-      h(ear,side*.363,.316,.045,.131,tw?.245:.152,.119,-side*.47);
+      h(ear,side*.344,.300,.045,.143,tw?.255:.167,.127,-side*.47);
       h(pink,side*.363,.338,.134,.075,tw?.151:.088,.037,-side*.47);
     }else if(!person&&!human&&!dino){
-      h(ear,side*.481,sunny?-.035:.042,.17,sunny?.166:.143,sunny?.325:.26,.149,side*.26);
+      h(ear,side*.443,sunny?-.035:.042,.151,sunny?.179:.157,sunny?.325:.27,.157,side*.26);
       if(sunny)h(ear,side*.524,-.195,.2,.14,.155,.137);
     }
     if(dino)h('#9bd091',side*.315,.189,.275,.047,.042,.028);
@@ -280,7 +301,8 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
       thread(headGroup,ink,[[side*.119,.003,.525],[side*.192,-.021,.509],[side*.24,.003,.49]],.014);
     }else{
       const z=patch&&side<0?.522:.502;
-      h(ink,side*.191,.004,z,patch?.061:.047,patch?.075:.057,.031,0,true);
+      h(ink,side*.191,.004,z,patch?.061:.047,dino?.031:patch?.075:.057,.031,0,true);
+      if(dino){h('#56846a',side*.191,-.047,z-.006,.064,.024,.016);h('#4f9d69',side*.191,.035,z+.004,.053,.022,.025,side*.09);}
       h('#fffafa',side*.191-.012,.023,z+.03,.013,.014,.006,0,true);
       if(tw||bull)h(cream,side*.18,.119,.485,.056,.021,.016,side*.32);
     }
@@ -302,7 +324,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     if(rhino)h(cream,0,.001,.551,.061,.115,.065);
     thread(headGroup,ink,[[-.062,-.154,.604],[0,-.18,.601],[.062,-.154,.604]]);
   }else{
-    for(const side of [-1,1])h(cream,side*.056,-.114,.517,bull?.136:.107,bull?.11:.087,.079);
+    softMuzzle(headGroup,cream,bull?.136:.107,bull?.11:.087,.091);
     h(cat?'#aa5557':ink,0,-.071,.6,patch?.081:.057,.04,.035,0,true);
     thread(headGroup,ink,[[-.077,-.131,.596],[-.045,-.148,.596],[0,-.12,.596],[.045,-.148,.596],[.077,-.131,.596]],.009);
     if(sunny||bull||shiba||fluff)h('#ec7c85',0,-.166,.58,.032,.046,.013);

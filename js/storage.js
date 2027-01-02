@@ -137,6 +137,7 @@ function sanitizeSave(parsed) {
     stats: { ...base.stats, ...(parsed.stats || {}) }
   };
 
+  if (Number(merged.unlockedChars.awei_author)>0) merged.unlockedChars.awei_author=GAME_RULES.MAX_CHAR_STARS;
   if (!merged.unlockedChars[merged.selectedChar]) merged.selectedChar = 'rookie';
   unlockScoreSuits(merged);
   if (!merged.unlockedSuits.includes(merged.selectedSuit)) merged.selectedSuit = 'suit_white';
@@ -242,7 +243,7 @@ export function unlockAuthorCharacter(code){
  const pin=String(code??'').trim();let signature=2166136261;for(const digit of pin)signature=Math.imul(signature^digit.charCodeAt(0),16777619);
  if(!/^\d{6}$/.test(pin)||(signature>>>0)!==1169242281)return {status:'invalid'};
  if(Number(s.unlockedChars[id])>0)return {status:'already'};
- s.unlockedChars[id]=1;
+ s.unlockedChars[id]=GAME_RULES.MAX_CHAR_STARS;
  if(!persistSave()){delete s.unlockedChars[id];return {status:'failed'}}
  return {status:'new'};
 }

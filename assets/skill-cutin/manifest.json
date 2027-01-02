@@ -5,7 +5,7 @@
     "rookie": {
       "src": "portraits/rookie.webp",
       "color": "#f4b755",
-      "species": "基礎犬"
+      "species": "基礎汪汪"
     },
     "ahuang": {
       "src": "portraits/ahuang.webp",
@@ -15,7 +15,7 @@
     "wang": {
       "src": "portraits/wang.webp",
       "color": "#a44e46",
-      "species": "鬥牛犬"
+      "species": "鬥牛汪汪"
     },
     "rong": {
       "src": "portraits/rong.webp",
@@ -25,12 +25,12 @@
     "ayou": {
       "src": "portraits/ayou.webp",
       "color": "#f1ba44",
-      "species": "黃金獵犬"
+      "species": "黃金汪汪"
     },
     "acheng": {
       "src": "portraits/acheng.webp",
       "color": "#636fc1",
-      "species": "大眼吃素犬"
+      "species": "大眼汪汪"
     },
     "adu": {
       "src": "portraits/adu.webp",
@@ -65,7 +65,7 @@
     "ahan": {
       "src": "portraits/ahan.webp",
       "color": "#e77a42",
-      "species": "柴犬"
+      "species": "柴汪汪"
     },
     "yige": {
       "src": "portraits/yige.webp",

@@ -1933,7 +1933,7 @@ function claimV075UpdateTicket(){
   refreshHomeUI();return true;
 }
 function updateCover(){
-  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/skill-cutin/update-cover.webp?v=076cover1';banner.alt='v0.76 會議室大作戰';banner.onerror=()=>{banner.onerror=null;banner.src='./assets/update-v075.webp?v=075cover1'};return banner;
+  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/skill-cutin/update-cover.webp?v=076cover1';banner.alt='值班大作戰更新主視覺';banner.onerror=()=>{banner.onerror=null;banner.src='./assets/update-v075.webp?v=075cover1'};return banner;
 }
 function updateTicketCard(){
   const card=document.createElement('div');card.className='update-ticket-card';
@@ -1982,18 +1982,18 @@ function openChangelogModal() {
   `).join('') + `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>`;
   claimV075UpdateTicket();list.prepend(updateCover(),updateTicketCard());
   const authorForm=document.createElement('form');authorForm.className='changelog-secret-form';
-  authorForm.innerHTML='<label for="author-egg-code">備忘欄 · 彩蛋暗號</label><div><input id="author-egg-code" inputmode="numeric" type="password" pattern="[0-9]{6}" maxlength="6" placeholder="六位數" autocomplete="off" required/><button type="submit">確認</button></div><p id="author-egg-status" role="status"></p>';
+  authorForm.innerHTML='<label for="author-egg-code">作者筆記</label><div><input id="author-egg-code" inputmode="numeric" type="password" pattern="[0-9]{6}" maxlength="6" placeholder="筆記編號" autocomplete="off" required/><button type="submit">確認</button></div><p id="author-egg-status" role="status"></p>';
   const status=authorForm.querySelector('#author-egg-status');
-  function showAuthor(){status.textContent='作者阿韋已解鎖！';const equip=document.createElement('button');equip.type='button';equip.textContent='立即讓作者阿韋出勤';equip.onclick=()=>{
+  function showAuthor(){status.textContent='作者阿韋已解鎖・起始五星！';const equip=document.createElement('button');equip.type='button';equip.textContent='立即讓作者阿韋出勤';equip.onclick=()=>{
     const save=getSave();if(!save.unlockedChars.awei_author)return;const before=save.selectedChar;save.selectedChar='awei_author';
     if(!persistSave()){save.selectedChar=before;status.textContent='暫時無法儲存。';return}
     wardrobe.refreshSceneCharacter();refreshHomeUI();status.textContent='作者阿韋・出勤中！';
   };authorForm.append(equip)}
   if(getSave().unlockedChars.awei_author)showAuthor();
   authorForm.onsubmit=e=>{e.preventDefault();const input=authorForm.querySelector('input'),r=unlockAuthorCharacter(input.value);input.value='';
-   if(r.status==='new'){audio.playSfx('gacha_rare');showToast('✨ 隱藏 EX 作者阿韋報到！');showAuthor();refreshHomeUI()}
+   if(r.status==='new'){audio.playSfx('gacha_rare');showToast('✨ 隱藏 EX 作者阿韋五星報到！');showAuthor();refreshHomeUI()}
    else if(r.status==='already')status.textContent='早就解鎖啦，作者大人。';
-   else status.textContent=r.status==='failed'?'儲存失敗，請稍後再試。':'暗號不對，再想想。';
+   else status.textContent=r.status==='failed'?'儲存失敗，請稍後再試。':'找不到這筆筆記。';
   };list.append(authorForm);
   markChangelogSeen();refreshHomeUI();
   $('modal-changelog').classList.remove('hidden');
