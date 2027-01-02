@@ -1871,3 +1871,19 @@ html,body,body *,body *:before,body *:after{font-family:FabIcons,FabRound,"PingF
 .fab-guide-card small{color:#836438;font-weight:bold}.fab-guide-card p{line-height:1.65;font-size:14px}.fab-guide-card .row{display:flex;gap:6px;flex-wrap:wrap}.fab-guide-practice{display:grid;gap:6px}
 .fab-guide-alarm,.fab-guide-phone{min-height:70px;color:#fff1cf;background:#b7483d;border:2px solid #4c2b25;border-radius:15px;font-weight:900;font-size:20px;touch-action:none}
 .fab-guide-phone{background:#414e66}.fab-guide-practice button:disabled{background:#66845d;color:white}
+
+.changelog-secret-form{margin:20px 1px 4px;padding:12px;border:1px dashed #a59a89;border-radius:10px;background:#f4eddb;color:#6e6255}
+.changelog-secret-form label{display:block;font-size:12px;margin:0 0 7px}
+.changelog-secret-form>div{display:flex;gap:7px;align-items:center}
+.changelog-secret-form input{font:inherit;font-size:16px;width:100%;min-width:0;padding:8px;border:1px solid #b4a897;border-radius:7px;background:#fffdf5;color:#413b36}
+.changelog-secret-form button{min-height:38px;border:1px solid #b6a276;border-radius:7px;padding:5px 10px;background:#eadfbe;color:#54442b}
+.changelog-secret-form p{font-size:12px;min-height:16px;margin:5px 0}
+#wardrobe-grid .w-item[data-tier=EX][data-person=awei_author]{border-color:#ecca63;background:linear-gradient(145deg,#fff1b4,#dfbc66)}
+#wardrobe-grid .w-item[data-tier=EX][data-person=awei_author] strong{color:#4c3213}
+
+#screen-home .switcher{width:min(100%,330px);box-sizing:border-box}
+#screen-home .switcher button{min-width:0;flex:1;padding:7px 8px;font-size:12px;white-space:nowrap;gap:3px}
+#screen-home .switcher svg{width:16px;height:16px}
+@media(max-width:370px){#screen-home .switcher button{font-size:11px;padding:5px 5px}}
+#wardrobe-grid .w-item[data-person=awei_author] small,#wardrobe-grid .w-item[data-person=awei_author] .muted-text{color:#624916!important}
+#wardrobe-grid .w-item[data-person=awei_author] .star-text{color:#8b5500}

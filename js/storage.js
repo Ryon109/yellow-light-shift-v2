@@ -69,6 +69,7 @@ export function createDefaultSave() {
     achievements: {}, // achId -> timestamp
     stats: {
       plays: 0,
+      traineePlays:0,traineeClears:0,bestTraineeScore:0,
       clears: 0,
       bestStdScore: 0,
       bestClearedScore: 0,
@@ -134,7 +135,7 @@ function sanitizeSave(parsed) {
   unlockScoreSuits(merged);
   if (!merged.unlockedSuits.includes(merged.selectedSuit)) merged.selectedSuit = 'suit_white';
   merged.training=MINIGAMES.filter(m=>Array.isArray(parsed.training)&&parsed.training.includes(m.id)).map(m=>m.id);
-  if(!merged.shift||!Array.isArray(merged.shift.alarms)||!merged.shift.items||!['standard','endless'].includes(merged.shift.mode)||!merged.unlockedChars[merged.shift.charId]||!Number.isFinite(merged.shift.elapsed))merged.shift=null;
+  if(!merged.shift||!Array.isArray(merged.shift.alarms)||!merged.shift.items||!['standard','endless','trainee'].includes(merged.shift.mode)||!merged.unlockedChars[merged.shift.charId]||!Number.isFinite(merged.shift.elapsed))merged.shift=null;
   merged.stats.bestClearedScore = Math.max(0, Math.floor(Number(merged.stats.bestClearedScore) || 0));
   if (!merged.stats.bestClearedScore && merged.stats.clears > 0 && merged.stats.bestStdGrade !== 'I') {
     merged.stats.bestClearedScore = merged.stats.bestStdScore;
@@ -229,6 +230,16 @@ export function consumeCsSupport() {
   return true;
 }
 
+// A local, intentionally non-secure Easter egg, never a real account credential.
+export function unlockAuthorCharacter(code){
+ const s=getSave(),id='awei_author';
+ const pin=String(code??'').trim();let signature=2166136261;for(const digit of pin)signature=Math.imul(signature^digit.charCodeAt(0),16777619);
+ if(!/^\d{6}$/.test(pin)||(signature>>>0)!==1169242281)return {status:'invalid'};
+ if(Number(s.unlockedChars[id])>0)return {status:'already'};
+ s.unlockedChars[id]=1;
+ if(!persistSave()){delete s.unlockedChars[id];return {status:'failed'}}
+ return {status:'new'};
+}
 export function grantCharacter(charId) {
   const s = getSave();
   const cur = s.unlockedChars[charId] || 0;

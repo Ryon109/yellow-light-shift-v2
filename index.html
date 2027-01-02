@@ -8,8 +8,8 @@
   <title>值班大作戰 v0.75</title>
   <link rel="preload" href="./assets/fonts/FabRound.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="./assets/fonts/FabIcons.woff" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="./css/style.css?v=075office1" />
-  <link rel="stylesheet" href="./css/blindbox.css?v=075office1">
+  <link rel="stylesheet" href="./css/style.css?v=075trainee1" />
+  <link rel="stylesheet" href="./css/blindbox.css?v=075detail1">
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
   <link rel="stylesheet" href="./css/incident-chain.css?v=069" />
@@ -18,18 +18,18 @@
   "imports": {
     "./js/accessory-gacha.js": "./js/accessory-gacha.js?v=075qa2",
     "./js/air.js": "./js/air.js?v=075office1",
-    "./js/audio.js": "./js/audio.js?v=075office1",
+    "./js/audio.js": "./js/audio.js?v=075detail1",
     "./js/bay.js": "./js/bay.js?v=075qa2",
     "./js/blindbox-actors.js": "./js/blindbox-actors.js?v=075qa2",
-    "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=075office1",
+    "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=075detail1",
     "./js/blindbox-state.js": "./js/blindbox-state.js?v=075qa2",
-    "./js/blindbox.js": "./js/blindbox.js?v=075office1",
+    "./js/blindbox.js": "./js/blindbox.js?v=075trainee1",
     "./js/booth.js": "./js/booth.js?v=075office1",
     "./js/chaos-events.js": "./js/chaos-events.js?v=075office1",
-    "./js/chars.js": "./js/chars.js?v=075office1",
-    "./js/config.js": "./js/config.js?v=075office1",
+    "./js/chars.js": "./js/chars.js?v=075trainee1",
+    "./js/config.js": "./js/config.js?v=075trainee1",
     "./js/fab-tutorial.js": "./js/fab-tutorial.js?v=075office1",
-    "./js/crew-perks.js": "./js/crew-perks.js?v=075qa2",
+    "./js/crew-perks.js": "./js/crew-perks.js?v=075trainee1",
     "./js/daily-shop.js": "./js/daily-shop.js?v=075office1",
     "./js/dream.js": "./js/dream.js?v=075qa2",
     "./js/gear.js": "./js/gear.js?v=075qa2",
@@ -42,20 +42,22 @@
     "./js/newyear-gear-data.js": "./js/newyear-gear-data.js?v=075qa2",
     "./js/night.js": "./js/night.js?v=075office1",
     "./js/normal-gear-data.js": "./js/normal-gear-data.js?v=075qa2",
-    "./js/office-explore.js": "./js/office-explore.js?v=075office1",
-    "./js/office-life.js": "./js/office-life.js?v=075office1",
+    "./js/office-explore.js": "./js/office-explore.js?v=075trainee1",
+    "./js/office-life.js": "./js/office-life.js?v=075trainee1",
+    "./js/office-detail.js": "./js/office-detail.js?v=075detail1",
+    "./js/office-layout.js": "./js/office-layout.js?v=075detail1",
     "./js/performance-settings.js": "./js/performance-settings.js?v=075qa2",
     "./js/save-codec.js": "./js/save-codec.js?v=075qa2",
     "./js/save-pack.js": "./js/save-pack.js?v=075qa2",
     "./js/scene.js": "./js/scene.js?v=075office1",
     "./js/scene-transition.js": "./js/scene-transition.js?v=075office1",
     "./js/scratch-card.js": "./js/scratch-card.js?v=075office1",
-    "./js/shift-events.js": "./js/shift-events.js?v=075qa2",
-    "./js/shift-fate.js": "./js/shift-fate.js?v=075qa2",
+    "./js/shift-events.js": "./js/shift-events.js?v=075trainee1",
+    "./js/shift-fate.js": "./js/shift-fate.js?v=075trainee1",
     "./js/skills.js": "./js/skills.js?v=075qa2",
     "./js/snack-figures.js": "./js/snack-figures.js?v=075qa2",
-    "./js/storage.js": "./js/storage.js?v=075qa2",
-    "./js/studio.js": "./js/studio.js?v=075office1"
+    "./js/storage.js": "./js/storage.js?v=075trainee1",
+    "./js/studio.js": "./js/studio.js?v=075trainee1"
   }
 }
   </script>
@@ -294,7 +296,7 @@
   stroke-linejoin="round"
 >
   <path d="M12 12c-2-2.67-4-4-6-4a4 4 0 1 0 0 8c2 0 4-1.33 6-4Zm0 0c2 2.67 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.33-6 4Z" />
-</svg> 無盡模式</button></div>
+</svg> 無盡模式</button><button id="tab-mode-trainee" aria-pressed="false" type="button">新人跟值</button></div>
       <button id="resume6" hidden></button>
       <button id="btn-start"><svg aria-hidden="true"
   class="lucide lucide-contact"
@@ -900,6 +902,6 @@
     <div id="bb-body" class="bb-body" aria-live="polite"></div>
     <footer id="bb-footer" class="bb-footer"></footer>
   </section></div>
-  <script type="module" src="./js/main.js?v=075office1"></script>
+  <script type="module" src="./js/main.js?v=075trainee1"></script>
 </body>
 </html>

@@ -70,7 +70,7 @@ class AudioManager {
     this._theme = null;
     this._themeSource = null;
     this._themeBuffer = null;
-    this._themeSong = null;this._themeBuffers=new Map();this._themeLoads=new Map();this._themeErrors=new Set();
+    this._themeSong = null;this._lastThemeSong=null;this._themeBuffers=new Map();this._themeLoads=new Map();this._themeErrors=new Set();
     this._themeLoading = false;
     this._themeGain = null;
     this._themeFailed = false;
@@ -137,7 +137,8 @@ class AudioManager {
     }
   }
 
-  themePlaybackPosition() {const d=this._themeBuffer?.duration;if(this.currentTrack!=='lobby'||this._themeSong!=='after-shift-theme'||!d||!this._themeSource||this.muted||!this.ctx)return null;return ((this.ctx.currentTime-(this._themeStartedAt??this.ctx.currentTime))%d+d)%d;}
+  themePlaybackInfo() {const d=this._themeBuffer?.duration;if(this.currentTrack!=='lobby'||!this._themeSong||!d||!this._themeSource||this.muted||!this.ctx)return null;return {song:this._themeSong,seconds:Math.max(0,Math.min(d,this.ctx.currentTime-(this._themeStartedAt??this.ctx.currentTime))),duration:d};}
+  themePlaybackPosition() {const t=this.themePlaybackInfo();return t?.song==='after-shift-theme'?t.seconds:null;}
 
   _usesTheme() { return !this._themeFailed && this.currentTrack === 'lobby'; }
 
@@ -164,10 +165,10 @@ class AudioManager {
   _loadThemeSong(name) {
     if(this._themeBuffers.has(name))return Promise.resolve(this._themeBuffers.get(name));
     if(this._themeLoads.has(name))return this._themeLoads.get(name);
-    const job=fetch(new URL('../assets/'+name+'.mp3?v=075',import.meta.url))
+    const job=fetch(new URL('../assets/'+name+'.mp3?v=075detail1',import.meta.url))
       .then(r=>{if(!r.ok)throw Error('Theme unavailable');return r.arrayBuffer()})
       .then(bytes=>new Promise((resolve,reject)=>this.ctx.decodeAudioData(bytes,resolve,reject)))
-      .then(buffer=>{this._themeBuffers.set(name,buffer);return buffer})
+      .then(buffer=>{this._themeBuffers.clear();this._themeBuffers.set(name,buffer);return buffer})
       .catch(err=>{this._themeErrors.add(name);throw err})
       .finally(()=>this._themeLoads.delete(name));
     this._themeLoads.set(name,job);return job;
@@ -178,12 +179,12 @@ class AudioManager {
     if(!this._ensureContext()||this.ctx.state!=='running')return;
     if(this._themeSource){
       // iOS implementations may occasionally fail to report the ended event.
-      if(this.ctx.currentTime-this._themeStartedAt>(this._themeBuffer?.duration||Infinity)+.6){this._stopTheme();this._themeSong=null;this._themeBuffer=null}
+      if(this.ctx.currentTime-this._themeStartedAt>(this._themeBuffer?.duration||Infinity)+.6){this._lastThemeSong=this._themeSong;this._stopTheme();this._themeSong=null;this._themeBuffer=null}
       else return;
     }
-    const available=['shift-theme','after-shift-theme'].filter(n=>!this._themeErrors.has(n));
+    const available=['shift-theme','after-shift-theme','happy-clockout-theme'].filter(n=>!this._themeErrors.has(n));
     if(!available.length){this._themeFailed=true;this._startSequencer();return}
-    if(!available.includes(this._themeSong))this._themeSong=available[Math.floor(Math.random()*available.length)];
+    if(!available.includes(this._themeSong)){const candidates=available.length>1?available.filter(n=>n!==this._lastThemeSong):available;this._themeSong=candidates[Math.floor(Math.random()*candidates.length)]??available[0]}
     const name=this._themeSong;
     this._themeBuffer=this._themeBuffers.get(name)||null;
     if(!this._themeBuffer){
@@ -192,9 +193,12 @@ class AudioManager {
       }return
     }
     const source=this.ctx.createBufferSource();source.buffer=this._themeBuffer;source.loop=false;
-    const fade=this.ctx.createGain();fade.gain.setValueAtTime(0,this.ctx.currentTime);fade.gain.linearRampToValueAtTime(1,this.ctx.currentTime+.40);
+    // Measured integrated loudness: -27.9 / -17.9 / -11.3 LUFS. Normalize in playback,
+    // leaving the actual supplied audio bytes untouched and the user's volume in control.
+    const level={'shift-theme':3.12,'after-shift-theme':.99,'happy-clockout-theme':.462}[name]||1;
+    const fade=this.ctx.createGain();fade.gain.setValueAtTime(0,this.ctx.currentTime);fade.gain.linearRampToValueAtTime(level,this.ctx.currentTime+.40);
     const duration=this._themeBuffer.duration;const now=this.ctx.currentTime;
-    if(duration>1.4){fade.gain.setValueAtTime(1,now+duration-.45);fade.gain.linearRampToValueAtTime(0,now+duration)}
+    if(duration>1.4){fade.gain.setValueAtTime(level,now+duration-.45);fade.gain.linearRampToValueAtTime(0,now+duration)}
     source.connect(fade);fade.connect(this._themeGain);this._themeFade=fade;this._themeStartedAt=now;this._themeSource=source;
     source.onended=()=>{
       if(this._themeSource!==source)return;
@@ -202,13 +206,13 @@ class AudioManager {
       try{source.disconnect();fade.disconnect()}catch{}if(this._themeFade===fade)this._themeFade=null;
       if(this.muted||this.currentTrack!=='lobby'||this._fadeTimer)return;
       if(age<duration-1.2){this._themeEarlyEnds=age<3?this._themeEarlyEnds+1:0;if(this._themeEarlyEnds>=2){this._themeErrors.add(name);this._themeSong=null;this._themeEarlyEnds=0}}
-      else{this._themeSong=null;this._themeEarlyEnds=0}
+      else{this._lastThemeSong=name;this._themeSong=null;this._themeEarlyEnds=0}
       this._themeBuffer=null;this._syncTheme();
     };
     try{source.start()}catch(e){this._stopTheme();this._themeErrors.add(name);this._themeSong=null;this._themeBuffer=null;this._syncTheme();return}
     if(this._timerId){clearInterval(this._timerId);this._timerId=null}
-    // Defer decoding the second track until the first starts. It will be ready before its 2–3 minute turn.
-    for(const n of available)if(n!==name&&!this._themeBuffers.has(n))this._loadThemeSong(n).catch(()=>{});
+    // Keep only the current decoded recording; a new random selection is loaded on demand.
+    // Three long stereo AudioBuffers may otherwise allocate over 150 MB on mobile.
   }
 
   _handleFirstGesture() {

@@ -81,3 +81,17 @@
 .bb-tea-menu h3{font-size:21px;margin:0 0 5px}.bb-tea-menu p{font-size:12px;margin:0 0 8px}.bb-tea-menu>div{display:grid;gap:6px}
 .bb-tea-menu button{padding:7px;border:1px solid #6d8e6d;background:#e7eac8;color:#32483d;font-weight:800;font-size:14px;min-height:38px}
 .bb-tea-menu .tea-close{margin-top:8px;background:#f8dcc2;min-width:100px}
+
+/* Finite one-shot effects: only transforms/opacity, no animation loop or WebGL particles. */
+#bb-effect.bb-burst{z-index:5;overflow:hidden}
+.bb-burst-ring{position:absolute;left:50%;top:45%;width:min(45%,180px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.32);border-radius:50%;border:4px solid #d8fff5;box-shadow:0 0 23px #98e5de80,inset 0 0 15px #bbfffbaa;opacity:0;animation:bb-ring 1s ease-out both}
+.secret .bb-burst-ring{border-color:#ffe397;box-shadow:0 0 28px #ffc35eaa,inset 0 0 22px #ffd58a99;animation-duration:1.25s}
+.bb-burst-star,.bb-burst-spark{position:absolute;left:50%;top:45%;width:8px;height:8px;background:var(--particle);border-radius:50%;box-shadow:0 0 9px var(--particle);opacity:0;animation:bb-particle .90s var(--delay) ease-out both}
+.bb-burst-star{width:15px;height:15px;border-radius:0;clip-path:polygon(50% 0,60% 36%,100% 50%,60% 64%,50% 100%,40% 64%,0 50%,40% 36%)}
+.tear .bb-burst-spark,.tear .bb-burst-star{top:53%;animation-duration:.64s}
+.secret .bb-burst-spark,.secret .bb-burst-star{animation-duration:1.15s}
+.bb-burst-secret-tag{position:absolute;top:13%;left:50%;color:#fff3bc;font-size:clamp(18px,5vw,32px);white-space:nowrap;text-shadow:0 2px #805221,0 0 19px #ffbe40;animation:bb-secret .95s ease-out both;transform:translateX(-50%)}
+@keyframes bb-ring{0%{opacity:0;transform:translate(-50%,-50%) scale(.32)}20%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(2.05)}}
+@keyframes bb-particle{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}15%{opacity:1}85%{opacity:.85}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--turn)) scale(.36)}}
+@keyframes bb-secret{from{opacity:0;transform:translateX(-50%) scale(.6)}25%{opacity:1;transform:translateX(-50%) scale(1.1)}70%{opacity:1;transform:translateX(-50%) scale(1)}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#bb-effect.bb-burst{display:none}}

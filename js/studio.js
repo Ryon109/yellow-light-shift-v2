@@ -1028,21 +1028,21 @@ export class StudioController {
     ctx.font = 'bold 15px FabIcons, FabRound, sans-serif';
     ctx.fillText(`值班員：${charDef.name} ${starStr}（${suitDef.name}）`, 42, 376);
 
-    const isEndless = this.context.mode === 'endless';
+    const isEndless = this.context.mode === 'endless',isTrainee=this.context.mode==='trainee';
     const showScore = this.context.score !== null
       ? this.context.score
-      : (isEndless ? save.stats.bestEndlessScore : save.stats.bestStdScore);
+      : (isEndless ? save.stats.bestEndlessScore : isTrainee?(save.stats.bestTraineeScore||0):save.stats.bestStdScore);
     const showTime = this.context.timeSec !== null
       ? this.context.timeSec
       : save.stats.bestEndlessTime;
-    const showGrade = this.context.grade || save.stats.bestStdGrade || 'I';
+    const showGrade = this.context.grade || (isTrainee?'N':save.stats.bestStdGrade) || 'I';
 
     ctx.fillStyle = '#86efac';
     ctx.font = 'bold 14px FabIcons, FabRound, sans-serif';
     if (isEndless) {
       ctx.fillText(`無盡模式紀錄：${showScore.toLocaleString()} 分｜撐班 ${formatTimeSec(showTime)}`, 42, 404);
     } else {
-      ctx.fillText(`標準模式紀錄：${showScore.toLocaleString()} 分｜考績 ${showGrade}`, 42, 404);
+      ctx.fillText(`${isTrainee?'新人跟值紀錄':'標準模式紀錄'}：${showScore.toLocaleString()} 分｜考績 ${showGrade}`, 42, 404);
     }
 
     // 5. 右下裝備標籤與相機觀景框
@@ -1122,16 +1122,16 @@ export class StudioController {
       }
       c.width=720;c.height=450;this.legacy();$('picNote').textContent='3D 無法啟動，暫用平面合照。';
     }else{
-      const stats=s.stats, endless=this.context.mode==='endless',best=endless?stats.bestEndlessScore:stats.bestStdScore;
+      const stats=s.stats, endless=this.context.mode==='endless',trainee=this.context.mode==='trainee',best=endless?stats.bestEndlessScore:trainee?(stats.bestTraineeScore||0):stats.bestStdScore;
       const score=this.context.score??best;
       const stamp=egg?new Date(s.achievements[egg.id]):new Date();
       const txt=(str,x,y,size,color,max)=>{g.fillStyle=color;g.font='900 '+size+'px FabIcons, FabRound, sans-serif';g.fillText(str,x,y,max)};
       const badge=egg?'SECRET   /   '+String(ACHIEVEMENTS.filter(a=>a.hidden).indexOf(egg)+1).padStart(2,'0'):'FAB   /   01';
       g.fillStyle='#252333';drawRoundRect(g,69,68,egg?258:201,63,16);g.fill();txt(badge,91,111,30,'#ffda79',222);
       txt(egg?egg.name:def.name+'  ·  '+STUDIO_POSES.find(p=>p.id===id).label,54,921,51,'#262331',692);
-      const showGrade = this.context.grade || (!endless ? (stats.bestStdGrade || 'I') : '');
+      const showGrade = this.context.grade || (trainee?'N':!endless ? (stats.bestStdGrade || 'I') : '');
       const showTime = this.context.timeSec ?? (endless ? stats.bestEndlessTime : null);
-      txt(egg?caption[id]:(endless?'無盡':'標準')+'  /  '+(this.context.score==null?'最高分 ':'本局 ')+score.toLocaleString()+' 分  '+(showGrade?showGrade+' ':'')+(showTime==null?'':' '+formatTimeSec(showTime)),55,987,33,'#736353',695);
+      txt(egg?caption[id]:(endless?'無盡':trainee?'新人跟值':'標準')+'  /  '+(this.context.score==null?'最高分 ':'本局 ')+score.toLocaleString()+' 分  '+(showGrade?showGrade+' ':'')+(showTime==null?'':' '+formatTimeSec(showTime)),55,987,33,'#736353',695);
       g.textAlign='right';txt('值班大作戰',984,920,30,'#a65a22',233);txt(stamp.toLocaleDateString('sv-SE'),984,983,26,'#63544a',215);
       g.textAlign='left';
     }

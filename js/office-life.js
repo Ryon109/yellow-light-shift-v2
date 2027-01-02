@@ -1,6 +1,8 @@
+import {officeWallZ,officePropZ,officeBoxBounds,expandOfficeGeometry} from './office-layout.js';
+import {refineOfficeMaterials} from './office-detail.js';
 // v0.75 four-desk layout, lighting & window details. Uses only existing models and canvas materials.
 export const OFFICE_SHIFT=-2.9;
-export const OFFICE_BOUNDS={left:-7.25,right:7.21,back:-2.66,front:2.84};
+export const OFFICE_BOUNDS={left:-7.25,right:7.21,back:officeWallZ(-2.66),front:officeWallZ(2.84)};
 export const OFFICE_SOLIDS=[
  [-6.81,-6.34,-.65,.82], // moved display shelf
  [-2.38,-.92,-2.08,-1.31],[-2.38,-.92,-.28,.49],[-2.50,-.80,-.69,-.57],
@@ -13,7 +15,7 @@ export const OFFICE_SOLIDS=[
  [1.47,2.13,2.40,2.79],[-5.40,-3.18,1.98,2.65],[-6.98,-6.60,2.17,2.53],
  [-6.64,-5.56,-2.48,-1.78], [4.20,4.40,-2.66,-.86],[4.20,4.40,.45,2.84],
  [4.96,6.68,-1.90,-1.13],[5.49,6.08,-1.10,-.58],[6.65,7.13,1.1,2.40]
-];
+].map(officeBoxBounds);
 export function officeDaylight(date=new Date()){
  const h=date.getHours()+date.getMinutes()/60;
  const smooth=(x)=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
@@ -21,7 +23,7 @@ export function officeDaylight(date=new Date()){
  const dusk=Math.max(0,1-Math.min(Math.abs(h-6.5),Math.abs(h-18.4))/1.7);
  return {hour:h,day,dusk};
 }
-export function prepareOffice(T,room,scene,own,helpers,{explore=false}={}){
+export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x=>x}={}){
  const {block,sphere,cyl,mesh,mat}=helpers;
  const normal=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const nodes={};room.children.forEach(o=>{nodes[normal(o.name)]=o});
@@ -47,40 +49,40 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false}={}){
  }
  // Add carpet continuation, trim, shelf and a real left window mullion.
  const carpet=mat(0x87939a,0,.97),frame=mat(0x72818b,.12,.66);
- block(room,-5.80,.063,0,2.82,.028,5.51,carpet).receiveShadow=true;
+ const carpetExtension=block(room,-5.80,.063,0,2.82,.028,5.51,carpet);carpetExtension.name='Refinement carpet';carpetExtension.receiveShadow=true;
  for(const x of [-6.69,-5.86,-5.03,-4.20])block(room,x,.081,0,.018,.005,5.48,mat(0x74818a,0,1));
  for(const z of [-1.8,-.9,0,.9,1.8])block(room,-5.81,.081,z,2.81,.004,.016,mat(0x74818a,0,1));
  for(const x of [-6.95,-5.22,-4.25])block(room,x,1.73,-2.73,.10,1.63,.13,frame);
  // A physical sill outside the glazing supports two small planters.
- const sill=mat(0x788993,.05,.88);block(room,-3.0,.91,-3.02,7.95,.10,.46,sill);
+ const sill=mat(0x788993,.05,.88);block(room,-3.0,.91,-3.02,7.95,.10,.46,sill).name='Window sill';
  function potted(x,z,y){const terra=mat(0xa18062,0,.89),soil=mat(0x473c31,0,1),leaf=[mat(0x3e7754,0,.7),mat(0x71975f,0,.7),mat(0x527f65,0,.7)];
-  cyl(room,x,y+.105,z,.142,.10,.21,terra);cyl(room,x,y+.205,z,.126,.126,.024,soil);
-  for(let i=0;i<7;i++){const a=i*2.399;const o=sphere(room,x+Math.cos(a)*.10,y+.33+(i%3)*.035,z+Math.sin(a)*.10,.074,.135,.049,leaf[i%3]);o.rotation.z=Math.sin(a)*.64;o.rotation.x=Math.cos(a)*.48;}
+  const isWindow=z<-2.8;cyl(room,x,y+.105,z,.142,.10,.21,terra).name=isWindow?'Window plant pot':'Plant pot';cyl(room,x,y+.205,z,.126,.126,.024,soil).name=isWindow?'Window plant soil':'Plant soil';
+  for(let i=0;i<7;i++){const a=i*2.399;const o=sphere(room,x+Math.cos(a)*.10,y+.33+(i%3)*.035,z+Math.sin(a)*.10,.074,.135,.049,leaf[i%3]);o.rotation.z=Math.sin(a)*.64;o.rotation.x=Math.cos(a)*.48;if(isWindow)o.name='Window plant leaf';}
  }
  potted(-5.62,-3.02,.96);potted(.05,-3.02,.96);potted(-6.77,2.34,.085);potted(-4.10,.39,.84);potted(1.80,2.62,1.53);
  if(explore){
   // Open snack shelf near the break room. Licensed Kenney food GLBs sit on these boards.
   const wood=mat(0x907454,0,.84),trim=mat(0x53676a,.1,.72);
-  block(room,1.80,.82,2.77,.66,1.48,.075,wood);
-  for(const x of [1.47,2.13])block(room,x,.82,2.60,.065,1.48,.43,wood);
-  for(const y of [.14,.61,1.08,1.51])block(room,1.80,y,2.60,.71,.055,.43,y===1.51?trim:wood);
+  block(room,1.80,.82,2.77,.66,1.48,.075,wood).name='Refinement wood';
+  for(const x of [1.47,2.13])block(room,x,.82,2.60,.065,1.48,.43,wood).name='Refinement wood';
+  for(const y of [.14,.61,1.08,1.51])block(room,1.80,y,2.60,.71,.055,.43,y===1.51?trim:wood).name='Refinement wood';
   // Cushioned window-side lounge; the seat surface is at y=.46.
   const upholstery=mat(0x607b75,0,.92),soft=mat(0x9bb7a5,0,.94),rug=mat(0x9c8d78,0,1);
-  block(room,-6.10,.091,-1.42,1.34,.014,1.06,rug);block(room,-6.10,.285,-2.14,1.05,.31,.68,upholstery);
-  block(room,-6.10,.413,-2.10,1.02,.10,.60,soft);block(room,-6.10,.67,-2.44,1.05,.49,.13,upholstery);
-  for(const x of [-6.57,-5.63])block(room,x,.56,-2.12,.13,.23,.62,upholstery);
+  block(room,-6.10,.091,-1.42,1.34,.014,1.06,rug).name='Refinement carpet';block(room,-6.10,.285,-2.14,1.05,.31,.68,upholstery).name='Refinement fabric';
+  block(room,-6.10,.413,-2.10,1.02,.10,.60,soft).name='Refinement fabric';block(room,-6.10,.67,-2.44,1.05,.49,.13,upholstery).name='Refinement fabric';
+  for(const x of [-6.57,-5.63])block(room,x,.56,-2.12,.13,.23,.62,upholstery).name='Refinement fabric';
   // Independent manager room beyond the opening on the right: desks and cupboard have matching solid footprints.
   const bossWood=mat(0x92785e,0,.8),bossDark=mat(0x535f69,.08,.75),bossPaper=mat(0xebe8dc,0,1);
-  block(room,5.76,.043,.1,2.90,.08,5.45,mat(0x9c9d95,0,.98)).receiveShadow=true;
-  block(room,5.82,.828,-1.515,1.73,.075,.77,bossWood);
+  const bossFloor=block(room,5.76,.043,.1,2.90,.08,5.45,mat(0x9c9d95,0,.98));bossFloor.name='Office wall structure';bossFloor.receiveShadow=true;
+  block(room,5.82,.828,-1.515,1.73,.075,.77,bossWood).name='Refinement wood';
   for(const x of [5.09,6.55])for(const z of [-1.79,-1.26])block(room,x,.44,z,.095,.77,.095,bossDark);
-  block(room,5.785,.46,-.84,.55,.08,.49,bossDark);block(room,5.785,.73,-.595,.55,.48,.085,bossDark);cyl(room,5.785,.26,-.84,.045,.06,.37,bossDark);
+  block(room,5.785,.46,-.84,.55,.08,.49,bossDark);block(room,5.785,.73,-.595,.55,.48,.085,bossDark).name='Office rear furniture';cyl(room,5.785,.26,-.84,.045,.06,.37,bossDark);
   block(room,5.82,1.03,-1.66,.51,.31,.07,bossDark);block(room,5.82,.95,-1.38,.44,.025,.13,bossPaper);block(room,5.82,.89,-1.50,.11,.12,.10,bossDark);
-  block(room,6.87,.83,1.75,.48,1.5,1.29,bossWood);for(let y of [.2,.65,1.10,1.57])block(room,6.60,y,1.75,.055,.025,1.22,bossDark);
+  block(room,6.87,.83,1.75,.48,1.5,1.29,bossWood).name='Refinement wood';for(let y of [.2,.65,1.10,1.57])block(room,6.60,y,1.75,.055,.025,1.22,bossDark);
   potted(6.91,1.75,1.60);potted(6.80,-1.55,.085);
   // Open manager entrance frame; collisions cover both wall segments, not the opening.
-  for(const z of [-.85,.45])block(room,4.29,1.10,z,.16,2.20,.075,bossDark);
-  block(room,4.29,2.21,-.20,.16,.09,1.35,bossDark);
+  for(const z of [-.85,.45])block(room,4.29,1.10,z,.16,2.20,.075,bossDark).name='Office wall structure';
+  block(room,4.29,2.21,-.20,.16,.09,1.35,bossDark).name='Office wall structure';
   // Taiwan-inspired fictional drink counter: graphic sign and menu painted directly onto textures.
   const teaGreen=mat(0x416f58,0,.82),teaIvory=mat(0xe7d9bd,0,.78);
   block(room,-4.29,.49,2.32,2.21,.81,.65,teaGreen);block(room,-4.29,.923,2.32,2.26,.08,.69,teaIvory);
@@ -90,10 +92,13 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false}={}){
    g.fillStyle=kind==='sign'?'#3b6950':'#fff0d4';g.fillRect(0,0,c.width,c.height);g.strokeStyle='#d4a755';g.lineWidth=12;g.strokeRect(7,7,c.width-14,c.height-14);
    g.fillStyle=kind==='sign'?'#fff7dc':'#3e6850';g.textAlign='center';g.font='bold 94px FabIcons, FabRound, sans-serif';
    if(kind==='sign'){g.fillText('小 名',384,125);g.font='bold 38px FabIcons, FabRound, sans-serif';g.fillText('手 作 茶 飲  ·  今天也要好好喝茶',384,200)}
-   else{g.font='bold 45px FabIcons, FabRound, sans-serif';g.fillText('小名今日價目表',384,73);g.font='bold 38px FabIcons, FabRound, sans-serif';g.textAlign='left';g.fillText('紅茶',90,156);g.fillText('珍珠奶茶',90,230);g.fillText('水果茶',90,305);g.textAlign='right';g.fillText('15',675,156);g.fillText('20',675,230);g.fillText('25',675,305);g.font='22px FabIcons,FabRound,sans-serif';g.fillText('遊戲扭蛋幣 · 不加分',675,377)}
-   const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;own.textures.add(t);const m=new T.MeshStandardMaterial({map:t,roughness:.85,side:T.DoubleSide});own.materials.add(m);const o=mesh(room,new T.PlaneGeometry(w,h),m,x,y,z);o.rotation.y=Math.PI;return o
+   else{g.font='bold 45px FabIcons, FabRound, sans-serif';g.fillText('小名今日價目表',384,73);g.font='bold 38px FabIcons, FabRound, sans-serif';g.textAlign='left';g.fillText('紅茶',90,156);g.fillText('珍珠奶茶',90,230);g.fillText('水果茶',90,305);g.textAlign='right';g.fillText(String(teaPrice(15)),675,156);g.fillText(String(teaPrice(20)),675,230);g.fillText(String(teaPrice(25)),675,305);g.font='22px FabIcons,FabRound,sans-serif';g.fillText('遊戲扭蛋幣 · 不加分',675,377)}
+   const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;own.textures.add(t);const m=new T.MeshStandardMaterial({map:t,roughness:.85,side:T.DoubleSide});own.materials.add(m);const o=mesh(room,new T.PlaneGeometry(w,h),m,x,y,z);o.rotation.y=Math.PI;o.name='Xiaoming '+kind;return o
   }
-  teaSign(-4.29,2.43,2.81,2.35,.76,'sign');teaSign(-4.29,1.64,2.81,2.1,1.07,'menu');
+  // The sign and menu are separate non-overlapping panels mounted to the shop's own posts.
+  block(room,-4.29,2.43,2.66,2.35,.58,.08,teaGreen);
+  block(room,-4.29,1.62,2.66,2.10,.90,.08,teaGreen);
+  teaSign(-4.29,2.43,2.615,2.29,.54,'sign');teaSign(-4.29,1.62,2.615,2.04,.86,'menu');
   for(let i=0;i<4;i++){const x=-5.03+i*.16;const drink=mat(i%2?0x99694e:0xc3a36d,0,.65);cyl(room,x,1.07,2.08,.061,.044,.22,drink);cyl(room,x,1.19,2.08,.064,.064,.015,teaIvory)}
   // Office life details: lightly textured notices on the actual side and front walls.
   function poster(x,y,z,ry,text,small,color){
@@ -127,6 +132,8 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false}={}){
    if(name.includes('computerscreen')&&m.name==='M_8e999f'){m.color.set(0x6c909e);m.emissive?.setHex(0x344a59);m.emissiveIntensity=.35;}
   }
  });
+ refineOfficeMaterials(T,room,own,helpers,{explore});
+ if(explore)expandOfficeGeometry(T,room,own);
  const contactTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),grad=g.createRadialGradient(32,32,3,32,32,32);grad.addColorStop(0,'#222b39b0');grad.addColorStop(.5,'#222b3954');grad.addColorStop(1,'#222b3900');g.fillStyle=grad;g.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);own.textures.add(t);return t})();
  function contact(){const m=new T.MeshBasicMaterial({map:contactTexture,transparent:true,depthWrite:false,opacity:.72});own.materials.add(m);const o=mesh(scene,new T.PlaneGeometry(.86,.65),m,0,.089,0);o.rotation.x=-Math.PI/2;return o}
  return {sky,city,windows,contact};

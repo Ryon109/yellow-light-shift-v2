@@ -3,7 +3,7 @@
 const IDS=new Set(['normal','quake','smelly','boss','early','happy']);
 export function sanitizeShiftFate(raw,shift,diary=[]){
  if(raw&&IDS.has(raw.eventId))return {eventId:raw.eventId,afterHappy:raw.eventId==='normal'&&!!raw.afterHappy};
- if(shift&&IDS.has(shift.eventId)&&shift.eventId!=='happy')return {eventId:shift.eventId,afterHappy:false};
+ if(shift&&shift.mode!=='trainee'&&IDS.has(shift.eventId)&&shift.eventId!=='happy')return {eventId:shift.eventId,afterHappy:false};
  if(Array.isArray(diary)&&diary[0]?.eventId==='happy')return {eventId:'normal',afterHappy:true};
  return null;
 }

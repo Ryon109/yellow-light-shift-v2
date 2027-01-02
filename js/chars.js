@@ -41,6 +41,7 @@ function renderStars(stars) {
 /* ==================== 1. 角色 3D 建模（含立體五官與無塵服細節） ==================== */
 export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = false, lowDetail=false }) {
   const charDef = CHAR_MAP[charId] || CHARACTERS[0];
+  const author=charDef.secretUnlock==='author';
   const suitDef = SUIT_COLORS.find(s => s.id === suitId) || SUIT_COLORS[0];
   const THREE = window.THREE;
 
@@ -49,7 +50,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     return {
       userData: {
         charId: charDef.id,
-        suitHex: suitDef.hex,
+        suitHex: author&&suitDef.id==='suit_white'?'#ffc64b':suitDef.hex,
         furColor: charDef.furColor,
         modelType: charDef.modelType,
         equippedAccs
@@ -57,10 +58,10 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     };
   }
 
-  const T=THREE, root=new T.Group(),type=charDef.modelType,custom=NEW_HEADS[charId];
+  const T=THREE, root=new T.Group(),type=charDef.modelType,custom=NEW_HEADS[author?'awei':charId];
   root.scale.setScalar(.76);
   const human=type==='snorlax_human', rhino=type==='rhino', dino=type==='stegosaurus', bull=type==='bulldog', sunny=type==='golden', tw=type==='dog_tw', patch=type==='snoopy_dog';
-  const suit=casual?'#526d85':suitDef.hex,trim=casual?'#d9e1e8':suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
+  const suit=casual?(author?'#eac578':'#526d85'):(author&&suitDef.id==='suit_white'?'#ffc64b':suitDef.hex),trim=author?'#fff0a3':casual?'#d9e1e8':suitDef.accent,fur=charDef.furColor,ear=charDef.earColor;
   const cream='#fff1d6',ink='#382433',pink='#ff9d99',milk='#fffaf4';
   const senior=type==='veteran',big=type==='dispatcher',fluff=type==='maltese',cat=type==='tabby',shiba=type==='shiba',long=type==='dachshund';
   const person=senior||big;
@@ -70,6 +71,9 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   const palette=new Map();
   function cloth(color){
     if(palette.has(color))return palette.get(color);
+    if(author&&(color===suit||color===trim||color===fur||color===ear||/^#(?:e2b45f|c49752|f0cc83|e6b760)$/i.test(color))){
+      const gold=new T.MeshStandardMaterial({color,roughness:.25,metalness:.39,emissive:new T.Color(color).multiplyScalar(.12)});palette.set(color,gold);return gold;
+    }
     if(suitDef.honor&&!casual&&(color===suit||color===trim)){
       const gold=new T.MeshStandardMaterial({color,roughness:.23,metalness:.48,emissive:new T.Color(color).multiplyScalar(.14)});palette.set(color,gold);return gold;
     }
@@ -160,8 +164,8 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     }
   }else{
   h(fur,0,-.025,.185,.48,.404,.344);
-  // Curved hood seam on the reverse.
-  thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
+  // A seam belongs to cleanroom fabric, not a bare head.
+  if(!casual)thread(headGroup,trim,[[0,.48,-.12],[0,.336,-.37],[0,0,-.492],[0,-.32,-.38],[0,-.45,-.21]],.007);
   const ring=(c,x,y,z,r,w)=>{
     const m=new T.Mesh(new T.TorusGeometry(r,w,8,36),basicMat(T,c));m.position.set(x,y,z);headGroup.add(m);return m
   };
@@ -213,6 +217,43 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     for(let i=0;i<3;i++)body(ear,0,.1-i*.14,-.31-i*.059,.073,.109,.085);
   }else if(human){
     for(let i=-2;i<=2;i++)h(ear,i*.117,.274-Math.abs(i)*.021,.366-Math.abs(i)*.026,.106,.093,.075,.37);
+  }
+  if(casual&&(person||human)){
+    // Continuous molded hairstyle: lay a custom scalp surface over the original head,
+    // lower at the nape, shorter over the forehead so the eyes/face remain exposed.
+    const hairColor=ear, N=lowDetail?20:32, rows=lowDetail?8:12;
+    const vertices=[],indices=[],uvs=[];
+    for(let j=0;j<=rows;j++)for(let i=0;i<=N;i++){
+      const phi=2*Math.PI*i/N,front=Math.max(0,Math.sin(phi)),back=Math.max(0,-Math.sin(phi));
+      const limit=1.34-.29*front+.40*back,theta=.001+(limit-.001)*j/rows;
+      const wave=1+.032*Math.sin(phi*8+theta*3);
+      vertices.push(.55*Math.sin(theta)*Math.cos(phi)*wave,.023+.51*Math.cos(theta)*wave,-.035+.464*Math.sin(theta)*Math.sin(phi)*wave);
+      uvs.push(i/N,j/rows);
+      if(j<rows&&i<N){const a=j*(N+1)+i,b=a+N+1;indices.push(a,a+1,b,a+1,b+1,b)}
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
+    const scalpMat=new T.MeshStandardMaterial({color:new T.Color(hairColor).multiplyScalar(.63),roughness:.86,side:T.DoubleSide});
+    const scalp=new T.Mesh(geo,scalpMat);scalp.name='casual-human-full-hairstyle';headGroup.add(scalp);
+    // Molded shallow hair grooves sweep from crown to nape; avoid a helmet-like flat sphere.
+    const grooveColor='#'+new T.Color(hairColor).multiplyScalar(.42).getHexString();
+    const hairVertices=[],hairNormals=[];
+    for(let i=0;i<7;i++){
+      const phi=Math.PI+.14+i*.45,limit=1.34+.40*Math.max(0,-Math.sin(phi));
+      const points=[];
+      for(let j=0;j<6;j++){const t=.30+(limit-.37)*j/5,p=phi+.13*Math.sin(t);points.push(new T.Vector3(.555*Math.sin(t)*Math.cos(p),.024+.516*Math.cos(t),-.035+.469*Math.sin(t)*Math.sin(p)))}
+      const indexed=new T.TubeGeometry(new T.CatmullRomCurve3(points),lowDetail?8:16,.006,lowDetail?4:6,false),piece=indexed.toNonIndexed();
+      hairVertices.push(...piece.attributes.position.array);hairNormals.push(...piece.attributes.normal.array);piece.dispose();indexed.dispose();
+    }
+    const grooves=new T.BufferGeometry();grooves.setAttribute('position',new T.Float32BufferAttribute(hairVertices,3));grooves.setAttribute('normal',new T.Float32BufferAttribute(hairNormals,3));grooves.computeBoundingSphere();
+    const grooveMesh=new T.Mesh(grooves,basicMat(T,grooveColor));grooveMesh.name='casual-human-hair-grooves';headGroup.add(grooveMesh);
+    // Sideburns attach to the same head joint. The existing original fringe is retained.
+    for(const d of [-1,1]){
+      const lock=ball(headGroup,hairColor,d*.46,.10,.04,.072,.172,.106,-d*.08);
+      lock.name='casual-human-sideburn';
+    }
+    if(senior){
+      const part=thread(headGroup,'#918180',[[-.18,.44,.08],[-.13,.48,-.04],[-.09,.45,-.20]],.010);if(part)part.name='casual-senior-hair-part';
+    }
   }
   for(const side of [-1,1]){
     if(shiba||cat){
@@ -301,6 +342,16 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
 
 
 
+  if(author){
+    const aura=new T.Group();aura.name='author-glitter';aura.userData.cosmeticFX=true;root.add(aura);
+    const halo=new T.Mesh(new T.TorusGeometry(.61,.015,6,32),new T.MeshBasicMaterial({color:0xffd96c,transparent:true,opacity:.72}));halo.rotation.x=Math.PI/2;halo.position.y=.22;aura.add(halo);
+    const amount=lowDetail?10:18,g=new T.OctahedronGeometry(.052),m=new T.MeshBasicMaterial({color:0xffffff});
+    const sparkle=new T.InstancedMesh(g,m,amount),dummy=new T.Object3D();aura.add(sparkle);
+    sparkle.frustumCulled=false;
+    for(let i=0;i<amount;i++)sparkle.setColorAt(i,new T.Color([0xffdc68,0xfff8e2,0xf8afff,0xa8f3ff][i%4]));
+    const animate=t=>{for(let i=0;i<amount;i++){const a=i*2.399+t*.68,r=.57+(i%3)*.06;dummy.position.set(Math.cos(a)*r,.25+(i%6)*.26+Math.sin(t*2+i)*.09,Math.sin(a)*r);dummy.rotation.set(t*.8+i,t*.7+i,0);dummy.scale.setScalar(.48+.50*Math.pow(.5+.5*Math.sin(t*4+i),2));dummy.updateMatrix();sparkle.setMatrixAt(i,dummy.matrix)}sparkle.instanceMatrix.needsUpdate=true;};
+    animate(0);effects.push(animate);
+  }
   const equipped=new Set(Object.values(equippedAccs||{})),dreamSet=['acc_dream_moon','acc_dream_ghost','acc_dream_star'].every(i=>equipped.has(i)),nySet=['acc_ny27_hat','acc_ny27_glasses','acc_ny27_badge','acc_ny27_balloons','acc_ny27_ribbon','acc_ny27_popper'].every(i=>equipped.has(i));
   if(!casual&&(dreamSet||nySet)){
     const aura=new T.Group();aura.userData.cosmeticFX=true;root.add(aura);
@@ -315,7 +366,8 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
 
   root.userData = {
     charId: charDef.id,
-    suitHex: suitDef.hex,
+    suitHex: suit,
+    authorSparkle:author,
     furColor: charDef.furColor,
     tallHat:equipped.has("acc_ny27_hat"),
     effects,animRefs: { leftLeg, rightLeg, leftArm, rightArm, head: headGroup }
@@ -480,9 +532,10 @@ export class WardrobeController {
     this.gridEl.dataset.tab=this.activeTab;this.gridEl.innerHTML = '';
 
     if (this.activeTab === 'chars') {
-      const sortedChars = [...CHARACTERS].sort((a, b) => {
-        const order={UR:0,SR:1,R:2,N:3};return (order[crewTier(a)]??4)-(order[crewTier(b)]??4);
+      const sortedChars = CHARACTERS.filter(c=>!c.secretUnlock||s.unlockedChars[c.id]>0).sort((a, b) => {
+        const order={EX:-1,UR:0,SR:1,R:2,N:3};return (order[crewTier(a)]??4)-(order[crewTier(b)]??4);
       });
+      const tab=document.querySelector('[data-wtab=chars]');if(tab)tab.textContent='角色 ('+sortedChars.length+')';
       sortedChars.forEach(c => {
         const stars = s.unlockedChars[c.id] || 0;
         const unlocked = stars > 0;

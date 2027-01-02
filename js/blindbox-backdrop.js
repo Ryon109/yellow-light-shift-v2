@@ -6,6 +6,17 @@ function grain(g,w,h,seed=10){const r=rng(seed);for(let i=0;i<18000;i++){g.fillS
 function panels(g,w,h){let grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#dbe6e9');grad.addColorStop(.55,'#aebfc6');grad.addColorStop(1,'#6d8792');g.fillStyle=grad;g.fillRect(0,0,w,h);
  for(let i=0;i<10;i++){const x=i*w/10;g.fillStyle='#637f8b';g.fillRect(x,0,4,h);g.fillStyle='#eaf3f5';g.fillRect(x+4,0,3,h)}
  g.fillStyle='#4a606b';g.fillRect(0,h*.83,w,h*.17);g.fillStyle='#c6dce1';g.fillRect(0,h*.82,w,4);grain(g,w,h)}
+function officeWall(g,w,h){
+ g.fillStyle='#c9cfce';g.fillRect(0,0,w,h);grain(g,w,h,57);
+ // Fine plaster joints and warm gray baseboard, not the glossy fab wall panels.
+ g.fillStyle='#bfc5c4';for(let i=1;i<8;i++)g.fillRect(i*w/8,0,1,h);
+ g.fillStyle='#a2a9aa';g.fillRect(0,h*.954,w,h*.046);g.fillStyle='#e0e4e3';g.fillRect(0,h*.952,w,2)
+}
+function officeCeiling(g,w,h){
+ g.fillStyle='#d8d9d3';g.fillRect(0,0,w,h);
+ for(let i=0;i<12;i++)for(let j=0;j<6;j++){g.fillStyle=(i+j)%2?'#d9dad5':'#d7d8d3';g.fillRect(i*w/12+1,j*h/6+1,w/12-2,h/6-2)}
+ grain(g,w,h,10)
+}
 function fabMural(g,w,h){
  let grad=g.createLinearGradient(0,0,0,h);grad.addColorStop(0,'#393f4a');grad.addColorStop(.48,'#808f96');grad.addColorStop(1,'#1c2836');g.fillStyle=grad;g.fillRect(0,0,w,h);
  const r=rng(63);let horizon=h*.56;
@@ -28,7 +39,7 @@ export function createScenery(T,scene,own,{office=false,enclosed=false}={}){
  const tex=(w,h,draw)=>{const t=canvasTex(T,w,h,draw);own.textures.add(t);return t};
  const surface=(map,roughness=.95)=>{const m=new T.MeshStandardMaterial({map,roughness,metalness:0,side:T.DoubleSide});own.materials.add(m);return m};
  const plane=(x,y,z,w,h,ry,rx,m)=>{const geo=new T.PlaneGeometry(w,h);own.geometries.add(geo);const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.rotation.set(rx,ry,0);group.add(o);o.receiveShadow=true;return o};
- const wall=surface(tex(1024,512,panels)),floorMat=surface(tex(512,512,floor));
+ const wall=surface(tex(1024,512,office?officeWall:panels)),floorMat=surface(tex(512,512,floor));
  if(!office){
   const backdrop=surface(tex(1536,768,fabMural));plane(0,3.7,-5.1,19,8,0,0,backdrop);
   plane(-8.2,3.7,0,12,8,Math.PI/2,0,wall);plane(8.2,3.7,0,12,8,-Math.PI/2,0,wall);
@@ -39,15 +50,16 @@ export function createScenery(T,scene,own,{office=false,enclosed=false}={}){
   // a painted sky and city facade so it never opens onto a plain void.
   const outside=surface(tex(1024,512,city));const skyline=plane(-1.5,1.8,-4.45,14.5,4.3,0,0,outside);skyline.name='office-exterior-backdrop';
   if(enclosed){
+   const ceiling=surface(tex(512,256,officeCeiling));
    // Room's four structurally closed sides. Camera remains within these walls.
    plane(-7.21,1.48,0,5.74,2.96,Math.PI/2,0,wall);// Right partition with a walkable opening to the manager room.
    plane(4.31,1.48,-1.785,1.87,2.96,-Math.PI/2,0,wall);plane(4.31,1.48,1.645,2.39,2.96,-Math.PI/2,0,wall);plane(4.31,2.62,-.20,1.30,.65,-Math.PI/2,0,wall);
    plane(7.25,1.48,0,5.74,2.96,-Math.PI/2,0,wall);
    plane(5.78,1.48,2.84,2.94,2.96,Math.PI,0,wall);plane(5.78,1.48,-2.84,2.94,2.96,0,0,wall);
-   plane(5.78,2.96,0,2.95,5.74,0,Math.PI/2,wall);
+   plane(5.78,2.96,0,2.95,5.74,0,Math.PI/2,ceiling);
    plane(-1.45,1.48,2.84,11.54,2.96,Math.PI,0,wall);
    plane(.85,1.02,2.825,1.23,2.04,Math.PI,0,surface(tex(300,480,door)));
-   plane(-1.45,2.96,0,11.54,5.74,0,Math.PI/2,wall);
+   plane(-1.45,2.96,0,11.54,5.74,0,Math.PI/2,ceiling);
    // North wall's existing window structure remains visible; solid borders close its edges.
    plane(-1.45,.33,-2.86,11.54,.66,0,0,wall);plane(-1.45,2.80,-2.86,11.54,.32,0,0,wall);
    // Four broad translucent-looking luminaires.

@@ -1,7 +1,29 @@
 // Shared dream-style navigation: joystick, drag look, WASD, proximity action.
 import {OFFICE_BOUNDS,OFFICE_SOLIDS} from './office-life.js';
-const ACTOR_RADIUS=.30;
+import {officePropZ,officeWallZ} from './office-layout.js';
+const ACTOR_RADIUS=.27;
 const lyrics=['辦公室的白燈亮了一整晚','窗外的天，總算也來接班','飲水機咕嚕咕嚕，像有話要講','我端著冷咖啡，陪它站了一下','機台又叫了兩聲，我說好啦','這就來看你，別吵醒大家','等我把最後一行交班寫完','早班的你，剛好說了聲早安','留一盞燈給自己','回家慢慢拆開今天的運氣','又是同一隻，也沒關係','還有明天，還有小小的驚喜','留一點時間給自己','鞋子一踢，窩進沙發裡','今天最想聽見的聲音','是鑰匙轉半圈，喀的一聲輕','早餐店阿姨問我，今天一樣嗎','我說加顆蛋，還要一杯冰紅茶','風吹過騎樓，吹得袋子沙沙響','忽然覺得回家的路好漫長','留一盞燈給自己','不用每件事都扛在心裡','那些來不及完成的事情','就讓明天的我再努力','窗簾拉一半，晨光落在架子上','小小的公仔，排成一整行','我把手機翻過去，打了個呵欠','今天換你們值班，我先睡了，晚安。'];
+const happyLyrics=[
+ '鬧鐘叫了三遍，靈魂還在棉被','換上無塵衣，今天也要面對','Alarm 一台接一台，到底有完沒完','阿翰說他來扛，我先去刷個餐',
+ '時鐘再走快一點','交接再講短一點','今天的問題，拜託留在今天','明天的我，明天再想辦法解決！',
+ '下哨啦！下哨啦！','把煩惱留在置物櫃啦','手搖飲加珍珠，快樂加到爆炸','今天不加班，誰都別找我啦',
+ '下哨啦！下哨啦！','這一班終於平安過啦','抽個盲盒，犒賞一下自己吧','明天再努力，今晚先放假！',
+ '工牌輕輕一刷，自由就在門外','同事問吃什麼，這題比工作還難','冰箱還有便當，算了去吃雞排','人生偶爾出包，至少我們還很可愛',
+ '不是每一天，都要拿滿分','累了就休息，我們又不是機器人','把今天的辛苦，換一杯甜甜的糖','走出那扇門，世界還很寬廣',
+ '下哨啦！下哨啦！','走路都有背景音樂啦','誰說幸福很難，吃飽睡飽就有啦','今天的自己，真的很棒啦！',
+ '下哨啦！下哨啦！','明天的事明天再說啦','再辛苦的班，也總會有下班','掰掰辛苦了，我們明天見！','走啊！刷餐！'
+];
+const originalLyrics=["(Oh oh oh) (Here we go!)", "(Are you ready for this?) (Let's go!)", "Alarm 響了！別再發呆", "黃光一號 等著我去愛", "Dry Pump 抽氣 速度轉起來", "十指在操作 像打著拍子節拍", "黃光值班大作戰！", "Availability 撐起這座山！", "OVL 調整 參數要對準", "成功下哨 最完美的劇本", "喔喔！刷餐的滋味最香", "喔喔！下班的步伐最狂！", "Alarm 響了！別再發呆", "黃光一號 等著我去愛", "Dry Pump 抽氣 速度轉起來", "十指在操作 像打著拍子節拍", "濾除髒片 檢查一遍", "三面反射鏡 角度要鮮", "Error Code 找 True 動作快點", "冷卻水補足 別在那轉圈", "重開機下去 賭一把運氣", "Long Down 什麼的 我絕不在意！", "黃光值班大作戰！", "Availability 撐起這座山！", "OVL 調整 參數要對準", "成功下哨 最完美的劇本", "喔喔！刷餐的滋味最香", "喔喔！下班的步伐最狂！", "成功下哨！", "爽啦！"];
+const SONG_LYRICS={'after-shift-theme':{title:'留一盞燈給自己',lines:lyrics},'happy-clockout-theme':{title:'下哨啦！',lines:happyLyrics},'shift-theme':{title:'黃光值班大作戰',lines:originalLyrics}};
+export function officeLyricAt(info,muted=false){
+ if(!info)return {key:muted?'mute':'none',title:'主題曲輪播',line:muted?'音樂已靜音':'背景音樂輪播中'};
+ const data=SONG_LYRICS[info.song];if(!data)return {key:'other',title:'主題曲輪播',line:'背景音樂輪播中'};
+ // This is the submitted text distributed across the track, not word-synchronized karaoke.
+ const lines=data.lines; if(!lines.length)return {key:info.song,title:data.title,line:'♫ 現正播放'};
+ const fraction=Math.max(0,Math.min(.999,(info.seconds-2)/Math.max(1,info.duration-4)));
+ const index=Math.min(lines.length-1,Math.floor(fraction*lines.length));
+ return {key:info.song+':'+index,title:data.title,line:lines[index]};
+}
 export const OFFICE_PLACES=[
  {id:'desk',x:-.6,z:.93,zh:'同事工位',en:'Coworker desk',line:'同事：有空喝水，沒空背鍋。',english:'Coworker: Stay hydrated, not blamed.'},
  {id:'display',x:-5.94,z:1.05,zh:'我的收藏櫃',en:'My display shelf',line:'今天至少有一件事不會 Alarm。',english:'At least this collection has no alarms.'},
@@ -14,7 +36,7 @@ export const OFFICE_PLACES=[
  {id:'tea',x:-3.05,z:1.47,zh:'小名手搖飲',en:'Xiaoming Tea',line:'要喝什麼？甜度冰塊先免填，值班已經夠累。',english:'What would you like to drink?'},
  {id:'boss',x:5.50,z:-.10,zh:'主管辦公室',en:'Manager office',line:'主管：先把交班寫好，飲料慢慢喝。',english:'Manager: Finish the handover, then enjoy your tea.'},
  {id:'fabdoor',x:.85,z:2.42,zh:'無塵室門口',en:'Fab entrance',line:'回去無塵室囉。',english:'Back to the fab.'}
-];
+].map(p=>({...p,z:p.id==='fabdoor'?officeWallZ(p.z):officePropZ(p.z)}));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export function officeWalkable(x,z,r=ACTOR_RADIUS){
  const {left,right,back,front}=OFFICE_BOUNDS;
@@ -28,22 +50,42 @@ export function officeSegmentClear(a,b,r=ACTOR_RADIUS){
 }
 export function officeSlide(x,z,dx,dz,r=ACTOR_RADIUS,allowed=()=>true){
  const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.045));
- for(let i=0;i<n;i++){const a=dx/n,b=dz/n;if(officeWalkable(x+a,z,r)&&allowed(x+a,z))x+=a;if(officeWalkable(x,z+b,r)&&allowed(x,z+b))z+=b}return [x,z]
+ for(let i=0;i<n;i++){const a=dx/n,b=dz/n;if(officeWalkable(x+a,z+b,r)&&allowed(x+a,z+b)){x+=a;z+=b;continue}
+   const moveX=()=>{if(officeWalkable(x+a,z,r)&&allowed(x+a,z))x+=a};
+   const moveZ=()=>{if(officeWalkable(x,z+b,r)&&allowed(x,z+b))z+=b};
+   if(Math.abs(a)>=Math.abs(b)){moveX();moveZ()}else{moveZ();moveX()}}return [x,z]
 }
 const STEP=.20;
 export function officeRoute(from,to,r=ACTOR_RADIUS){
- const pos=([x,z])=>[x*STEP-7.1,z*STEP-2.4],key=(x,z)=>x+':'+z;
- const nearest=(x,z)=>{let best=null,dist=Infinity;for(let i=0;i<=70;i++)for(let j=0;j<=24;j++){let p=pos([i,j]);if(officeWalkable(...p,r)&&officeSegmentClear([x,z],p,r)){let d=Math.hypot(p[0]-x,p[1]-z);if(d<dist){best=[i,j];dist=d}}}return best};
+ const pos=([x,z])=>[OFFICE_BOUNDS.left+.15+x*STEP,OFFICE_BOUNDS.back+.15+z*STEP],key=(x,z)=>x+':'+z;
+ const maxX=Math.floor((OFFICE_BOUNDS.right-OFFICE_BOUNDS.left-.3)/STEP),maxZ=Math.floor((OFFICE_BOUNDS.front-OFFICE_BOUNDS.back-.3)/STEP);
+ const nearest=(x,z)=>{
+  const cx=Math.max(0,Math.min(maxX,Math.round((x-OFFICE_BOUNDS.left-.15)/STEP))),cz=Math.max(0,Math.min(maxZ,Math.round((z-OFFICE_BOUNDS.back-.15)/STEP)));
+  let best=null,dist=Infinity;
+  for(let ring=0;ring<=Math.max(maxX,maxZ);ring++){
+   for(let dx=-ring;dx<=ring;dx++)for(let dz=-ring;dz<=ring;dz++){
+    if(Math.max(Math.abs(dx),Math.abs(dz))!==ring)continue;
+    const i=cx+dx,j=cz+dz;if(i<0||i>maxX||j<0||j>maxZ)continue;
+    const p=pos([i,j]),d=Math.hypot(p[0]-x,p[1]-z);
+    if(d<dist&&officeWalkable(...p,r)&&officeSegmentClear([x,z],p,r)){best=[i,j];dist=d}
+   }
+   if(best&&ring*STEP>dist+STEP)return best;
+   // Give up instead of performing a long blocking scan from an invalid point.
+   if(ring>=7&&!best)return null;
+  }return best;
+ };
+
+ if(officeSegmentClear(from,to,r))return [to];
  const start=nearest(...from),end=nearest(...to);if(!start||!end)return [];
  const target=key(...end),q=[start],parents=new Map([[key(...start),null]]);
- for(let i=0;i<q.length;i++){const [x,z]=q[i],k=key(x,z);if(k===target){const out=[];let cur=k;while(cur){out.push(pos(cur.split(':').map(Number)));cur=parents.get(cur)}out.reverse();if(officeSegmentClear(out.at(-1),to,r))out.push(to);return out}for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz,nk=key(nx,nz);if(parents.has(nk)||!officeSegmentClear(pos([x,z]),pos([nx,nz]),r))continue;parents.set(nk,k);q.push([nx,nz])}}
+ for(let i=0;i<q.length;i++){const [x,z]=q[i],k=key(x,z);if(k===target){const out=[];let cur=k;while(cur){out.push(pos(cur.split(':').map(Number)));cur=parents.get(cur)}out.reverse();if(officeSegmentClear(out.at(-1),to,r))out.push(to);const smooth=[];let cursor=from;for(let i=0;i<out.length;){let j=i;while(j+1<out.length&&officeSegmentClear(cursor,out[j+1],r))j++;smooth.push(out[j]);cursor=out[j];i=j+1}return smooth}for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,nz=z+dz,nk=key(nx,nz);if(parents.has(nk)||!officeSegmentClear(pos([x,z]),pos([nx,nz]),r))continue;parents.set(nk,k);q.push([nx,nz])}}
  return [];
 }
 const chatter=[['阿黃：下班可以，交班不行。','A-Huang: Clock out? Finish handover first.'],['阿達：學長，這不是我弄壞的喔。','A-Da: I definitely did not break it.'],['阿翰：咖啡先喝完，鍋等一下再背。','A-Han: Coffee first, blame later.'],['路過同事：你也來逃避人生喔？','Colleague: Escaping reality too?']];
 export class OfficeExplorer{
- constructor({T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers=[],avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,drinkCup,onDeskSearch}){
-  Object.assign(this,{T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers,avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,drinkCup,onDeskSearch});this.x=-.28;this.z=1.22;this.heading=Math.PI;this.yaw=Math.PI;this.pitch=0;this.first=false;this.resting=false;this.actionEnd=0;this.actionKind='';this.keys=new Set();this.joy=[0,0];this.active=true;this.frame=0;this.t=0;this.dirty=true;this.radius=ACTOR_RADIUS;this.lastLyric=-1;this.npcCheckAt=0;
-  let box=new T.Box3().setFromObject(avatar);this.floor=.085-box.min.y;this.eye=.085+(box.max.y-box.min.y)*.79;this.radius=Math.min(.38,Math.max(ACTOR_RADIUS,(box.max.x-box.min.x)*.43));avatar.position.set(this.x,this.floor,this.z);scene.add(avatar);
+ constructor({T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers=[],avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,onDeskSearch}){
+  Object.assign(this,{T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers,avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,onDeskSearch});this.x=-.28;this.z=officePropZ(1.22);this.heading=Math.PI;this.yaw=Math.PI;this.pitch=0;this.first=false;this.resting=false;this.actionEnd=0;this.actionKind='';this.keys=new Set();this.joy=[0,0];this.active=true;this.frame=0;this.t=0;this.dirty=true;this.radius=ACTOR_RADIUS;this.lastLyric=-1;this.npcCheckAt=0;
+  let box=new T.Box3().setFromObject(avatar);this.floor=.085-box.min.y;this.eye=.085+(box.max.y-box.min.y)*.79;this.radius=Math.min(.35,Math.max(ACTOR_RADIUS,(box.max.x-box.min.x)*.40));avatar.position.set(this.x,this.floor,this.z);scene.add(avatar);
   this.panel=document.createElement('div');this.panel.className='bb-office-hud';
   this.panel.innerHTML='<div class="bb-office-look"></div><div class="bb-office-cross"></div><header class="dream-header"><div class="dream-pill">☕ <span class="bb-office-title"></span></div><button type="button" class="bb-office-pov"></button></header><div class="dream-sub bb-office-tip"></div><div class="bb-office-lyrics" aria-label="主題曲歌詞跑馬燈"><span>♫ 留一盞燈給自己</span><div><b></b></div></div><div class="bb-office-speech" role="status" hidden></div><div class="joy-base bb-office-joy"><div class="joy-knob"></div></div><div class="dream-right-actions bb-office-actions"><button class="dream-action-btn bb-office-act"></button><button class="dream-action-btn bb-office-search" hidden>翻抽屜</button><button class="dream-action-btn bb-office-box"></button><button class="dream-action-btn bb-office-book"></button><button class="dream-action-btn bb-office-exit"></button></div>';
   canvas.parentNode.append(this.panel);this.hint=this.panel.querySelector('.bb-office-tip');this.action=this.panel.querySelector('.bb-office-act');this.deskSearch=this.panel.querySelector('.bb-office-search');this.deskSearch.onclick=()=>{if(this.menuOpen||this.actionKind)return;const p=closestOfficePlace(this.x,this.z);if(p[0].id!=='seat'||p[1]>=.75)return;this.speak(this.onDeskSearch?.()||'抽屜空空的。')};this.pov=this.panel.querySelector('.bb-office-pov');this.bubble=this.panel.querySelector('.bb-office-speech');this.lyric=this.panel.querySelector('.bb-office-lyrics b');this.lyricTitle=this.panel.querySelector('.bb-office-lyrics>span');this.panel.querySelector('.bb-office-title').textContent=this.txt('白光辦公室','White-light office');this.panel.querySelector('.bb-office-box').textContent=this.txt('📦 開盲盒','📦 Blind boxes');this.panel.querySelector('.bb-office-book').textContent=this.txt('📖 收藏圖鑑','📖 Collection');this.panel.querySelector('.bb-office-exit').textContent=this.txt('回無塵室','Back to fab');
@@ -62,7 +104,7 @@ export class OfficeExplorer{
  speak(line){this.bubble.textContent=line;this.bubble.hidden=false;clearTimeout(this.dialogTimer);this.dialogTimer=setTimeout(()=>{this.bubble.hidden=true},3600)}
  updateHint(){const [p,d]=closestOfficePlace(this.x,this.z);const near=d<.75;this.hint.textContent=near?this.txt('靠近：'+p.zh,'Near: '+p.en):this.txt('搖桿移動 · 拖曳視角 · 靠近互動','Joystick · drag to look · interact nearby');this.action.textContent=near?this.txt(p.id==='fabdoor'?'進無塵室':p.id==='display'?'查看收藏':p.id==='water'?'裝水':p.id==='tea'?'點飲料':p.id==='snacks'?'看看零食':p.id==='boss'?'敲門聊聊':p.id==='pantry'?'微波便當':p.id==='seat'||p.id==='break'?(this.resting?'起身':'趴桌休息'):p.id==='window'?'看窗外':'互動','Interact'):this.txt('互動','Interact');this.action.disabled=!near;this.deskSearch.hidden=!(near&&p.id==='seat');this.panel.dataset.location=near?p.id:''}
  interact(){if(this.menuOpen)return;const [p,d]=closestOfficePlace(this.x,this.z);if(d>=.75||this.actionKind)return;
-  if(p.id==='tea'){this.heading=Math.atan2(-4.29-this.x,2.32-this.z);this.yaw=this.heading;this.pitch=0;this.markDirty();this.openTea();return}
+  if(p.id==='tea'){this.heading=Math.atan2(-4.29-this.x,officePropZ(2.32)-this.z);this.yaw=this.heading;this.pitch=0;this.markDirty();this.openTea();return}
   if(p.id==='seat'||p.id==='break'){this.resting=!this.resting;
    this.restSeat=p.id;
    if(this.resting){this.yaw=p.id==='seat'?Math.PI:0;this.heading=this.yaw;this.pitch=0}this.speak(this.resting?this.txt('先閉一下眼睛…','A quick desk nap…'):this.txt('好啦，起床。','Time to get up.'));this.updateHint();this.dirty=true;}
@@ -82,7 +124,7 @@ export class OfficeExplorer{
   if(this.actionKind==='tea'&&refs){refs.rightArm.rotation.x=-1.90;refs.head.rotation.x=.06;if(this.drinkCup)this.drinkCup.visible=true}
   if(this.birds){if(now>=this.nextBird){this.birdStart=now;this.nextBird=now+19000;this.birds.visible=true;this.dirty=true}if(this.birds.visible){const v=(now-this.birdStart)/4000;this.birds.position.x=-5.1+10.2*v;this.birds.children.forEach((o,i)=>{o.rotation.z=Math.sin(now*.006+i)*.25});this.dirty=true;if(v>=1)this.birds.visible=false}}
   // Park the hips on the actual seat top, bend knees and keep a separate walkable return point.
-  const desk=this.restSeat==='seat',restX=desk?-1.54:-6.10,restZ=desk?.785:-2.10;
+  const desk=this.restSeat==='seat',restX=desk?-1.54:-6.10,restZ=officePropZ(desk?.785:-2.10);
   const x=this.resting?restX:this.x,z=this.resting?restZ:this.z;
   const seatY=desk?.49:.463;
   const hip=(refs?.leftLeg.position.y??.389)*this.avatar.scale.y;
@@ -105,7 +147,8 @@ export class OfficeExplorer{
    cam.position.set(cx,h,cz);cam.lookAt(x+fx*.75,(this.resting?.98:.81)+this.pitch*.24,z+fz*.75)
   }
   const npcMoving=this.updateCoworkers(now,dt);this.updateLyrics(now);
-  if(now>=this.nextChat&&this.bubble.hidden){this.nextChat=now+16000+Math.random()*10000;const [p,d]=closestOfficePlace(this.x,this.z);if(d<1.15||Math.hypot(this.x+1.8,this.z-1.6)<2.2){const v=chatter[Math.floor(Math.random()*chatter.length)],nearby=this.coworkers.slice().sort((a,b)=>Math.hypot(this.x-a.x,this.z-a.z)-Math.hypot(this.x-b.x,this.z-b.z))[0];this.speak(nearby?.name?nearby.name+'：'+this.txt(v[0].split('：').at(-1),v[1].split(': ').at(-1)):this.txt(...v))}}
+  if(this.avatar.userData.authorSparkle&&!this.powerSaving?.()&&now-(this.lastAuthorFx||0)>115){this.lastAuthorFx=now;this.avatar.userData.effects?.forEach(f=>f(now/1000));this.dirty=true}
+  if(now>=this.nextChat&&this.bubble.hidden){this.nextChat=now+16000+Math.random()*10000;const [p,d]=closestOfficePlace(this.x,this.z);if(d<1.15||Math.hypot(this.x+1.8,this.z-officePropZ(1.6))<2.2){const v=chatter[Math.floor(Math.random()*chatter.length)],nearby=this.coworkers.slice().sort((a,b)=>Math.hypot(this.x-a.x,this.z-a.z)-Math.hypot(this.x-b.x,this.z-b.z))[0];this.speak(nearby?.name?nearby.name+'：'+this.txt(v[0].split('：').at(-1),v[1].split(': ').at(-1)):this.txt(...v))}}
   const dirty=moved||npcMoving||this.wasMoving!==moved||!!turn||this.dirty;this.wasMoving=moved;this.dirty=false;return dirty
  }
 
@@ -115,7 +158,8 @@ export class OfficeExplorer{
   panel.innerHTML='<h3>小名・手作茶飲</h3><p>下班前喝一杯，純休閒，不影響分數。</p><div></div><button type="button" class="tea-close">先不要</button>';
   const close=()=>{this.menuOpen=false;panel.remove();this.teaPanel=null;this.markDirty()};
   panel.querySelector('.tea-close').onclick=close;
-  for(const [name,price] of [['古早味紅茶',15],['珍珠奶茶',20],['水果茶',25]]){
+  for(const [name,basePrice] of [['古早味紅茶',15],['珍珠奶茶',20],['水果茶',25]]){
+   const price=this.teaPrice?.(basePrice)??basePrice;
    const btn=document.createElement('button');btn.type='button';btn.textContent=name+'　'+price+' 幣';btn.onclick=()=>{
     if(!this.menuOpen||this.actionKind)return;
     if(!this.onBuyTea?.(price)){this.speak('扭蛋幣不夠啦，或目前不能儲存。');return}
@@ -126,10 +170,8 @@ export class OfficeExplorer{
  }
  updateLyrics(now){
   if(now<(this.nextLyricCheck||0))return;this.nextLyricCheck=now+350;
-  // A readable lyrics ticker for the supplied song, not word-by-word karaoke.
-  const sec=this.getLyricsTime?.();const playing=Number.isFinite(sec);
-  const index=playing?Math.min(lyrics.length-1,Math.floor(sec/168.28*lyrics.length)):(this.isMuted?.()?-3:-2);
-  if(index!==this.lastLyric){this.lastLyric=index;this.lyricTitle.textContent=playing?'♫ 留一盞燈給自己':'♫ 主題曲輪播';this.lyric.textContent=playing?lyrics[index]:(this.isMuted?.()?'音樂已靜音':'背景音樂輪播中');this.lyric.classList.remove('roll');if(!matchMedia('(prefers-reduced-motion: reduce)').matches){void this.lyric.offsetWidth;this.lyric.classList.add('roll')}}
+  const nowPlaying=officeLyricAt(this.getLyricsTime?.(),this.isMuted?.());
+  if(nowPlaying.key!==this.lastLyric){this.lastLyric=nowPlaying.key;this.lyricTitle.textContent='♫ '+nowPlaying.title;this.lyric.textContent=nowPlaying.line;this.lyric.classList.remove('roll');if(!matchMedia('(prefers-reduced-motion: reduce)').matches){void this.lyric.offsetWidth;this.lyric.classList.add('roll')}}
  }
  updateCoworkers(now,dt){
   let dirty=false;
