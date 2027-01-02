@@ -57,14 +57,15 @@ export function buildAccessoryMesh(T,id){
  }
  switch(key){
  case 'snorlax_hood':case 'energy_helm':case 'radio_set':case 'led_headlamp':case 'earmuffs':case 'bunny':case 'sprout':
-  const c={snorlax_hood:0x398c92,energy_helm:ruby,bunny:pink,sprout:0x8ded93,earmuffs:blue}[key]||navy;
+  const c={snorlax_hood:0x394e82,energy_helm:ruby,bunny:pink,sprout:0x8ded93,earmuffs:blue}[key]||navy;
   if(['earmuffs','radio_set'].includes(key)){
    const arch=hoop(c,0,-.31,0,.435,.033);arch.scale.y=.86;
    pair(s=>{orb(navy,s*.421,-.32,0,.083,.155,.129);orb(c,s*.47,-.32,0,.065,.125,.111);pad(ice,s*.48,-.32,.088,.041,.077,.032)});
    if(key==='radio_set')for(let i=0;i<2;i++){pad(navy,-.44+i*.066,-.02,0,.022,.46,.022);orb(ruby,-.44+i*.066,.21,0,.022)}
   }else{
    orb(c,0,-.088,0,.397,.181,.351);orb(white,0,-.125,.302,.33,.036,.145);
-   if(key==='snorlax_hood'||key==='bunny')pair(s=>{const h=key==='bunny'?.193:.088;orb(c,s*.191,h*.8,0,.087,h,.069).rotation.z=-s*.28;orb(white,s*.193,h*.88,.047,.046,h*.69,.024).rotation.z=-s*.28});
+   if(key==='bunny')pair(s=>{const h=.193;orb(c,s*.191,h*.8,0,.087,h,.069).rotation.z=-s*.28;orb(white,s*.193,h*.88,.047,.046,h*.69,.024).rotation.z=-s*.28});
+   if(key==='snorlax_hood'){orb(ice,0,.114,-.045,.088,.078,.088);pad(0xd1b77d,0,-.096,.367,.094,.073,.024);}
    if(key==='energy_helm')pair(s=>{disk(ice,s*.33,.029,0,.082,.284);disk(blue,s*.33,.029,0,.086,.173);stamp(gold,s*.33,.03,.09,.056)});
    if(key==='sprout')pair(s=>orb(0x37b778,s*.08,.133,0,.105,.05,.046).rotation.z=s*.58);
    if(key==='led_headlamp'){pad(navy,0,-.066,.344,.25,.153,.072);orb(gold,0,-.06,.386,.09,.073,.04);orb(white,0,-.06,.417,.061,.052,.016,true)}

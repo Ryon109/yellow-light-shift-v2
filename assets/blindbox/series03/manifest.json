@@ -1,0 +1,205 @@
+{
+  "series": "台灣店員生存指南",
+  "seed": 20270102,
+  "items": [
+    {
+      "id": "s03_convenience",
+      "characterId": "alin",
+      "character": "阿霖",
+      "title": "超商店員",
+      "quote": "載具會員嗎？",
+      "rarity": "normal",
+      "model": "models/s03_convenience.glb",
+      "shelf": "shelf/s03_convenience.glb",
+      "triangles": 25236,
+      "figureName": "載具問到飽",
+      "drawCalls": 22,
+      "bytes": 921300,
+      "lod": {
+        "triangles": 15009,
+        "drawCalls": 22,
+        "bytes": 622052,
+        "normalMaps": 15
+      },
+      "normalMaps": 15
+    },
+    {
+      "id": "s03_tea",
+      "characterId": "ada",
+      "character": "阿達",
+      "title": "手搖飲店員",
+      "quote": "微糖去冰，謝謝。",
+      "rarity": "normal",
+      "model": "models/s03_tea.glb",
+      "shelf": "shelf/s03_tea.glb",
+      "triangles": 24756,
+      "figureName": "去冰但不能少",
+      "drawCalls": 19,
+      "bytes": 857204,
+      "lod": {
+        "triangles": 15316,
+        "drawCalls": 19,
+        "bytes": 612628,
+        "normalMaps": 11
+      },
+      "normalMaps": 11
+    },
+    {
+      "id": "s03_breakfast",
+      "characterId": "ahan",
+      "character": "阿翰",
+      "title": "早餐店店員",
+      "quote": "帥哥！蛋餅好了！",
+      "rarity": "normal",
+      "model": "models/s03_breakfast.glb",
+      "shelf": "shelf/s03_breakfast.glb",
+      "triangles": 23920,
+      "figureName": "帥哥認證員",
+      "drawCalls": 17,
+      "bytes": 839876,
+      "lod": {
+        "triangles": 13886,
+        "drawCalls": 17,
+        "bytes": 560884,
+        "normalMaps": 9
+      },
+      "normalMaps": 9
+    },
+    {
+      "id": "s03_fried",
+      "characterId": "snorlax",
+      "character": "愛睏同事",
+      "title": "雞排店店員",
+      "quote": "雞排要切嗎？",
+      "rarity": "normal",
+      "model": "models/s03_fried.glb",
+      "shelf": "shelf/s03_fried.glb",
+      "triangles": 26996,
+      "figureName": "雞排不切派",
+      "drawCalls": 15,
+      "bytes": 875300,
+      "lod": {
+        "triangles": 15926,
+        "drawCalls": 15,
+        "bytes": 588464,
+        "normalMaps": 8
+      },
+      "normalMaps": 8
+    },
+    {
+      "id": "s03_coffee",
+      "characterId": "acheng",
+      "character": "阿程",
+      "title": "咖啡店店員",
+      "quote": "冰美式，去上班。",
+      "rarity": "normal",
+      "model": "models/s03_coffee.glb",
+      "shelf": "shelf/s03_coffee.glb",
+      "triangles": 20780,
+      "figureName": "社畜續命員",
+      "drawCalls": 15,
+      "bytes": 783008,
+      "lod": {
+        "triangles": 12161,
+        "drawCalls": 15,
+        "bytes": 528136,
+        "normalMaps": 9
+      },
+      "normalMaps": 9
+    },
+    {
+      "id": "s03_parcel",
+      "characterId": "dakoa",
+      "character": "大摳仔",
+      "title": "超商取貨店員",
+      "quote": "姓名末三碼！",
+      "rarity": "normal",
+      "model": "models/s03_parcel.glb",
+      "shelf": "shelf/s03_parcel.glb",
+      "triangles": 26476,
+      "figureName": "末三碼警察",
+      "drawCalls": 14,
+      "bytes": 889588,
+      "lod": {
+        "triangles": 15183,
+        "drawCalls": 14,
+        "bytes": 579288,
+        "normalMaps": 8
+      },
+      "normalMaps": 8
+    },
+    {
+      "id": "s03_hotpot",
+      "characterId": "ayou",
+      "character": "阿祐",
+      "title": "火鍋店店員",
+      "quote": "湯底幫你補囉！",
+      "rarity": "normal",
+      "model": "models/s03_hotpot.glb",
+      "shelf": "shelf/s03_hotpot.glb",
+      "triangles": 22644,
+      "figureName": "補湯小隊長",
+      "drawCalls": 18,
+      "bytes": 802676,
+      "lod": {
+        "triangles": 14094,
+        "drawCalls": 18,
+        "bytes": 569944,
+        "normalMaps": 9
+      },
+      "normalMaps": 9
+    },
+    {
+      "id": "s03_bookshop",
+      "characterId": "ahuang",
+      "character": "阿黃",
+      "title": "書店店員",
+      "quote": "可以看，但不要拆。",
+      "rarity": "normal",
+      "model": "models/s03_bookshop.glb",
+      "shelf": "shelf/s03_bookshop.glb",
+      "triangles": 21612,
+      "figureName": "拆封不得",
+      "drawCalls": 15,
+      "bytes": 798756,
+      "lod": {
+        "triangles": 12413,
+        "drawCalls": 15,
+        "bytes": 539272,
+        "normalMaps": 8
+      },
+      "normalMaps": 8
+    },
+    {
+      "id": "s03_manager",
+      "characterId": "atu",
+      "character": "阿塗",
+      "title": "隱藏款・萬能代班店長",
+      "quote": "都我來，直接打烊。",
+      "rarity": "hidden",
+      "model": "models/s03_manager.glb",
+      "shelf": "shelf/s03_manager.glb",
+      "triangles": 31224,
+      "figureName": "全能代班店長",
+      "drawCalls": 13,
+      "bytes": 1049484,
+      "lod": {
+        "triangles": 17364,
+        "drawCalls": 13,
+        "bytes": 646436,
+        "normalMaps": 8
+      },
+      "normalMaps": 8
+    }
+  ],
+  "box": {
+    "model": "models/s03_box.glb",
+    "triangles": 200,
+    "drawCalls": 7,
+    "bytes": 203968,
+    "status": "Original packaging and box unchanged; not included in model revision ZIP."
+  },
+  "revision": "v3 Short-pile plush / original human redesign",
+  "material": "Shared 256 px short-pile normal map per GLB. Cloth and plush roughness .91; clean eye/prop materials retained.",
+  "humanDesign": "Generic embroidered faces, rounded neck join, contiguous tapered hair shell; no franchise identifiers in assets."
+}

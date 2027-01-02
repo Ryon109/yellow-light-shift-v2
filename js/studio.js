@@ -367,14 +367,9 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
       ctx.fill(); ctx.stroke();
     });
   } else if (type === 'snorlax_human') {
-    [-18, 18].forEach(ex => {
-      ctx.beginPath();
-      ctx.moveTo(ex - 8, -26);
-      ctx.lineTo(ex, -40);
-      ctx.lineTo(ex + 8, -26);
-      ctx.closePath();
-      ctx.fill(); ctx.stroke();
-    });
+    // Rounded ears of the original human employee.
+    ctx.fillStyle=charDef.furColor;
+    [-27,27].forEach(ex=>{ctx.beginPath();ctx.ellipse(ex,-2,5,8,0,0,Math.PI*2);ctx.fill();ctx.stroke();});
   }
 
   // 內層臉部
@@ -418,6 +413,9 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
     ctx.beginPath(); ctx.ellipse(6, -21, 5.5, 3.8, 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#87cecd';
     ctx.beginPath(); ctx.arc(0, -21, 3.6, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'snorlax_human') {
+    ctx.fillStyle=charDef.earColor;
+    ctx.beginPath();ctx.moveTo(-23,-15);ctx.bezierCurveTo(-20,-32,5,-28,23,-19);ctx.lineTo(23,-11);ctx.quadraticCurveTo(6,-15,-8,-8);ctx.quadraticCurveTo(-16,-13,-23,-9);ctx.closePath();ctx.fill();
   } else if (type === 'veteran' || type === 'dispatcher') {
     // 人類資深值班員髮際瀏海與眉毛
     ctx.fillStyle = charDef.earColor;
@@ -589,9 +587,9 @@ function drawCharacter2D(ctx, { x, y, scale = 1, charDef, suitDef, equippedAccs 
 
   // 頭部與臉部配件（原配件 + 新版 EX / UR / SR / R 配件）
   if (accValues.includes('acc_snorlax_hood')) {
-    ctx.fillStyle = '#1e5c6b';
+    ctx.fillStyle = '#394e82';
     drawRoundRect(ctx, -33, -34, 66, 16, 6);
-    ctx.fill();
+    ctx.fill();ctx.fillStyle='#d9e1e8';ctx.beginPath();ctx.arc(0,-37,6,0,Math.PI*2);ctx.fill();
   }
   if (accValues.includes('acc_bunny')) {
     ctx.fillStyle = '#ff9dcd';

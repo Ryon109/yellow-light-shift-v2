@@ -115,7 +115,7 @@ function sanitizeSave(parsed) {
     ...parsed,
     musicVolume: Number.isFinite(Number(parsed.musicVolume)) ? Math.max(0, Math.min(100, Number(parsed.musicVolume))) : 16,
     effectsVolume: Number.isFinite(Number(parsed.effectsVolume)) ? Math.max(0, Math.min(100, Number(parsed.effectsVolume))) : 42,
-    shiftDiary: Array.isArray(parsed.shiftDiary)?parsed.shiftDiary.slice(0,50):[],
+    shiftDiary: Array.isArray(parsed.shiftDiary)?parsed.shiftDiary.slice(0,50).map(d=>d&&typeof d==='object'&&/^這是卡比獸[?？]?$/.test(d.char)?{...d,char:'愛睏同事'}:d):[],
     version: APP_VERSION,
     coins: Math.max(0, Math.floor(Number(parsed.coins) || 0)),
     csSupport: Math.max(0, Math.floor(Number(parsed.csSupport) || 0)),
@@ -314,7 +314,7 @@ export function checkProgressAchievements() {
       if (a) newlyUnlocked.push(a);
     }
   };
-  if(unlockScoreSuits(s))persistSave();check(completeSet(s.blindbox?.owned,'series1'),'blindbox_work_set');check(completeSet(s.blindbox?.owned,'series2'),'blindbox_snack_set');
+  if(unlockScoreSuits(s))persistSave();check(completeSet(s.blindbox?.owned,'series1'),'blindbox_work_set');check(completeSet(s.blindbox?.owned,'series2'),'blindbox_snack_set');check(completeSet(s.blindbox?.owned,'series3'),'blindbox_store_set');
   check(s.stats.plays >= 1, 'play_1');
   check(s.stats.plays >= 5, 'play_5');
   check(s.stats.plays >= 10, 'play_10');

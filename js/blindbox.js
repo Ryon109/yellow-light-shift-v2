@@ -19,7 +19,7 @@ import {collectorRate,blindboxPrice,authorPrice,isAuthor} from './crew-perks.js'
 import {makeAnimatedFigure,animateActor,ACTOR_DEFS} from './blindbox-actors.js';
 import {getSave,persistSave} from './storage.js';
 import {audio} from './audio.js';
-import {FIGURES,figuresFor,allFigures,seriesFor,completeSet,beginBox,setBoxStage,finishBox} from './blindbox-state.js';
+import {SERIES,FIGURES,figuresFor,allFigures,seriesFor,completeSet,beginBox,setBoxStage,finishBox} from './blindbox-state.js';
 const $=id=>document.getElementById(id);
 const T=window.THREE;
 const ROOT='./assets/blindbox/';
@@ -29,7 +29,14 @@ const name=f=>en()?f.en:f.name;
 const tag=f=>en()?f.quote:f.tag;
 const def=id=>allFigures().find(f=>f.id===id);
 let chosenSeries='series1',scratch=null,boxView=.34,boxElev=.43,boxZoom=1,shakeUntil=0,tipNext=0,tipIndex=0,onSet=()=>{};
-const seriesName=()=>chosenSeries==='series2'?L('第二彈 · 台灣零食玩偶裝','Series 02 · Snack mascots'):L('第一彈 · 厭世職場','Series 01 · The Workplace');
+const SERIES_META={
+ series1:{number:'01',ordinal:'第一彈',zh:'厭世職場',en:'The Workplace',picker:'厭世職場',heading:'厭世職場系列',headingEn:'Workplace burnout series',scene:'厭世職場小劇場',sceneEn:'Workplace diorama',plaque:'THE OFFICE'},
+ series2:{number:'02',ordinal:'第二彈',zh:'台灣零食玩偶裝',en:'Snack mascots',picker:'台灣零食',heading:'零食變裝研究所',headingEn:'Snack costume lab',scene:'零食變裝研究所',sceneEn:'Snack costume lab',plaque:'SNACK LAB'},
+ series3:{number:'03',ordinal:'第三彈',zh:'台灣店員生存指南',en:'Taiwan Store Clerks',picker:'台灣店員',heading:'台灣店員生存指南',headingEn:'Taiwan Store Clerks',scene:'台灣店員小商街',sceneEn:'Taiwan shop street',plaque:'SHOP STREET'},
+};
+const meta=()=>SERIES_META[chosenSeries];
+const seriesName=()=>L(meta().ordinal+' · '+meta().zh,'Series '+meta().number+' · '+meta().en);
+const facePath=(series,face)=>series==='series3'?'series03/'+face+'.png':series==='series2'?'series02/'+face+'.png':face+'.jpg';
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let onChange=()=>{},open=false,tab='delivery',phase='idle',reveal=null,loadToken=0,start=0,raf=0,tear=0;
 let renderer,scene,cam,lights,rail,trolley,boxRoot,strip,glove,showcase,officeRoom,roomFigures=[],figure,figureId,orbit=0.7,zoom=1,officeFocus=false,drag=null,sceneMode;
@@ -39,7 +46,7 @@ function stopExplore(){if(meetingGameDispose){const dispose=meetingGameDispose;m
 const fullSet=()=>completeSet(state().owned,chosenSeries);
 let lastBoxRender=0,officeDirty=true,lastOfficeSignature='';
 let loader,textures={},fallback=false,figureBaseScale=1,modelScope=null,shelfScope=null,shelfGeneration=0;
-const modelCache=new ModelCache({load:id=>loadGLTFModel(loader,ROOT+id+'.glb?v=077plush1',root=>{if(id!=='office'&&!id.startsWith('snacks/'))tuneFigure(T,root,{shelf:id.startsWith('shelf/')||id.startsWith('snacks/'),secretGold:/^(?:shelf\/)?(?:acheng|s02_gold_puff)$/.test(id)})})});
+const modelCache=new ModelCache({load:id=>loadGLTFModel(loader,ROOT+id+'.glb?v='+(id.includes('s03_')?'077shortnap3':'077plush1'),root=>{if(id!=='office'&&!id.startsWith('snacks/'))tuneFigure(T,root,{shelf:id.startsWith('shelf/')||id.startsWith('snacks/'),secretGold:/^(?:shelf\/)?(?:acheng|s02_gold_puff|s03_manager)$/.test(id)})})});
 const renderBudget=new AdaptiveRenderBudget();
 function renderFrame(now,continuous){const begun=performance.now();renderer.render(scene,cam);renderBudget.observe(now,{drawMs:performance.now()-begun,continuous,visible:!document.hidden,powerSaving:!!getSave().powerSaving})}
 
@@ -73,8 +80,8 @@ function sfx(s){if(s!=='paper'){audio.playSfx(s);return}if(audio.muted)return;co
 const tips=[['抽啦！一定會中。（中哪隻我不知道）','You will pull something! Probably.'],['這盒有下班的味道。','Smells like clocking out.'],['先不要想太美，機台還在叫。','Dream later. The fab is calling.'],['隱藏款？先讓宇宙決定。','The secret? Let fate decide.'],['搖一搖，裡面同事沒有換人。','Shaking does not change the figure.']];
 function bubble(i=tipIndex++){const p=$('bb-bubble');if(!p)return;p.textContent=L(...tips[i%tips.length]);p.hidden=false}
 function shakeBox(){if(!['idle','tear'].includes(phase))return;shakeUntil=time()+850;bubble(4);sfx('swipe');}
-function boxTextures(series){return series==='series2'?textures.series2:textures.series1}
-function selectSeries(k){if(!['series1','series2'].includes(k)||!['idle','office'].includes(phase))return;chosenSeries=k;start=time();boxView=.34;boxElev=.43;boxZoom=1;sync();if(phase==='office')setupOffice();else setupDelivery()}
+function boxTextures(series){return textures[series]||textures.series1}
+function selectSeries(k){if(!Object.hasOwn(SERIES,k)||!['idle','office'].includes(phase))return;chosenSeries=k;start=time();boxView=.34;boxElev=.43;boxZoom=1;sync();if(phase==='office')setupOffice();else setupDelivery()}
 function scratchOn(){const c=$('bb-scratch');if(!c)return;c.hidden=phase!=='peek';if(phase!=='peek'){scratch?.destroy();scratch=null;c.classList.remove('complete');return}if(!scratch){c.classList.remove('complete');scratch=new ScratchCard(c,()=>{const b=$('bb-reveal-action');if(b)b.disabled=false;const t=$('bb-scratch-pct');if(t)t.textContent='100%'});}}
 
 export function refreshBlindboxBadge(){
@@ -94,7 +101,7 @@ function ensureRenderer(){
   renderer.setPixelRatio(renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true}));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   cam=new T.PerspectiveCamera(42,1,.05,120);loader=new T.GLTFLoader();
   $('bb-canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback=true;cleanupScene();modelCache.clearIdle();renderer=null;showFallback()},{once:true});
-  textures={};const tex=new T.TextureLoader();for(const series of ['series1','series2']){textures[series]={};for(const x of ['front','back','side','top']){const v=tex.load(ROOT+(series==='series2'?'series02/'+x+'.png':x+'.jpg'));v.encoding=T.sRGBEncoding;v.anisotropy=2;textures[series][x]=new T.MeshStandardMaterial({map:v,roughness:.78,envMapIntensity:.24,color:0xffffff})}}
+  textures={};const tex=new T.TextureLoader();for(const series of Object.keys(SERIES)){textures[series]={};for(const x of (series==='series3'?['front','back','left','right','top-unsealed','bottom','seal']:['front','back','side','top'])){const v=tex.load(ROOT+facePath(series,x),()=>{officeDirty=true});v.encoding=T.sRGBEncoding;v.anisotropy=2;textures[series][x]=new T.MeshStandardMaterial({map:v,roughness:.78,envMapIntensity:.24,color:0xffffff})}}
  }catch(err){console.warn('[blindbox]',err);fallback=true;showFallback()}
 }
 function resource(id,token=loadToken){
@@ -117,9 +124,10 @@ function makeContact(parent,x,y,z,w,d){
 }
 function makeBox(){
  const b=new T.Group(),card=mat(0xf4e5c9),red=mat(0xce554d);
- const {front,back,side,top}=boxTextures(chosenSeries);
- const solid=block(b,0,.805,0,1.12,1.61,.94,[side,side,top,card,front,back]);
- strip=block(b,0,1.626,0,1.09,.027,.145,red);
+ const faces=boxTextures(chosenSeries),{front,back,side,top}=faces;
+ const third=chosenSeries==='series3';
+ block(b,0,.805,0,1.12,1.61,.94,third?[faces.right,faces.left,faces['top-unsealed'],faces.bottom,front,back]:[side,side,top,card,front,back]);
+ strip=block(b,0,1.626,third?.005:0,1.09,.027,.145,third?[red,red,faces.seal,red,red,red]:red);
  return b;
 }
 function makeGlove(){
@@ -184,6 +192,7 @@ async function setupOffice(tableau=false){
  if(phase==='explore')$('modal-blindbox').classList.remove('bb-office-full');
  officeRoom=null;roomFigures=[];roomActors=[];collectionOnly=phase==='office';
  if(collectionOnly){orbit=0;setupDisplayShelf(token);return}
+ if(tableau&&chosenSeries==='series3'){orbit=.25;setupStoreStreet(token);return}
  try{
    const model=await resource('office',token);if(token!==loadToken||!open||fallback||tab!=='office')return;progress?.(40,L('準備桌椅與環境光…','Preparing desks and lighting…'));
    const scenery=createScenery(T,scene,sceneryOwned(),{office:true,enclosed:phase==='explore'});officeRoom=model.clone(true);scene.add(officeRoom);if(phase==='explore')scenery.scale.z=OFFICE_DEPTH;officeDayState=prepareOffice(T,officeRoom,scene,sceneryOwned(),{block,sphere,cyl,mesh,mat},{explore:phase==='explore',teaPrice:base=>authorPrice(getSave(),base)});officeDayState.backdrop=scenery.getObjectByName('office-exterior-backdrop');officeDayState.panorama=scenery.getObjectByName('office-exterior-panorama');updateOfficeLight();renderer.shadowMap.needsUpdate=true;officeDirty=true;
@@ -238,8 +247,8 @@ async function setupOffice(tableau=false){
     // Miniature diorama presentation: gold plaque on the front edge and warmer side light.
     const plaque=document.createElement('canvas');plaque.width=640;plaque.height=160;const c=plaque.getContext('2d');
     c.fillStyle='#222b38';c.fillRect(0,0,640,160);c.strokeStyle='#e8bb54';c.lineWidth=12;c.strokeRect(6,6,628,148);
-    c.fillStyle='#f5d481';c.font='bold 54px FabIcons, FabRound, sans-serif';c.textAlign='center';c.fillText(chosenSeries==='series2'?'零食變裝研究所':'厭世職場小劇場',320,79);
-    c.font='24px FabIcons, FabRound, sans-serif';c.fillText(chosenSeries==='series2'?'SERIES 02 · SNACK LAB':'SERIES 01 · THE OFFICE',320,122);const tex=new T.CanvasTexture(plaque);tex.encoding=T.sRGBEncoding;temporaryTextures.add(tex);
+    c.fillStyle='#f5d481';c.font='bold 54px FabIcons, FabRound, sans-serif';c.textAlign='center';c.fillText(L(meta().scene,meta().sceneEn),320,79,590);
+    c.font='24px FabIcons, FabRound, sans-serif';c.fillText('SERIES '+meta().number+' · '+meta().plaque,320,122);const tex=new T.CanvasTexture(plaque);tex.encoding=T.sRGBEncoding;temporaryTextures.add(tex);
     const m=tempMat(new T.MeshBasicMaterial({map:tex}));const sign=mesh(scene,new T.PlaneGeometry(2.3,.58),m,0,.25,2.88);sign.rotation.x=-.32;
     renderer.shadowMap.needsUpdate=true;return;
    }
@@ -251,6 +260,50 @@ async function setupOffice(tableau=false){
  }catch(err){endOfficeLoading(token);if(token===loadToken&&open){console.warn('office',err);showFallback(true)}}
 }
 
+// The third set gets its own toy-scale street instead of reusing the office.
+function setupStoreStreet(token){
+ scene.background=new T.Color(0xe8ded0);
+ const cream=mat(0xf6e5ca),wood=mat(0xb08d67),dark=mat(0x304c4a),road=mat(0xadb1a9);
+ const base=new T.Group();scene.add(base);
+ block(base,0,-.16,0,6.1,.32,4.25,dark);
+ block(base,0,.019,0,5.94,.05,4.08,cream);
+ block(base,0,.061,.52,5.70,.04,2.30,road);
+ for(let j=0;j<7;j++)block(base,-2.42+j*.81,.085,1.70,.44,.012,.07,cream);
+ const stalls=[[-1.95,'超商','SHOP',0x3f887c],[0,'早餐店','BREAKFAST',0xd98161],[1.95,'飲料店','TEA & COFFEE',0xdab35f]];
+ stalls.forEach(([x,zh,eng,col])=>{
+  const group=new T.Group();group.position.set(x,0,-1.40);base.add(group);const accent=mat(col);
+  block(group,0,.28,0,1.66,.44,.70,cream);
+  block(group,0,.52,.045,1.76,.065,.80,wood);
+  block(group,0,1.04,-.35,1.6,.99,.095,cream);
+  for(const xp of [-.77,.77])block(group,xp,1.05,-.03,.07,1.01,.66,dark);
+  block(group,0,1.14,-.28,1.42,.56,.025,accent);
+  for(let i=0;i<7;i++)block(group,-.72+i*.24,1.57,.02,.24,.10,.82,i%2?cream:accent);
+  for(let i=0;i<7;i++)block(group,-.72+i*.24,1.50,.45,.23,.14,.06,i%2?cream:accent);
+  const sign=document.createElement('canvas');sign.width=320;sign.height=100;const g=sign.getContext('2d');
+  g.fillStyle='#f7ead3';g.fillRect(0,0,320,100);g.strokeStyle='#304c4a';g.lineWidth=5;g.strokeRect(3,3,314,94);
+  g.fillStyle='#304c4a';g.textAlign='center';g.font='bold 38px FabRound,sans-serif';g.fillText(L(zh,eng),160,64,295);
+  const t=new T.CanvasTexture(sign);t.encoding=T.sRGBEncoding;temporaryTextures.add(t);
+  mesh(group,new T.PlaneGeometry(1.40,.35),tempMat(new T.MeshStandardMaterial({map:t,roughness:.8})),0,1.79,.37);
+  for(let i=0;i<3;i++)block(group,-.42+i*.42,.62,-.06,.22,.18,.20,i%2?accent:cream);
+  // Miniature menu board and storefront packages.
+  block(group,-.57,1.0,-.22,.23,.36,.05,dark);
+  for(let i=0;i<4;i++)block(group,-.57,.88+.068*i,-.19,.14,.017,.009,cream);
+ });
+ const spots=[[-2.15,-.32],[.04,-.32],[-.94,-.36],[1.03,-.32],[2.14,-.32],[1.34,.80],[-1.26,.80],[-.03,.80],[2.43,.86]];
+ figuresFor('series3').forEach((f,i)=>{if(!state().owned[f.id])return;resource('shelf/'+f.id,token).catch(()=>resource(f.id,token)).then(src=>{
+  if(token!==loadToken||!open||phase!=='tableau')return;
+  const g=src.clone(true),bb=new T.Box3().setFromObject(g),scale=.86/Math.max(.01,bb.max.y-bb.min.y),[x,z]=spots[i];
+  g.scale.setScalar(scale);g.position.set(x,.09-bb.min.y*scale,z);g.rotation.y=(i%2?-.10:.10);
+  g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g);roomFigures.push(g);officeDirty=true;renderer.shadowMap.needsUpdate=true;
+ }).catch(e=>{if(e?.code!=='MODEL_SCOPE_CLOSED')console.warn(e)});});
+ const c=document.createElement('canvas');c.width=768;c.height=192;const t=c.getContext('2d');
+ t.fillStyle='#304c4a';t.fillRect(0,0,768,192);t.strokeStyle='#e8bb54';t.lineWidth=12;t.strokeRect(6,6,756,180);
+ t.fillStyle='#f6e5ca';t.textAlign='center';t.font='bold 67px FabRound,sans-serif';t.fillText(L('台灣店員小商街','Taiwan shop street'),384,95,710);
+ t.font='30px FabRound,sans-serif';t.fillText('VOL. 03 · SHOP STREET',384,150);
+ const texture=new T.CanvasTexture(c);texture.encoding=T.sRGBEncoding;temporaryTextures.add(texture);
+ const plaque=mesh(base,new T.PlaneGeometry(2.55,.64),tempMat(new T.MeshBasicMaterial({map:texture})),0,.05,2.145);plaque.rotation.x=-.30;
+ renderer.shadowMap.needsUpdate=true;officeDirty=true;
+}
 function refreshOfficeShelf(token=loadToken){
  if(token!==loadToken||!scene||phase!=='explore')return;
  for(const g of roomFigures)scene.remove(g);roomFigures=[];
@@ -266,7 +319,7 @@ function refreshOfficeShelf(token=loadToken){
  });
  officeDirty=true;renderer.shadowMap.needsUpdate=true;return Promise.allSettled(pending);
 }
-function switchOfficeSeries(){if(phase!=='explore')return;chosenSeries=chosenSeries==='series1'?'series2':'series1';refreshOfficeShelf();sfx('click');return seriesName()}
+function switchOfficeSeries(){if(phase!=='explore')return;const keys=Object.keys(SERIES);chosenSeries=keys[(keys.indexOf(chosenSeries)+1)%keys.length];refreshOfficeShelf();sfx('click');return seriesName()}
 function setupDisplayShelf(token){
  createScenery(T,scene,sceneryOwned(),{office:false});const wood=mat(0xa58257,0,.78),edge=mat(0x725b44,0,.8),bg=mat(0x4d6271,0,.9);
  const g=new T.Group();g.name='blindbox-display-shelf';scene.add(g);block(g,0,1.05,-.28,2.12,2.02,.08,bg);
@@ -412,7 +465,7 @@ function showFallback(force=false){
  if(tab==='office'&&phase!=='inspect'){stopExplore();el.innerHTML='<strong>'+L('3D 暫不可用，收藏清單仍可使用。','3D unavailable; your collection is still accessible.')+'</strong>'}
  else if(phase==='peek'){el.textContent='◼  '+L('剪影已就緒','Silhouette ready')}
  else if(phase==='reveal'||phase==='inspect'){el.textContent=reveal?name(def(reveal.id)):'📦'}
- else{el.innerHTML='<img alt="Packaging" src="'+ROOT+(chosenSeries==='series2'?'series02/front.png':'front.jpg')+'">'}
+ else{el.innerHTML='<img alt="Packaging" src="'+ROOT+facePath(chosenSeries,'front')+'">'}
 }
 function resize(){
  if(!renderer)return;
@@ -488,28 +541,27 @@ function button(label,fn,{primary=false,disabled=false}={}){
  const b=document.createElement('button');b.type='button';b.textContent=label;b.className=primary?'primary':'secondary';b.disabled=disabled;b.onclick=fn;$('bb-footer').append(b);
 }
 function htmlEscape(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function seriesPicker(){return '<div class="bb-series-pick"><button data-series="series1" '+(chosenSeries==='series1'?'aria-pressed="true"':'aria-pressed="false"')+'>第一彈｜厭世職場</button><button data-series="series2" '+(chosenSeries==='series2'?'aria-pressed="true"':'aria-pressed="false"')+'>第二彈｜台灣零食</button></div>'}
+function seriesPicker(){return '<div class="bb-series-pick">'+Object.entries(SERIES_META).map(([key,m])=>'<button data-series="'+key+'" aria-pressed="'+(chosenSeries===key)+'">'+htmlEscape(L(m.ordinal+'｜'+m.picker,'Vol. '+m.number+' · '+m.en))+'</button>').join('')+'</div>'}
 function series(){
  const fs=figuresFor(chosenSeries),owned=fs.filter(f=>state().owned[f.id]).length;
  return '<h4 class="bb-dex-title">📖 '+htmlEscape(seriesName())+' '+owned+'/9</h4><div class="bb-series">'+fs.map((f,i)=>{
  const n=state().owned[f.id]||0;const label=f.hidden&&!n?L('？？？隱藏款','??? Secret'):name(f);
- return '<button type="button" class="'+(!n?'locked':f.hidden?'gold':'owned')+'" data-fig="'+f.id+'" '+(!n?'disabled':'')+'>'+(f.hidden&&!n?'<span class="bb-secret-silhouette">?</span>':'<img loading="lazy" draggable="false" alt="" src="'+ROOT+'thumbs/'+f.id+'.webp">')+'<span>'+String(i+1).padStart(2,'0')+' · '+htmlEscape(label)+'</span><b class="bb-stamp">'+(n?L('已獲得','GOT IT'):'—')+'</b></button>'
+ return '<button type="button" class="'+(!n?'locked':f.hidden?'gold':'owned')+'" data-fig="'+f.id+'" '+(!n?'disabled':'')+'>'+(f.hidden&&!n?'<span class="bb-secret-silhouette">?</span>':'<img loading="lazy" draggable="false" alt="" src="'+ROOT+'thumbs/'+f.id+'.webp'+(f.id.startsWith('s03_')?'?v=077shortnap3':'')+'">')+'<span>'+String(i+1).padStart(2,'0')+' · '+htmlEscape(label)+'</span><b class="bb-stamp">'+(n?L('已獲得','GOT IT'):'—')+'</b></button>'
  }).join('')+'</div>'
 }
 function sync(){
  const b=state(),body=$('bb-body'),stage=$('bb-stage'),footer=$('bb-footer');
- const second=chosenSeries==='series2';
- document.querySelector('.bb-header small').textContent='FAB WORKPLACE CLUB · SERIES '+(second?'02':'01');
- document.querySelector('.bb-header h2').textContent=second?L('零食變裝研究所','Snack costume lab'):L('厭世職場系列','Workplace burnout series');
+ document.querySelector('.bb-header small').textContent='FAB WORKPLACE CLUB · SERIES '+meta().number;
+ document.querySelector('.bb-header h2').textContent=L(meta().heading,meta().headingEn);
  const isOffice=tab==='office'&&phase!=='inspect';stage.classList.toggle('office',isOffice);$('modal-blindbox').classList.toggle('bb-office-full',phase==='explore'&&!fallback);$('bb-bubble').hidden=!['idle','shipping','tear'].includes(phase);scratchOn();if(['idle','shipping','tear'].includes(phase))bubble();
  $('bb-tab-delivery').setAttribute('aria-selected',String(tab==='delivery'));$('bb-tab-office').setAttribute('aria-selected',String(tab==='office'));
  if($('bb-box-zoom')){$('bb-box-zoom').hidden=!['idle','tear','peekReady'].includes(phase)||fallback;updateBoxZoom()}
- $('bb-tickets').textContent=L('券 ','Tickets ')+b.tickets+' 📦 · '+getSave().coins.toLocaleString()+' 🪙';footer.replaceChildren();$('bb-tear-track').hidden=phase!=='tear';
+ $('bb-tickets').textContent=L('券 ','Tickets ')+b.tickets+' 🎟 · '+getSave().coins.toLocaleString()+' 🪙';footer.replaceChildren();$('bb-tear-track').hidden=phase!=='tear';
  if(phase==='tear')renderTear();
  let title='',desc='',label='';const owned=figuresFor(chosenSeries).filter(f=>b.owned[f.id]).length;
  switch(phase){
  case 'idle':
-  title=L('今天也要努力下班。','Clock out on time, please.');desc=L((second?'第二彈':'第一彈')+' 8 款常規＋1 款隱藏。完成值班可獲得配送券，首張免費；沒券可花遊戲幣。','8 regular figures + 1 secret. Earn tickets by finishing shifts; first ticket free, or use game coins.');
+  title=L('今天也要努力下班。','Clock out on time, please.');desc=L(meta().ordinal+' 8 款常規＋1 款隱藏。完成值班可獲得配送券，首張免費；沒券可花遊戲幣。','8 regular figures + 1 secret. Earn tickets by finishing shifts; first ticket free, or use game coins.');
   label='OHT · DISPATCH TERMINAL';
   const price=blindboxPrice(getSave()),rate=collectorRate(getSave());
   button(b.tickets?L('呼叫 OHT 配送（用券）','Call OHT delivery (ticket)'):L('單抽 ','Single box ')+price+' 🪙'+(rate?L(isAuthor(getSave())?'（作者價）':'（阿韋折扣）',isAuthor(getSave())?' (Author price)':' (A-Wei discount)'):''),beginDelivery,{primary:true,disabled:!b.tickets&&getSave().coins<price});button(L('搖搖盒子','Shake box'),shakeBox);button(L('查看展示架','Display shelf'),toCollection);
@@ -545,9 +597,9 @@ function sync(){
   button(fullSet()?L('🎬 齊套小劇場','🎬 Complete-set diorama'):L('🔒 集齊8款解鎖場景','🔒 Collect 8 for diorama'),toTableau,{disabled:!fullSet(),primary:fullSet()});
   break;
  case 'tableau':
-  title=(chosenSeries==='series2'?L('零食變裝研究所','Snack costume lab'):L('厭世職場小劇場','Workplace diorama'))+' · '+L('齊套獎勵','Set reward');
+  title=L(meta().scene,meta().sceneEn)+' · '+L('齊套獎勵','Set reward');
   desc=L('集齊八款常規後解鎖專屬靜態展示場景。','Collect eight regular figures to unlock the static diorama.');
-  label=(second?'SERIES 02':'SERIES 01')+' · COMPLETE SET DIORAMA';button(L('回展示架','Back to shelf'),toCollection,{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});break;
+  label='SERIES '+meta().number+' · COMPLETE SET DIORAMA';button(L('回展示架','Back to shelf'),toCollection,{primary:true});button(L('放大','Zoom +'),()=>{zoom=clamp(zoom*1.18,.58,2.2)});button(L('縮小','Zoom −'),()=>{zoom=clamp(zoom/1.18,.58,2.2)});break;
  case 'inspect':{
   const f=def(reveal.id);title=name(f)+' · ×'+b.owned[f.id];desc=tag(f)+'｜'+L('拖曳旋轉公仔','Drag to rotate figure');label='COLLECTION · FIGURE DETAIL';button(L('返回工位','Back to workstation'),toOffice,{primary:true});break;
  }
@@ -569,8 +621,9 @@ function loop(now){
   if(now>=nextOfficeClock){nextOfficeClock=now+30000;updateOfficeLight()}
   if(phase==='explore'){if(officeExplorer?.update(now))officeDirty=true;}else{
   const target=collectionOnly?new T.Vector3(0,1.0,0):officeFocus?new T.Vector3(-6.4,1.1,.1):new T.Vector3(0,1.1,-.15);
-  const r=(collectionOnly?4.15:officeFocus?3.15:19)*Math.max(1,1/cam.aspect*.76)/zoom;
-  const angle=collectionOnly?0:orbit;cam.position.set(target.x+Math.sin(angle)*r,target.y+(collectionOnly?0:officeFocus?1.2:8.0)/zoom,target.z+Math.cos(angle)*r);cam.lookAt(target);
+  const street=phase==='tableau'&&chosenSeries==='series3';
+  const r=(collectionOnly?4.15:officeFocus?3.15:street?10.8:19)*Math.max(1,1/cam.aspect*.76)/zoom;
+  const angle=collectionOnly?0:orbit;cam.position.set(target.x+Math.sin(angle)*r,target.y+(collectionOnly?0:officeFocus?1.2:street?4.2:8.0)/zoom,target.z+Math.cos(angle)*r);cam.lookAt(target);
   // Diorama display figures are static.
   }
  }else{

@@ -104,7 +104,7 @@ export const SHOP_CONSUMABLES = [
   { id: 'cs_pack',     icon: '🛠', name: '原廠 CS 支援 ×1', cost: 150, desc: '直接補充跨局 CS 支援庫存 +1，危急時秒解 3 個警報。' },
   { id: 'coffee',      icon: '☕', name: '超商特大杯冰美式', cost: 80,  desc: '【下局生效】所有小遊戲限時 +1.0 秒（限帶 1 杯）。', singleUse: true },
   { id: 'guaiguai',    icon: '🟩', name: '機台綠色乖乖',     cost: 100, desc: '【下局生效】整局妥善率消耗降低 15%（限放 1 包）。', singleUse: true },
-  { id: 'charm',       icon: '🧿', name: '班頭護身符',       cost: 120, desc: '【下局生效】值班輪盤必避開負面事件（地震／手臭／長官）。', singleUse: true },
+  { id: 'charm',       icon: '🧿', name: '班頭護身符',       cost: 120, desc: '【下局生效】值班獎籤必避開負面事件（地震／手臭／長官）。', singleUse: true },
   { id: 'star_ticket', icon: '⭐', name: '角色升星訓練券',   cost: 600, desc: '立即幫「目前出勤中的夥伴」升 +1★（上限 5★，免抽重複）。' }
 ];
 

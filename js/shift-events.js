@@ -1,4 +1,5 @@
 import {GAME_RULES} from './config.js';
+import {getSave} from './storage.js';
 export const SHIFT_EVENTS=[
  {id:'normal',name:'普通值班日',rate:48,icon:'🟢',desc:'一般難度',coinMult:1,scoreMult:1},
  {id:'quake',name:'地震了！救機台喔！',rate:15,icon:'🫨',desc:'開場 3 Alarm｜加班費：幣×1.4、分×1.15',coinMult:1.4,scoreMult:1.15,negative:true},
@@ -18,14 +19,96 @@ export function rollShift(r=Math.random(),safeMode=false){
 }
 function element(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function overlay(title){const root=element('div','modal-backdrop shift-overlay'),panel=element('section','shift-panel');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.append(element('h2','',title));root.append(panel);document.body.append(root);return {root,panel}}
+// Only the reveal UI changed: the caller has already persisted the event.
+// Keep the export name for older callers; no outcome randomness lives here.
+const TICKET_COLORS={
+ normal:['#2a9a79','#e0f7e9','01'],
+ quake:['#c46b12','#fff0da','02'],
+ smelly:['#9460b0','#f4e8ff','03'],
+ boss:['#c73f51','#ffe3e7','04'],
+ early:['#277eaf','#e0f3ff','05'],
+ happy:['#a87713','#fff3bd','★']
+};
 export function showWheel(event,done,{locked=false,afterHappy=false}={}){
- const {root,panel}=overlay('值班命運輪盤');const wheel=element('div','shift-wheel'),pointer=element('div','shift-pointer','▼');
- let angle=0;const colors=['#76bca0','#f0bd64','#ba86b9','#ec8585','#8bc5e1','#ffdf75'];const stops=[];
- SHIFT_EVENTS.forEach((e,i)=>{const end=angle+e.rate*3.6;stops.push(`${colors[i]} ${angle}deg ${end}deg`);const l=element('span','wheel-label',e.icon);l.style.setProperty('--angle',`${(angle+end)/2}deg`);wheel.append(l);angle=end});wheel.style.background=`conic-gradient(${stops.join(',')})`;
- const wrap=element('div','wheel-wrap');wrap.append(pointer,wheel);panel.append(wrap);const status=element('div','shift-status',locked?'本班命運已鎖定，完成值班後可再轉':'命運轉動中…');panel.append(status);const legend=element('div','shift-legend');SHIFT_EVENTS.forEach(e=>legend.append(element('span','',`${e.icon} ${e.name} ${e.rate}%`)));panel.append(legend);
- const button=element('button','shift-btn','開始值班');button.disabled=true;panel.append(button);let finished=false;const i=SHIFT_EVENTS.indexOf(event),mid=SHIFT_EVENTS.slice(0,i).reduce((s,e)=>s+e.rate*3.6,0)+event.rate*1.8;requestAnimationFrame(()=>requestAnimationFrame(()=>wheel.style.transform=`rotate(${1800-mid}deg)`));
- setTimeout(()=>{status.textContent=`${event.icon} ${event.name}｜${event.desc}`+(locked?' · 本班已鎖定':'')+(afterHappy?'（幸福日獎勵已領取，完成值班後再轉）':'');button.textContent=event.id==='happy'?'領取獎勵':'開始值班';button.disabled=false;if(event.id==='happy')panel.classList.add('shift-happy')},2500);
- button.onclick=()=>{if(finished)return;finished=true;root.remove();done()};
+ const {root,panel}=overlay('值班獎籤');
+ panel.classList.add('shift-ticket-panel');
+ const heading=panel.querySelector('h2');heading.id='shift-ticket-heading';panel.setAttribute('aria-labelledby',heading.id);
+ const low=Boolean(getSave().powerSaving)||matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(low)panel.classList.add('ticket-low-motion');
+ const subtitle=element('p','shift-ticket-sub',locked?'本班獎籤已鎖定，完成值班才能換一張。':'一人一籤，今天是福是禍？');panel.append(subtitle);
+ const stage=element('div','shift-ticket-stage');stage.dataset.phase='idle';panel.append(stage);
+ const box=element('button','shift-draw-box');box.type='button';box.setAttribute('aria-label','從獎籤箱抽一張');
+ const lid=element('span','shift-box-lid');const slot=element('span','shift-box-slot');lid.append(slot);
+ const face=element('span','shift-box-face');face.append(element('span','shift-box-brand','值班獎籤'));
+ const icon=element('img','shift-box-art');icon.src=new URL('../assets/ui-icons/ticket.webp',import.meta.url);icon.alt='';icon.draggable=false;face.append(icon,element('span','shift-box-label','一人一籤'));
+ box.append(lid,face);stage.append(box);
+ const card=element('div','shift-prize-ticket');card.hidden=true;stage.append(card);
+ const ink=element('div','shift-prize-ink');ink.setAttribute('aria-hidden','true');card.append(ink);
+ const [color,tint,number]=TICKET_COLORS[event.id]||TICKET_COLORS.normal;
+ ink.style.setProperty('--ticket-color',color);ink.style.setProperty('--ticket-tint',tint);
+ ink.append(element('small','shift-ticket-serial','值班獎籤 · '+number));
+ const prizeIcon=element('span','shift-prize-icon',event.icon);ink.append(prizeIcon,element('strong','shift-prize-name',event.name));
+ ink.append(element('p','shift-prize-desc',event.desc));
+ const peel=element('button','shift-ticket-peel');peel.type='button';peel.disabled=true;peel.setAttribute('aria-label','向右撕開獎籤封紙');
+ peel.append(element('span','shift-paper-pattern'),element('span','shift-paper-tab','撕 ⟶'),element('span','shift-paper-mark','保密封條'),element('span','shift-paper-caption','向右慢慢撕開'));
+ card.append(peel);
+ const meter=element('progress','shift-tear-meter');meter.max=100;meter.value=0;meter.hidden=true;meter.setAttribute('aria-label','撕紙進度');panel.append(meter);
+ const status=element('p','shift-ticket-status','點一下獎籤箱，抽出今天的獎籤。');status.setAttribute('role','status');status.setAttribute('aria-live','polite');panel.append(status);
+ const action=element('button','shift-btn shift-ticket-action','抽一張獎籤');action.type='button';panel.append(action);
+ const odds=element('details','shift-ticket-odds');odds.append(element('summary','','原始機率（不變）'));
+ const list=element('div','shift-ticket-legend');SHIFT_EVENTS.forEach(e=>{
+  const row=element('div','shift-ticket-odds-row');row.style.setProperty('--ticket-color',TICKET_COLORS[e.id][0]);
+  row.append(element('i','shift-ticket-dot'),element('span','',e.icon+' '+e.name),element('b','',e.rate+'%'));list.append(row);
+ });odds.append(list);panel.append(odds);
+ let phase='idle',progress=0,finished=false,timer=0,pointer=null,moved=false,suppressUntil=0;
+ const setPhase=p=>{phase=p;stage.dataset.phase=p};
+ function updateProgress(p){progress=Math.max(progress,Math.min(1,Math.max(0,p)));card.style.setProperty('--tear',progress*100+'%');meter.value=Math.round(progress*100)}
+ function reveal(){
+  if(phase!=='tearing')return;clearTimeout(timer);updateProgress(1);setPhase('revealed');
+  peel.hidden=true;peel.disabled=true;ink.removeAttribute('aria-hidden');meter.hidden=true;
+  status.textContent=(locked?'本班已鎖定。':'開籤完成。')+(afterHappy?' 幸福日獎勵已領取，完成值班才能再抽。':'');
+  action.textContent=event.id==='happy'?'領取獎勵':'開始值班';action.disabled=false;action.focus({preventScroll:true});
+  if(event.id==='happy')panel.classList.add('shift-ticket-happy');
+ }
+ function autoTear(){
+  if(phase!=='tear')return;setPhase('tearing');peel.disabled=true;action.disabled=true;status.textContent='正在撕開封紙…';
+  const duration=low?180:Math.max(230,Math.round((1-progress)*1250));
+  peel.style.transition='clip-path '+duration+'ms linear';updateProgress(1);
+  timer=setTimeout(reveal,duration+40);
+ }
+ function draw(){
+  if(phase!=='idle')return;setPhase('drawing');box.disabled=true;action.disabled=true;card.hidden=false;status.textContent='獎籤抽出來了…';
+  timer=setTimeout(()=>{
+   if(phase!=='drawing')return;setPhase('tear');meter.hidden=false;peel.disabled=false;
+   action.textContent='慢慢撕開封紙';action.disabled=false;status.textContent='拖著封條向右撕，或按下方按鈕。';peel.focus({preventScroll:true});
+  },low?80:570);
+ }
+ function proceed(){
+  if(phase!=='revealed'||finished)return;finished=true;clearTimeout(timer);root.remove();done?.();
+ }
+ box.onclick=draw;
+ action.onclick=()=>{if(phase==='idle')draw();else if(phase==='tear')autoTear();else if(phase==='revealed')proceed()};
+ peel.onclick=e=>{if(e.detail===0||performance.now()>suppressUntil)autoTear()};
+ peel.addEventListener('pointerdown',e=>{
+  if(phase!=='tear'||!e.isPrimary)return;
+  pointer={id:e.pointerId,x:e.clientX,p:progress,width:card.getBoundingClientRect().width};moved=false;
+  try{peel.setPointerCapture(e.pointerId)}catch{}
+ });
+ peel.addEventListener('pointermove',e=>{
+  if(!pointer||e.pointerId!==pointer.id||phase!=='tear')return;
+  if(Math.abs(e.clientX-pointer.x)<5&&!moved)return;
+  moved=true;e.preventDefault();updateProgress(pointer.p+(e.clientX-pointer.x)/Math.max(1,pointer.width*.85));
+  if(progress>=.96){pointer=null;suppressUntil=performance.now()+450;autoTear()}
+ });
+ function finishDrag(e){if(!pointer||e.pointerId!==pointer.id)return;pointer=null;if(moved){suppressUntil=performance.now()+450;if(progress>=.9)autoTear()}}
+ peel.addEventListener('pointerup',finishDrag);peel.addEventListener('pointercancel',finishDrag);peel.addEventListener('lostpointercapture',finishDrag);
+ panel.addEventListener('keydown',e=>{
+  if(e.key!=='Tab')return;
+  const buttons=[...panel.querySelectorAll('button:not([disabled]),summary')].filter(x=>!x.closest('[hidden]')&&x.getClientRects().length);
+  if(!buttons.length)return;const first=buttons[0],last=buttons.at(-1);
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ });
+ action.focus({preventScroll:true});
 }
 export function showHappy(done){const {root,panel}=overlay('🌈 賀喜！今天不用值班啦！');panel.classList.add('shift-happy');panel.append(element('div','happy-coins',`🪙 +${HAPPY_COINS}`),element('p','','十連抽扭蛋幣'),element('p','','今天最大的貢獻，就是沒有進 FAB。'));const b=element('button','shift-btn','返回主畫面');panel.append(b);b.onclick=()=>{root.remove();done?.()}}
 export function recordDiary(s,run,result){if(!Array.isArray(s.shiftDiary))s.shiftDiary=[];s.shiftDiary.unshift({date:new Date().toISOString(),char:run.charDef?.name||'',eventId:run.eventId||'normal',mode:run.mode,solved:run.solved||0,failed:run.failed||0,usedItems:run.usedItems||0,...result});s.shiftDiary=s.shiftDiary.slice(0,50)}

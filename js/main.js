@@ -472,7 +472,7 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
   if(!saved&&eventId==='early'){for(const item of HELPER_ITEMS)if(item.id!=='cs_support')run.items[item.id]+=1;run.freeCS=1;run.items.cs_support+=1;}
   if(!saved&&eventId==='happy'){
     const lucky=run;run=null;const save=getSave();save.shift=null;
-    if(!claimHappyFortune(save)){abortRunToHome();showToast('這班幸福日已領取，請完成值班再轉輪盤。');return}
+    if(!claimHappyFortune(save)){abortRunToHome();showToast('這班幸福日已領取，請完成值班再抽獎籤。');return}
     save.coins+=HAPPY_COINS;recordDiary(save,lucky,{finalScore:0,elapsedSec:0,grade:'★',earnedCoins:HAPPY_COINS,cleared:true});
     save.stats.plays++;persistSave();abortRunToHome();showHappy(()=>{refreshHomeUI();notifyAchievements(checkProgressAchievements())});return;
   }
@@ -932,7 +932,7 @@ function handleMinigameResult(alarmId, res) {
     if (run.skill.immuneLongDown) {
       showSkillCutIn(run.charDef.id);
       run.avl = Math.max(5, run.avl - 10);
-      showToast('😴 這是卡比獸? 免疫 LONG DOWN！對啊對啊～', 2200);
+      showToast('😴 愛睏同事 免疫 LONG DOWN！對啊對啊～', 2200);
       updateHudUI();
       return;
     }
@@ -978,7 +978,7 @@ function handleRebootClick() {
     if (run.skill.immuneLongDown) {
       showSkillCutIn(run.charDef.id);
       run.rebootTimes = [];
-      showToast('😴 對啊對啊，這是卡比獸? 免疫 LONG DOWN！', 2200);
+      showToast('😴 對啊對啊，愛睏同事 免疫 LONG DOWN！', 2200);
       return;
     }
     run.avl = 0;
@@ -2226,7 +2226,7 @@ function bindUIEvents() {
     const code=saveArea.value;setSaveBusy(true);
     try {
       await importSaveCode(code);
-      for(const [pool,id] of [['series1','blindbox_work_set'],['series2','blindbox_snack_set']]){
+      for(const [pool,id] of [['series1','blindbox_work_set'],['series2','blindbox_snack_set'],['series3','blindbox_store_set']]){
         if(completeSet(getSave().blindbox.owned,pool))triggerAchievement(id);
       }
       wardrobe.refreshSceneCharacter();
@@ -2312,9 +2312,10 @@ function bootstrap() {
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
   bindUIEvents();setupShift();setupTraining();
-  initBlindbox({onChange:refreshHomeUI,onLuckyDesk:()=>triggerAchievement('office_small_joy'),onSmash:()=>triggerAchievement('office_stress'),onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
+  initBlindbox({onChange:refreshHomeUI,onLuckyDesk:()=>triggerAchievement('office_small_joy'),onSmash:()=>triggerAchievement('office_stress'),onSet:series=>triggerAchievement(({series1:'blindbox_work_set',series2:'blindbox_snack_set',series3:'blindbox_store_set'})[series])});
   if(completeSet(getSave().blindbox.owned,'series1'))triggerAchievement('blindbox_work_set');
   if(completeSet(getSave().blindbox.owned,'series2'))triggerAchievement('blindbox_snack_set');
+  if(completeSet(getSave().blindbox.owned,'series3'))triggerAchievement('blindbox_store_set');
   refreshHomeUI();
   setupWelcomeGate();
   startIdleMonitor();

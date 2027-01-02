@@ -14,10 +14,22 @@ export const MEETING_LAYOUT={
 };
 export function createMeetingRoom(T,scene,own,h,save){
  const {block,cyl,sphere,mesh,mat}=h,room=new T.Group();room.name='meeting-room';scene.add(room);
- const wall=mat(0xc9cfce,0,.91),carpet=mat(0x909ca2,0,.95),wood=mat(0x987d5f,0,.63),steel=mat(0x9ba8ad,.80,.33),frame=mat(0x566b77,.25,.50),cloth=mat(0x526e78,0,.84),white=mat(0xf5f4e9,0,.82),dark=mat(0x394955,0,.64),green=mat(0x56815b,0,.80),leaf=mat(0x7e9d74,0,.72);
+ const wall=mat(0xc9cfce,0,.91),carpet=mat(0x465867,0,.96),wood=mat(0x987d5f,0,.63),steel=mat(0x9ba8ad,.80,.33),frame=mat(0x566b77,.25,.50),cloth=mat(0x526e78,0,.84),white=mat(0xf5f4e9,0,.82),dark=mat(0x394955,0,.64),green=mat(0x56815b,0,.80),leaf=mat(0x7e9d74,0,.72);
  const add=(x,y,z,w,ht,d,m,n='')=>{const o=block(room,x,y,z,w,ht,d,m);o.name=n;o.receiveShadow=true;return o};
  // Four enclosed walls, commercial-office white lighting, same PBR textures as the office.
- add(0,.035,0,8.55,.10,7.55,carpet,'Refinement carpet');
+ // Conference-room carpet: one scene-owned 256px woven tile, subtly alternating yarn.
+ const tile=document.createElement('canvas');tile.width=tile.height=256;const tg=tile.getContext('2d');
+ let ts=1729;const tr=()=>((ts=(1664525*ts+1013904223)>>>0)/4294967296);
+ tg.fillStyle='#c8ccd1';tg.fillRect(0,0,256,256);
+ for(let y=0;y<256;y+=4)for(let x=0;x<256;x+=4){
+  const v=169+Math.floor(tr()*35)+(Math.floor(x/32)%2)*8;
+  tg.fillStyle='rgb('+v+','+(v+3)+','+(v+7)+')';tg.fillRect(x,y,4,3);
+  tg.fillStyle='rgba(236,240,246,.22)';tg.fillRect(x,y,1,3);
+ }
+ const floorTex=new T.CanvasTexture(tile);floorTex.encoding=T.sRGBEncoding;
+ floorTex.wrapS=floorTex.wrapT=T.RepeatWrapping;floorTex.repeat.set(12,11);floorTex.anisotropy=2;own.textures.add(floorTex);
+ carpet.map=carpet.bumpMap=floorTex;carpet.bumpScale=.004;carpet.roughness=.96;carpet.envMapIntensity=.15;
+ add(0,.035,0,8.55,.10,7.55,carpet,'Conference woven floor');
  add(0,1.50,-3.78,8.60,3.0,.10,wall,'Rear wall lower');
  add(0,1.50,3.78,8.60,3.0,.10,wall,'Rear wall lower');
  add(-4.29,1.50,0,.10,3.0,7.60,wall,'Rear wall lower');

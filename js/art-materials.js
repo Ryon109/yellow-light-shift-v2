@@ -40,15 +40,15 @@ export function plushMap(T){
  g.fillStyle='#888';g.fillRect(0,0,256,256);let seed=237;
  const rnd=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
  for(let i=0;i<23000;i++){
-  const x=rnd()*256,y=rnd()*256,angle=(rnd()-.5)*1.9,len=.7+rnd()*2.1;
+  const x=rnd()*256,y=rnd()*256,angle=(rnd()-.5)*1.9,len=.38+rnd()*1.28;
   g.strokeStyle=rnd()<.5?'rgba(250,248,242,.18)':'rgba(38,31,30,.17)';
-  g.lineWidth=.45+rnd()*.65;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(angle)*len,y+Math.cos(angle)*len);g.stroke();
+  g.lineWidth=.34+rnd()*.44;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.sin(angle)*len,y+Math.cos(angle)*len);g.stroke();
  }
  const t=new T.CanvasTexture(c);t.name='Fine Japanese plush nap 256';t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=2;motifs.set('plush',t);return t;
 }
 export function plushSurface(T,color,{fabric=false,lowDetail=false,side}={}){
  const m=lowDetail?surface(T,fabric?'cloth':'plush',{color}):new T.MeshPhysicalMaterial({color,metalness:0,roughness:fabric?.88:.94,envMapIntensity:fabric?.23:.18,sheen:new T.Color(color).lerp(new T.Color(0xffffff),.30).multiplyScalar(fabric?.10:.24)});
- m.userData.artProfile=fabric?'cloth':'plush';m.bumpMap=fabric?detailMap(T,'cloth'):plushMap(T);m.bumpScale=fabric?.008:lowDetail?.006:.012;if(side!==undefined)m.side=side;return m;
+ m.userData.artProfile=fabric?'cloth':'plush';m.bumpMap=fabric?detailMap(T,'cloth'):plushMap(T);m.bumpScale=fabric?.008:lowDetail?.0035:.0065;if(side!==undefined)m.side=side;return m;
 }
 export function detailMap(T,kind='vinyl'){
  if(motifs.has(kind))return motifs.get(kind);
@@ -82,7 +82,7 @@ export function tuneFigure(T,root,{shelf=false,secretGold=false}={}){
   const gold=m.metalness>.25||(secretGold&&/M_(ffc43b|fff2a0|ffbf48|fff6bc|ffd34f|c79526|ffe797|efbe56)/i.test(m.name));const eye=/M_(382433|2b3252|24445c|292b3c|fffafa|fff9e9|aa5557|4b3840|354454|443238)/i.test(m.name);const hard=/M_(344252|bfc7cf|788693|3d87a9|ffbf48|38d6bd|ff625d|273747|8ea4ad)/i.test(m.name);
   applySurface(m,gold?'metal':eye?'gloss':hard?'vinyl':'plush');
   if(gold)m.metalness=Math.max(.70,m.metalness);
-  if(!eye&&!gold&&!hard&&ensureUV(T,o.geometry)){if(!m.bumpMap){m.bumpMap=plushMap(T);m.bumpScale=shelf?.004:.010;m.needsUpdate=true;}}
+  if(!eye&&!gold&&!hard&&ensureUV(T,o.geometry)){if(!m.bumpMap){m.bumpMap=plushMap(T);m.bumpScale=shelf?.0028:.0065;m.needsUpdate=true;}}
  }});
 }
 export function tuneBay(T,room){

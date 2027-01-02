@@ -188,7 +188,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   if(person){
     for(const d of [-1,1]){
       h(fur,d*.429,-.045,.24,.075,.107,.06);
-      for(let j=0;j<3;j++)h(ear,d*(.318+j*.038),.217-j*.065,.357-j*.017,.073,.096,.058,d*.32);
+      if(!casual)for(let j=0;j<3;j++)h(ear,d*(.318+j*.038),.217-j*.065,.357-j*.017,.073,.096,.058,d*.32);
       thread(headGroup,ear,[[d*.12,.098,.52],[d*.18,.132,.502],[d*.257,.119,.462]],.017);
       if(senior){
         ring('#594435',d*.183,-.013,.541,.124,.009);
@@ -199,7 +199,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
       thread(headGroup,'#594435',[[-.06,0,.544],[0,.021,.554],[.06,0,.544]],.01);
       for(let j=0;j<3;j++)thread(headGroup,ear,[[-.153+j*.042,.31,.388],[-.11+j*.046,.36,.345],[-.043+j*.039,.363,.332]],.008)
     }else{
-      for(let i=-3;i<=3;i++)h(ear,i*.089,.282-.006*i*i,.366-i*i*.006,.111,.088,.064,.33);
+      if(!casual)for(let i=-3;i<=3;i++)h(ear,i*.089,.282-.006*i*i,.366-i*i*.006,.111,.088,.064,.33);
       h(ear,.38,-.006,.412,.044,.102,.051);
       thread(headGroup,ink,[[.399,0,.442],[.38,-.14,.495],[.22,-.188,.523]],.014);
       h(ink,.211,-.185,.534,.053,.029,.028)
@@ -232,43 +232,65 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
     body(fur,0,-.215,-.38,.14,.12,.3);
     for(let i=0;i<3;i++)body(ear,0,.1-i*.14,-.31-i*.059,.073,.109,.085);
   }else if(human){
-    for(let i=-2;i<=2;i++)h(ear,i*.117,.274-Math.abs(i)*.021,.366-Math.abs(i)*.026,.106,.093,.075,.37);
+    // Generic sleepy coworker: rounded human ears and a side-swept fringe,
+    // no pointed animal ears or recognizable character-color silhouette.
+    for(const d of [-1,1]){
+      h(fur,d*.443,-.035,.205,.080,.105,.062);
+      h('#d49478',d*.466,-.035,.248,.029,.056,.018);
+    }
+    if(!casual)for(let i=0;i<5;i++){
+      const x=-.25+i*.102, y=.264+.025*Math.sin(i*.85);
+      h(ear,x,y,.360-.024*Math.abs(i-2),.128,.085,.091,-.28);
+    }
   }
   if(casual&&(person||human)){
     // Continuous molded hairstyle: lay a custom scalp surface over the original head,
     // lower at the nape, shorter over the forehead so the eyes/face remain exposed.
-    const hairColor=ear, N=lowDetail?20:32, rows=lowDetail?8:12;
-    const vertices=[],indices=[],uvs=[];
+    const hairColor=ear,N=lowDetail?20:32,rows=lowDetail?8:12;
+    const vertices=[],indices=[],uvs=[],origin=[0,.010,-.037];
+    const shells=[[0,0,-.037,.54,.486,.454],[0,-.022,.137,.501,.424,.330],[0,-.025,.185,.48,.404,.344]];
+    // Ray about the head center: follow the OUTER union of all three skin shells
+    // including the protruding forehead, instead of overlaying a mismatched dome.
+    function hairPoint(theta,phi,offset=.010){
+      const dir=[Math.sin(theta)*Math.cos(phi),Math.cos(theta),Math.sin(theta)*Math.sin(phi)];let r=0;
+      for(const e of shells){
+        let A=0,B=0,C=-1;
+        for(let k=0;k<3;k++){const q=(origin[k]-e[k])/e[k+3],d=dir[k]/e[k+3];A+=d*d;B+=2*q*d;C+=q*q}
+        const D=B*B-4*A*C;if(D>=0)r=Math.max(r,(-B+Math.sqrt(D))/(2*A));
+      }
+      const bump=.0045*Math.sin(phi*8+theta*3)*Math.sin(theta);
+      return new T.Vector3(...dir.map((d,k)=>origin[k]+d*(r+offset+bump)));
+    }
+    function hairLimit(phi){
+      const front=Math.max(0,Math.sin(phi)),back=Math.max(0,-Math.sin(phi));
+      const sweep=front*(senior?.035:big?.060:.095)*Math.sin(phi*3+.5);
+      const side=Math.pow(Math.abs(Math.cos(phi)),8)*.11;
+      return 1.39-.35*front+.36*back+side+sweep;
+    }
     for(let j=0;j<=rows;j++)for(let i=0;i<=N;i++){
-      const phi=2*Math.PI*i/N,front=Math.max(0,Math.sin(phi)),back=Math.max(0,-Math.sin(phi));
-      const limit=1.34-.29*front+.40*back,theta=.001+(limit-.001)*j/rows;
-      const wave=1+.032*Math.sin(phi*8+theta*3);
-      vertices.push(.55*Math.sin(theta)*Math.cos(phi)*wave,.023+.51*Math.cos(theta)*wave,-.035+.464*Math.sin(theta)*Math.sin(phi)*wave);
-      uvs.push(i/N,j/rows);
+      const phi=2*Math.PI*i/N,t=j/rows,theta=.001+(hairLimit(phi)-.001)*t;
+      const p=hairPoint(theta,phi,.016-.012*Math.pow(t,5));vertices.push(p.x,p.y,p.z);uvs.push(i/N,t);
       if(j<rows&&i<N){const a=j*(N+1)+i,b=a+N+1;indices.push(a,a+1,b,a+1,b+1,b)}
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));geo.setIndex(indices);geo.computeVertexNormals();
-    const scalpMat=plushSurface(T,new T.Color(hairColor).multiplyScalar(.63),{lowDetail,side:T.DoubleSide});
+    const scalpMat=plushSurface(T,new T.Color(hairColor),{lowDetail,side:T.DoubleSide});
     const scalp=new T.Mesh(geo,scalpMat);scalp.name='casual-human-full-hairstyle';headGroup.add(scalp);
-    // Molded shallow hair grooves sweep from crown to nape; avoid a helmet-like flat sphere.
-    const grooveColor='#'+new T.Color(hairColor).multiplyScalar(.42).getHexString();
+    // Fine short-nap direction grooves molded against the same surface.
+    const grooveColor='#'+new T.Color(hairColor).multiplyScalar(.81).getHexString();
     const hairVertices=[],hairNormals=[];
-    for(let i=0;i<7;i++){
-      const phi=Math.PI+.14+i*.45,limit=1.34+.40*Math.max(0,-Math.sin(phi));
-      const points=[];
-      for(let j=0;j<6;j++){const t=.30+(limit-.37)*j/5,p=phi+.13*Math.sin(t);points.push(new T.Vector3(.555*Math.sin(t)*Math.cos(p),.024+.516*Math.cos(t),-.035+.469*Math.sin(t)*Math.sin(p)))}
-      const indexed=new T.TubeGeometry(new T.CatmullRomCurve3(points),lowDetail?8:16,.006,lowDetail?4:6,false),piece=indexed.toNonIndexed();
+    for(let i=0;i<12;i++){
+      const front=i>=7,phi=front?.24+(i-7)*.53:Math.PI+.14+i*.45,lim=hairLimit(phi);const points=[];
+      for(let j=0;j<6;j++){
+        const t=.24+(lim-.31)*j/5,p=phi+(front?.20:.13)*Math.sin(t),edge=hairLimit(p);
+        points.push(hairPoint(t,p,.016-.012*Math.pow(Math.min(1,t/edge),5)+.0008));
+      }
+      const indexed=new T.TubeGeometry(new T.CatmullRomCurve3(points),lowDetail?8:16,.0030,lowDetail?4:6,false),piece=indexed.toNonIndexed();
       hairVertices.push(...piece.attributes.position.array);hairNormals.push(...piece.attributes.normal.array);piece.dispose();indexed.dispose();
     }
     const grooves=new T.BufferGeometry();grooves.setAttribute('position',new T.Float32BufferAttribute(hairVertices,3));grooves.setAttribute('normal',new T.Float32BufferAttribute(hairNormals,3));grooves.computeBoundingSphere();
     const grooveMesh=new T.Mesh(grooves,basicMat(T,grooveColor));grooveMesh.name='casual-human-hair-grooves';headGroup.add(grooveMesh);
-    // Sideburns attach to the same head joint. The existing original fringe is retained.
-    for(const d of [-1,1]){
-      const lock=ball(headGroup,hairColor,d*.46,.10,.04,.072,.172,.106,-d*.08);
-      lock.name='casual-human-sideburn';
-    }
     if(senior){
-      const part=thread(headGroup,'#918180',[[-.18,.44,.08],[-.13,.48,-.04],[-.09,.45,-.20]],.010);if(part)part.name='casual-senior-hair-part';
+      const points=[.36,.54,.73].map(t=>{const p=hairPoint(t,Math.PI*.64,.017);return [p.x,p.y,p.z]});const part=thread(headGroup,'#918180',points,.004);if(part)part.name='casual-senior-hair-part';
     }
   }
   for(const side of [-1,1]){

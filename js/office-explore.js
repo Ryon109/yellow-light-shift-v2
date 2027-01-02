@@ -336,31 +336,62 @@ export class OfficeExplorer{
       c.seatMotion={t:0,from:[c.x,c.z],to:c.seat.approach,sitting:false};c.seated=false;dirty=true;
     }continue
    }
-   if(now>=c.wait&&!c.path.length){c.goingSeat=!!c.seat&&c.i>0&&c.i%3===0;const goal=c.goingSeat?c.seat.approach:c.waypoints[c.i%c.waypoints.length];c.i++;c.path=this.nav.route([c.x,c.z],goal,c.radius);c.step=0;if(!c.path.length)c.wait=now+2500}
-   let moving=false;
-   // Player always has right of way. Nearby walkers pause or sidestep;
-   // the player is never physically trapped by a moving coworker.
+   // Hysteretic yielding: commit to at most one retreat for an encounter.
+   // If blocked, stand still instead of recalculating left/right every frame.
    const pd=Math.hypot(c.x-this.x,c.z-this.z);
-   if(pd<.75&&!this.menuOpen){
-    const ax=c.x-this.x,az=c.z-this.z,n=Math.max(.01,pd),ux=ax/n,uz=az/n,step=dt*.85;
-    for(const [dx,dz] of [[ux,uz],[-uz,ux],[uz,-ux]]){
-     const [nx,nz]=this.nav.slide(c.x,c.z,dx*step,dz*step,c.radius,(x,z)=>this.coworkers.every(o=>o===c||Math.hypot(x-o.x,z-o.z)>=c.radius+o.radius-.05));
-     if(Math.hypot(nx-this.x,nz-this.z)>pd+.0001){c.x=nx;c.z=nz;c.npc.rotation.y=Math.atan2(dx,dz);c.walk+=dt*8;moving=true;break;}
+   const clearOthers=(x,z)=>this.coworkers.every(o=>o===c||Math.hypot(x-o.x,z-o.z)>=c.radius+o.radius-.035);
+   const turnToward=(dx,dz)=>{const desired=Math.atan2(dx,dz),diff=Math.atan2(Math.sin(desired-c.npc.rotation.y),Math.cos(desired-c.npc.rotation.y));c.npc.rotation.y+=clamp(diff,-dt*5,dt*5)};
+   if(!c.yielding&&pd<.78&&!this.menuOpen){
+    c.yielding={target:null,clearSince:null};
+    c.path=[];c.step=0;c.goingSeat=false;c.blocked=0;c.interactUntil=0;
+    const base=pd>.015?Math.atan2(c.x-this.x,c.z-this.z):c.npc.rotation.y+Math.PI;
+    // Deterministic, one-time search for a free side/retreat tile.
+    let best=null,dist=-Infinity;
+    for(const angle of [0,Math.PI/4,-Math.PI/4,Math.PI/2,-Math.PI/2])for(const length of [.62,.42,.24]){
+      const dx=Math.sin(base+angle)*length,dz=Math.cos(base+angle)*length,x=c.x+dx,z=c.z+dz;
+      if(!this.nav.segment([c.x,c.z],[x,z],c.radius)||!clearOthers(x,z))continue;
+      const improvement=Math.hypot(x-this.x,z-this.z)-pd;
+      if(improvement>.12&&improvement>dist){dist=improvement;best=[x,z]}
     }
-    c.wait=Math.max(c.wait,now+350);c.blocked=0;
-   }else if(c.path.length){
-    const target=c.path[c.step],dx=target[0]-c.x,dz=target[1]-c.z,d=Math.hypot(dx,dz);
-    if(d<.035){if(++c.step>=c.path.length){c.path=[];c.wait=now+4000+(c.i%3)*1700;c.interactUntil=now+2200;c.interaction=c.i%3;
-      if(c.goingSeat&&Math.hypot(c.x-c.seat.approach[0],c.z-c.seat.approach[1])<.28){c.seatMotion={t:0,from:[c.x,c.z],to:[c.seat.x,c.seat.z],sitting:true};c.goingSeat=false;c.interactUntil=0;}}}
-    else{
-     const amount=Math.min(d,dt*.78);
-     const [nx,nz]=this.nav.slide(c.x,c.z,dx/d*amount,dz/d*amount,c.radius,(x,z)=>Math.hypot(x-this.x,z-this.z)>=c.radius+this.radius-.025&&this.coworkers.every(o=>o===c||Math.hypot(x-o.x,z-o.z)>=c.radius+o.radius-.035));
-     moving=Math.hypot(nx-c.x,nz-c.z)>.001;if(moving){c.x=nx;c.z=nz;c.npc.rotation.y=Math.atan2(dx,dz);c.walk+=dt*8;c.blocked=0}else{c.blocked=(c.blocked||0)+dt;if(c.blocked>2){c.path=[];c.wait=now+2000;c.blocked=0}}
+    c.yielding.target=best;dirty=true;
+   }
+   let moving=false;
+   if(c.yielding){
+    const y=c.yielding;
+    if(pd>.98){if(y.clearSince===null)y.clearSince=now;}
+    else y.clearSince=null;
+    if(y.clearSince!==null&&now-y.clearSince>=420){c.yielding=null;c.wait=now+350;c.path=[];}
+    else if(y.target&&pd<1.18&&!this.menuOpen){
+      const dx=y.target[0]-c.x,dz=y.target[1]-c.z,d=Math.hypot(dx,dz);
+      // The player may move into a retreat path. Stop; never flip targets in this encounter.
+      if(d<.045||Math.hypot(y.target[0]-this.x,y.target[1]-this.z)<pd-.015)y.target=null;
+      else{const amount=Math.min(d,dt*.64);
+        const [nx,nz]=this.nav.slide(c.x,c.z,dx/d*amount,dz/d*amount,c.radius,(x,z)=>clearOthers(x,z)&&Math.hypot(x-this.x,z-this.z)>=pd-.001);
+        const vx=nx-c.x,vz=nz-c.z;moving=Math.hypot(vx,vz)>.0005;
+        if(moving){turnToward(vx,vz);c.x=nx;c.z=nz;c.walk+=dt*6.5;}else if(dt>0)y.target=null;
+      }
+    }
+   }else{
+    if(now>=c.wait&&!c.path.length){c.goingSeat=!!c.seat&&c.i>0&&c.i%3===0;const goal=c.goingSeat?c.seat.approach:c.waypoints[c.i%c.waypoints.length];c.i++;c.path=this.nav.route([c.x,c.z],goal,c.radius);c.step=0;if(!c.path.length)c.wait=now+2500}
+    if(c.path.length){
+      const target=c.path[c.step],dx=target[0]-c.x,dz=target[1]-c.z,d=Math.hypot(dx,dz);
+      if(d<.035){if(++c.step>=c.path.length){c.path=[];c.wait=now+4000+(c.i%3)*1700;c.interactUntil=now+2200;c.interaction=c.i%3;
+        if(c.goingSeat&&Math.hypot(c.x-c.seat.approach[0],c.z-c.seat.approach[1])<.28){c.seatMotion={t:0,from:[c.x,c.z],to:[c.seat.x,c.seat.z],sitting:true};c.goingSeat=false;c.interactUntil=0;}}}
+      else{
+        const amount=Math.min(d,dt*.78);
+        const [nx,nz]=this.nav.slide(c.x,c.z,dx/d*amount,dz/d*amount,c.radius,(x,z)=>Math.hypot(x-this.x,z-this.z)>=c.radius+this.radius-.025&&clearOthers(x,z));
+        const vx=nx-c.x,vz=nz-c.z;moving=Math.hypot(vx,vz)>.001;
+        if(moving){turnToward(vx,vz);c.x=nx;c.z=nz;c.walk+=dt*8;c.blocked=0}
+        else{c.blocked=(c.blocked||0)+dt;if(c.blocked>2){c.path=[];c.wait=now+2000;c.blocked=0}}
+      }
     }
    }
-   const a=moving?Math.sin(c.walk)*.35:0;
-   if(refs){const acting=!moving&&now<(c.interactUntil||0);refs.leftLeg.rotation.x=a;refs.rightLeg.rotation.x=-a;refs.leftArm.rotation.x=-a*.62;refs.rightArm.rotation.x=acting?-.85+Math.sin(now*.006)*.18:a*.62;refs.head.rotation.y=acting?Math.sin(now*.003)*.18:0;dirty ||= acting||c.wasActing!==acting;c.wasActing=acting}
-   c.npc.position.set(c.x,c.floor+(moving?.013*Math.abs(Math.sin(c.walk)):0),c.z);
+   // Ease the gait into idle when a coworker stops; no leg/bobbing snap.
+   c.walkBlend=(c.walkBlend||0)+((moving?1:0)-(c.walkBlend||0))*(1-Math.exp(-dt*11));
+   if(c.walkBlend<.005)c.walkBlend=0;
+   const a=Math.sin(c.walk)*.35*c.walkBlend;
+   if(refs){const acting=!c.yielding&&!moving&&now<(c.interactUntil||0);refs.leftLeg.rotation.x=a;refs.rightLeg.rotation.x=-a;refs.leftArm.rotation.x=-a*.62;refs.rightArm.rotation.x=acting?-.85+Math.sin(now*.006)*.18:a*.62;refs.head.rotation.y=acting?Math.sin(now*.003)*.18:0;dirty ||= acting||c.wasActing!==acting;c.wasActing=acting}
+   c.npc.position.set(c.x,c.floor+.013*Math.abs(Math.sin(c.walk))*c.walkBlend,c.z);dirty ||= c.walkBlend>0;
    if(c.shadow){c.shadow.position.x=c.x;c.shadow.position.z=c.z;}
    dirty ||= moving||c.wasMoving!==moving;c.wasMoving=moving;
   }
