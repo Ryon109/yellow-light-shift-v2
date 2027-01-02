@@ -1,9 +1,10 @@
+import {surface,lightArt} from './art-materials.js';
 import {buildCharacter3D} from './chars.js';
 import {CHARACTERS} from './config.js';
 const T=window.THREE;
 const ink=0x303244, yellow=0xffbf31, red=0xff503d;
 function mesh(g,geo,color,x,y,z){
- const o=new T.Mesh(geo,new T.MeshLambertMaterial({color}));
+ const o=new T.Mesh(geo,surface(T,'vinyl',{color}));
  o.position.set(x,y,z);g.add(o);return o
 }
 function box(g,c,x,y,z,w,h,d){return mesh(g,new T.BoxGeometry(w,h,d),c,x,y,z)}
@@ -108,11 +109,11 @@ function item(scene,id,x,y,z){
 let renderer;
 export function shoot(view,look,id,target){
  if(!view?.photoMachine||!T)return false;
- if(!renderer){renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(960,800,false)}
+ if(!renderer){renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(960,800,false);renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.9}
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(34,1.2,.05,30);
  cam.position.set(0,1.53,4.18);cam.lookAt(0,1.05,0);
  const dark=['light','longdown','emo_boom'].includes(id);
- scene.background=new T.Color(dark?0x363547:0xffd077);
+ scene.background=new T.Color(dark?0x363547:0xffd077);lightArt(T,scene);
  scene.add(new T.HemisphereLight(0xfff5e1,0xffdaad,.67));
  const sun=new T.DirectionalLight(0xfff2d3,.72);sun.position.set(-4,6,5);scene.add(sun);
  const rim=new T.DirectionalLight(0xffd169,.36);rim.position.set(4,2,-3);scene.add(rim);

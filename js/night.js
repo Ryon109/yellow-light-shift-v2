@@ -1,3 +1,4 @@
+import {surface as pbrSurface} from './art-materials.js';
 import {fixtures} from './air.js';
 import {relic} from './booth.js';
 import {getSave} from './storage.js';
@@ -53,7 +54,7 @@ export function installNight(v,T,room){
   for(let j=0;j<6;j++)fill('#715938',56,920+j*9,400,4);
  });
  const win=surface(T,1024,512,corridor);
- const frame=new T.MeshBasicMaterial({color:0x433727});
+ const frame=pbrSurface(T,'painted',{color:0x433727});
  for(const [n,x,z,r] of [[7,0,4.99,Math.PI],[7,0,-4.99,0],[5,6.96,0,-Math.PI/2],[5,-6.91,0,Math.PI/2]]){
   const c=Math.cos(r),s=Math.sin(r);
   for(let i=0;i<n;i++){const a=2*i-n+1;panel(wall,2.012,4.8,x+a*c,2.4,z-a*s,r)}
@@ -73,7 +74,7 @@ export function installNight(v,T,room){
  const floorShadow=surface(T,64,64,g=>{const m=g.createRadialGradient(32,32,5,32,32,32);m.addColorStop(0,'#361f08aa');m.addColorStop(1,'#361f0800');g.fillStyle=m;g.fillRect(0,0,64,64)});
  floorShadow.transparent=true;floorShadow.depthWrite=false;
  // Merge the coloured ribs, catches and handles into one draw call per case.
- const unit=new T.BoxGeometry().toNonIndexed(),mat=new T.MeshLambertMaterial({vertexColors:true});
+ const unit=new T.BoxGeometry().toNonIndexed(),mat=pbrSurface(T,'painted',{vertexColors:true});
  function model(type){
   const pos=[],rgb=[];
   function block(x,y,z,w,h,d,col){

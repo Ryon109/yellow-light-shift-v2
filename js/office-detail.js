@@ -57,7 +57,7 @@ export function refineOfficeMaterials(T,room,own,helpers,{explore=false}={}){
   }
   g.setAttribute('uv',new T.BufferAttribute(uv,2));
   for(let i=0;i<materials.length;i++)if(mapped[i]){
-   materials[i].map=maps[mapped[i][0]];materials[i].roughness=mapped[i][0]==='wood'?.76:.95;
+   materials[i].map=maps[mapped[i][0]];materials[i].bumpMap=maps[mapped[i][0]];materials[i].bumpScale=mapped[i][0]==='wood'?.012:.009;materials[i].metalness=0;materials[i].roughness=mapped[i][0]==='wood'?.61:.93;materials[i].envMapIntensity=.26;
    materials[i].needsUpdate=true;
   }
  });

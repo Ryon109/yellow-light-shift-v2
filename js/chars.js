@@ -1,3 +1,4 @@
+import {surface,detailMap} from './art-materials.js';
 import {NEW_HEADS} from './new-character-heads.js';
 /* =====================================================================
    黃光值班大作戰 v2.0.0 — 8 位立體五官 3D 角色、23 款配件與 360° 換裝轉盤
@@ -26,7 +27,7 @@ function makePixelTex(THREE, w, h, drawFn) {
 }
 
 function mat(THREE, color, extra = {}) {
-  return new THREE.MeshLambertMaterial({ color, ...extra });
+  return surface(THREE,'vinyl',{color,...extra});
 }
 
 function basicMat(THREE, color, extra = {}) {
@@ -72,28 +73,21 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
   function cloth(color){
     if(palette.has(color))return palette.get(color);
     if(author&&(color===suit||color===trim||color===fur||color===ear||/^#(?:e2b45f|c49752|f0cc83|e6b760)$/i.test(color))){
-      const gold=new T.MeshStandardMaterial({color,roughness:.25,metalness:.39,emissive:new T.Color(color).multiplyScalar(.12)});palette.set(color,gold);return gold;
+      const gold=new T.MeshStandardMaterial({color,roughness:.23,metalness:.78,envMapIntensity:.85,emissive:new T.Color(color).multiplyScalar(.12)});palette.set(color,gold);return gold;
     }
     if(suitDef.honor&&!casual&&(color===suit||color===trim)){
-      const gold=new T.MeshStandardMaterial({color,roughness:.23,metalness:.48,emissive:new T.Color(color).multiplyScalar(.14)});palette.set(color,gold);return gold;
+      const gold=new T.MeshStandardMaterial({color,roughness:.21,metalness:.82,envMapIntensity:.85,emissive:new T.Color(color).multiplyScalar(.14)});palette.set(color,gold);return gold;
     }
-    const m=new T.MeshBasicMaterial({color,map:nap(T)});
-    m.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 pileN;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n pileN=normalize(normalMatrix*normal);');
-      shader.fragmentShader='varying vec3 pileN;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
-        vec3 n=normalize(pileN);
-        float shade=dot(n,normalize(vec3(-.38,.65,.66)));
-        float rim=pow(1.-abs(n.z),3.);
-        float grain=texture2D(map,vUv).r;
-        diffuseColor.rgb*=mix(vec3(.62,.59,.66),vec3(1.12,1.08,1.),.5+shade*.5)*(.83+.29*grain);
-        diffuseColor.rgb+=rim*.125+max(0.,shade-.87)*.19;
-      `);
-    };
+    const fabric=color===suit||color===trim;
+    const m=surface(T,fabric?'cloth':'vinyl',{color});
+    if(!lowDetail){m.bumpMap=detailMap(T,fabric?'cloth':'vinyl');m.bumpScale=fabric?.018:.009;}
+    // Mild self-fill preserves readable faces under the deliberately amber fab lighting.
+    m.emissive.set(color).multiplyScalar(.045);
     palette.set(color,m);return m;
   }
   const ballGeo=new T.SphereGeometry(1,lowDetail?14:24,lowDetail?10:16),little=new T.SphereGeometry(1,lowDetail?8:12,lowDetail?6:10);
   function ball(parent,col,x,y,z,a,b,c,angle=0,gloss=false){
-    const o=new T.Mesh(a>.19||b>.19?ballGeo:little,gloss?basicMat(T,col):cloth(col));
+    const o=new T.Mesh(a>.19||b>.19?ballGeo:little,gloss?surface(T,'gloss',{color:col}):cloth(col));
     o.position.set(x,y,z);o.scale.set(a,b,c);o.rotation.z=angle;parent.add(o);return o;
   }
   function thread(parent,color,pts,r=.009){
@@ -151,7 +145,7 @@ export function buildCharacter3D({ charId, suitId, equippedAccs = {}, casual = f
       for(let i=0,j=0;i<pos.length;i+=3,j+=2){uv[j]=(pos[i]+.85)/1.7;uv[j+1]=(pos[i+1]+.46)/1.25;}
       g.setAttribute('position',new T.BufferAttribute(pos,3));
       g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setIndex(c.faces);g.computeVertexNormals();g.computeBoundingSphere();
-      const color='#'+c.color;const mesh=new T.Mesh(g,c.kind==='gloss'?basicMat(T,color):cloth(color));mesh.position.z=.009;headGroup.add(mesh);
+      const color='#'+c.color;const mesh=new T.Mesh(g,c.kind==='gloss'?surface(T,'gloss',{color}):cloth(color));mesh.position.z=.009;headGroup.add(mesh);
     }
     if(type==='calico_custom'||type==='bluecat_custom'){
       thread(torsoGroup,fur,[[.02,-.14,-.3],[.44,-.18,-.36],[.53,.16,-.39],[.42,.31,-.32]],.075);

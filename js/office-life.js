@@ -1,3 +1,4 @@
+import {tuneOfficeMaterial} from './art-materials.js';
 import {officeWallZ,officePropZ,officeBoxBounds,expandOfficeGeometry} from './office-layout.js';
 import {refineOfficeMaterials} from './office-detail.js';
 // v0.75 four-desk layout, lighting & window details. Uses only existing models and canvas materials.
@@ -121,7 +122,7 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
  const sky=[],city=[],windows=[];
  room.traverse(o=>{if(!o.isMesh)return;const names=[];for(let n=o;n&&n!==room;n=n.parent)names.push(normal(n.name));const name=names.join(' ');
   const original=Array.isArray(o.material)?o.material:[o.material];const materials=original.map(m=>{const v=m.clone();own.materials.add(v);return v});o.material=Array.isArray(o.material)?materials:materials[0];o.castShadow=true;o.receiveShadow=true;
-  for(const m of materials){if(!m.color)continue;
+  for(const m of materials){if(!m.color)continue;tuneOfficeMaterial(m,name);
    if(name.includes('skybaked')){sky.push(m);o.castShadow=false}
    else if(name.includes('facadewindows')){windows.push(m);o.castShadow=false}
    else if(name.includes('officedistrictexterior')){city.push([m,m.color.clone()]);o.castShadow=false}

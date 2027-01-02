@@ -1,7 +1,8 @@
+import {surface} from './art-materials.js';
 // Separate changing booth and dream-only fixtures.
 function tools(T,parent){
  function box(x,y,z,w,h,d,color){
-  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color}));
+  const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),surface(T,'painted',{color}));
   mesh.position.set(x,y,z);parent.add(mesh);return mesh
  }
  function sign(title,x,y,z,w,h,color='#234153',fg='#fff'){
@@ -28,7 +29,7 @@ export function shower(v,T){
   box(s*1.13,1.3,2.63,.032,2.5,.03,0xbdffec);
   for(const y of [.39,.89,1.39,1.89,2.39]){
    for(const [r,z,color] of [[.127,2.63,0x4b626e],[.106,2.66,0xbfcfd7],[.069,2.69,0x293f49]]){
-    const jet=new T.Mesh(new T.CylinderGeometry(r,r,.039,16),new T.MeshBasicMaterial({color}));
+    const jet=new T.Mesh(new T.CylinderGeometry(r,r,.039,16),surface(T,'painted',{color}));
     jet.rotation.x=Math.PI/2;jet.position.set(s*1.304,y,z);g.add(jet)
    }
   }

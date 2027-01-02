@@ -1,3 +1,4 @@
+import {surface,lightArt} from './art-materials.js';
 import {sceneFade} from './scene-transition.js';
 import {renderPixelRatio,allowRender,sparkBudget} from './performance-settings.js';
 import {loadBay, markers} from './bay.js';
@@ -114,6 +115,9 @@ export class CleanroomScene {
       this.renderer.setClearColor(0x231908, 1);
 
       this.scene = new THREE.Scene();
+      lightArt(THREE,this.scene,'fab');
+      this.renderer.outputEncoding=THREE.LinearEncoding;
+      this.renderer.toneMapping=THREE.NoToneMapping;this.renderer.toneMappingExposure=1;
       this.scene.fog = new THREE.FogExp2(0x281c08, 0.042);
 
       this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 60);
@@ -169,9 +173,10 @@ export class CleanroomScene {
     this.ambientLight = new THREE.AmbientLight(0xffd275, 0.72);
     this.scene.add(this.ambientLight);
 
-    this.mainDirLight = new THREE.DirectionalLight(0xffca4b, 0.9);
+    this.mainDirLight = new THREE.DirectionalLight(0xffbc31, 0.9);
     this.mainDirLight.position.set(4, 9, 6);
     this.scene.add(this.mainDirLight);
+    this.artRim=new THREE.DirectionalLight(0xffe9b9,.20);this.artRim.position.set(-4,4,-5);this.scene.add(this.artRim);
 
     this.fillLight = new THREE.PointLight(0xffb703, 0.75, 18);
     this.fillLight.position.set(0, 4.2, 1.5);
@@ -203,13 +208,13 @@ export class CleanroomScene {
 
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(16, 14),
-      new THREE.MeshLambertMaterial({ map: floorTex })
+      surface(THREE,'floor',{ map: floorTex })
     );
     floor.rotation.x = -Math.PI / 2;
     this.scene.add(floor);
 
     // 後牆與側牆
-    const wallMat = new THREE.MeshLambertMaterial({ color: 0x3b2d12 });
+    const wallMat = surface(THREE,'painted',{ color: 0x3b2d12 });
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 0.3), wallMat);
     backWall.position.set(0, 3.1, -4.6);
     this.scene.add(backWall);
@@ -234,11 +239,11 @@ export class CleanroomScene {
     const emoGroup = new THREE.Group();
     const emoBox = new THREE.Mesh(
       new THREE.BoxGeometry(0.45, 0.55, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      surface(THREE,'painted',{ color: 0xfacc15 })
     );
     const emoBtn = new THREE.Mesh(
       new THREE.CylinderGeometry(0.14, 0.14, 0.14, 10),
-      new THREE.MeshLambertMaterial({ color: 0xef4444 })
+      surface(THREE,'painted',{ color: 0xef4444 })
     );
     emoBtn.rotation.x = Math.PI / 2;
     emoBtn.position.z = 0.12;
@@ -262,9 +267,9 @@ export class CleanroomScene {
     this.machineGroup = new THREE.Group();
     this.machineGroup.position.set(0, 0, -2.5);
 
-    const chassisMat = new THREE.MeshLambertMaterial({ color: 0xd6d3c9 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x33302b });
-    const trimMat = new THREE.MeshLambertMaterial({ color: 0xca8a04 });
+    const chassisMat = surface(THREE,'painted',{ color: 0xd6d3c9 });
+    const darkMat = surface(THREE,'painted',{ color: 0x33302b });
+    const trimMat = surface(THREE,'painted',{ color: 0xca8a04 });
 
     // 主外框（左柱、右柱、底座、頂蓋形成正面剖面窗口）
     const base = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.7, 2.2), darkMat);
@@ -281,13 +286,13 @@ export class CleanroomScene {
     // 剖面內部結構：曝光鏡筒 + 晶圓載台 + 黃橘雷射光柱
     const lensCol = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.58, 1.35, 10),
-      new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+      surface(THREE,'metal',{ color: 0x94a3b8 })
     );
     lensCol.position.set(0, 2.55, 0.05);
 
     this.waferStage = new THREE.Mesh(
       new THREE.CylinderGeometry(0.65, 0.72, 0.22, 12),
-      new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+      surface(THREE,'painted',{ color: 0x38bdf8 })
     );
     this.waferStage.position.set(0, 1.05, 0.15);
 
@@ -364,7 +369,7 @@ export class CleanroomScene {
     const trackGroup = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(1.7, 2.2, 1.3),
-      new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+      surface(THREE,'painted',{ color: 0xcbd5e1 })
     );
     body.position.y = 1.1;
 
@@ -394,7 +399,7 @@ export class CleanroomScene {
 
   _buildProps(THREE) {
     // 1. 無塵桌與可坐的無塵椅（左側）
-    const deskMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+    const deskMat = surface(THREE,'metal',{ color: 0x94a3b8 });
     const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.85), deskMat);
     deskTop.position.set(-4.6, 0.85, 0.2);
     const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.85, 0.75), deskMat);
@@ -402,13 +407,13 @@ export class CleanroomScene {
     const leg2 = leg1.clone();
     leg2.position.x = -3.9;
     // 桌上電腦螢幕
-    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.08), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.42, 0.08), surface(THREE,'painted',{ color: 0x1e293b }));
     mon.position.set(-4.6, 1.15, 0.05);
     this.scene.add(deskTop, leg1, leg2, mon);
 
     // 無塵椅
     const chairGroup = new THREE.Group();
-    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.09, 8), new THREE.MeshLambertMaterial({ color: 0x1d4ed8 }));
+    const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.09, 8), surface(THREE,'painted',{ color: 0x1d4ed8 }));
     seat.position.y = 0.52;
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 6), deskMat);
     stem.position.y = 0.25;
@@ -429,18 +434,18 @@ export class CleanroomScene {
     // 2. 鐵櫃與工具箱（左後方）
     const cabinet = new THREE.Mesh(
       new THREE.BoxGeometry(1.1, 2.3, 0.75),
-      new THREE.MeshLambertMaterial({ color: 0x64748b })
+      surface(THREE,'painted',{ color: 0x64748b })
     );
     cabinet.position.set(-4.9, 1.15, -2.6);
     const toolbox = new THREE.Mesh(
       new THREE.BoxGeometry(0.6, 0.35, 0.35),
-      new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+      surface(THREE,'painted',{ color: 0xdc2626 })
     );
     toolbox.position.set(-3.7, 0.18, -2.3);
     this.scene.add(cabinet, toolbox);
 
     // 3. 紅龍圍成的暫存區（右側偏前）
-    const postMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const postMat = surface(THREE,'painted',{ color: 0xe2e8f0 });
     const beltMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
     const postCoords = [[2.8, 1.2], [4.5, 1.2], [4.5, 2.6], [2.8, 2.6]];
     postCoords.forEach(([px, pz]) => {
@@ -493,7 +498,7 @@ export class CleanroomScene {
     });
 
     // 5. 地上物料箱（夢境可踢翻掉出漢堡）
-    const boxMat = new THREE.MeshLambertMaterial({ color: 0xb45309 });
+    const boxMat = surface(THREE,'painted',{ color: 0xb45309 });
     [
       { id: 'box_1', x: -2.9, z: 1.85 },
       { id: 'box_2', x:  3.6, z: 1.9 }
@@ -522,7 +527,7 @@ export class CleanroomScene {
     const g = new THREE.Group();
     const box = new THREE.Mesh(
       new THREE.BoxGeometry(0.5, 0.46, 0.46),
-      new THREE.MeshLambertMaterial({ color: bodyColor })
+      surface(THREE,'painted',{ color: bodyColor })
     );
     const win = new THREE.Mesh(
       new THREE.PlaneGeometry(0.32, 0.3),
@@ -531,7 +536,7 @@ export class CleanroomScene {
     win.position.z = 0.235;
     const handle = new THREE.Mesh(
       new THREE.BoxGeometry(0.24, 0.06, 0.08),
-      new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+      surface(THREE,'painted',{ color: 0xfacc15 })
     );
     handle.position.y = 0.26;
     g.add(box, win, handle);
@@ -540,7 +545,7 @@ export class CleanroomScene {
 
   _buildOHT(THREE) {
     // 上方 OHT 天車軌道
-    const railMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+    const railMat = surface(THREE,'metal',{ color: 0x475569 });
     const railL = new THREE.Mesh(new THREE.BoxGeometry(15, 0.14, 0.14), railMat);
     railL.position.set(0, 4.95, -1.05);
     const railR = railL.clone();
@@ -553,7 +558,7 @@ export class CleanroomScene {
 
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.42, 0.72),
-      new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+      surface(THREE,'painted',{ color: 0xf8fafc })
     );
     const stripe = new THREE.Mesh(
       new THREE.BoxGeometry(1.17, 0.1, 0.74),
@@ -576,7 +581,7 @@ export class CleanroomScene {
     this.ohtGripper = new THREE.Group();
     const gripBar = new THREE.Mesh(
       new THREE.BoxGeometry(0.56, 0.08, 0.42),
-      new THREE.MeshLambertMaterial({ color: 0x334155 })
+      surface(THREE,'painted',{ color: 0x334155 })
     );
     this.ohtPayload = this._makeFoupMesh(THREE, 0xe2e8f0, 0x22d3ee);
     this.ohtPayload.scale.set(0.85, 0.85, 0.85);
@@ -592,7 +597,7 @@ export class CleanroomScene {
     // 煙霧物件池（重用 48 顆低面數球體，避免反覆 GC）
     const smokeGeo = new THREE.IcosahedronGeometry(0.24, 0);
     for (let i = 0; i < 48; i++) {
-      const mat = new THREE.MeshLambertMaterial({ color: 0xff4d4f, transparent: true, opacity: 0.75 });
+      const mat = surface(THREE,'painted',{ color: 0xff4d4f, transparent: true, opacity: 0.75 });
       const mesh = new THREE.Mesh(smokeGeo, mat);
       mesh.visible = false;
       this.scene.add(mesh);
@@ -649,6 +654,14 @@ export class CleanroomScene {
       else {this.caught=this.gateOpening=false;this.first=false;if(this.charGroup)this.charGroup.visible=true;}
     }
     if(this.syncBay)this.syncBay();
+    if(!this.use2D&&this.scene){
+      const shower=mode==='wardrobe';
+      lightArt(window.THREE,this.scene,shower?'studio':'fab');
+      this.ambientLight.color.setHex(shower?0xe7f1ff:0xffd275);
+      this.mainDirLight.color.setHex(shower?0xfff4e3:0xffbc31);
+      this.fillLight.color.setHex(shower?0xceeaff:0xffb703);
+      this.renderer.outputEncoding=shower?window.THREE.sRGBEncoding:window.THREE.LinearEncoding;this.renderer.toneMapping=shower?window.THREE.ACESFilmicToneMapping:window.THREE.NoToneMapping;this.renderer.toneMappingExposure=shower?.76:1;
+    }
     if (mode !== 'home') { this.toss.dragging = false; this.toss.active = false; this.toss.y = 0; this.toss.rx = 0; this.toss.rz = 0; }
     if (mode === 'home') {
       this.charPos = { x: 0, z: 1.35, yaw: 0 };
@@ -684,14 +697,19 @@ export class CleanroomScene {
     this.powerDip = Boolean(flag);
     if (this.use2D || !this.ambientLight) return;
     if (this.powerDip) {
+      // Keep the same shader programme during power dips; only adjust light uniform values.
+      this._artDipMats ||= new Map();this.scene.traverse(o=>{if(!o.isMesh)return;for(const m of [].concat(o.material||[]))if(m.isMeshStandardMaterial&&!this._artDipMats.has(m)){this._artDipMats.set(m,m.envMapIntensity);m.envMapIntensity*=.13}});
+      this.artRim.intensity=0;
       this.ambientLight.intensity = 0.08;
       this.mainDirLight.intensity = 0.12;
       this.fillLight.intensity = 0.08;
       if (this.emoLight) this.emoLight.intensity = 1.4;
     } else {
-      this.ambientLight.intensity = this.inBay ? 0.33 : 0.72;
-      this.mainDirLight.intensity = this.inBay ? 0.54 : 0.9;
-      this.fillLight.intensity = this.inBay ? 0.26 : 0.75;
+      if(this._artDipMats){for(const [m,intensity] of this._artDipMats)m.envMapIntensity=intensity;this._artDipMats.clear();}
+      this.artRim.intensity=.20;
+      this.ambientLight.intensity = this.inBay ? 0.23 : 0.72;
+      this.mainDirLight.intensity = this.inBay ? 0.70 : 0.9;
+      this.fillLight.intensity = this.inBay ? 0.20 : 0.75;
       if (this.emoLight && !this.emoFlash) this.emoLight.intensity = 0;
     }
   }
@@ -732,7 +750,7 @@ export class CleanroomScene {
     const THREE = window.THREE;
     const dent = new THREE.Mesh(
       new THREE.DodecahedronGeometry(0.24, 0),
-      new THREE.MeshLambertMaterial({ color: 0x334155 })
+      surface(THREE,'painted',{ color: 0x334155 })
     );
     dent.scale.set(1.2, 0.8, 0.35);
     dent.position.set((Math.random() - 0.5) * 3.6, 1.0 + Math.random() * 1.8, 1.05);

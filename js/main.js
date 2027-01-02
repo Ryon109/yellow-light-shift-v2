@@ -1905,7 +1905,7 @@ function updateTicketCard(){
   card.append(text,status);return card;
 }
 function markChangelogSeen(){
-  const s=getSave();s.seenChangelogVersion=APP_VERSION;s.seenOfficeLifePatch=true;s.seenOfficeDetailPatch=true;s.seenTraineePatch=true;persistSave();
+  const s=getSave();s.seenChangelogVersion=APP_VERSION;s.seenOfficeLifePatch=true;s.seenOfficeDetailPatch=true;s.seenTraineePatch=true;s.seenArtPbrPatch=true;persistSave();
 }
 let updateOnContinue=null,updateOnHistoryClose=null;
 function openUpdateReminder(proceed=null){
@@ -2367,7 +2367,7 @@ function startLoading(){
   if(ended)return;ended=true;if(fallback)fallback.hidden=true;
   bar.value=100;if(percent)percent.textContent='100%';message.textContent=ok?'模型與場景已就緒':'已啟動備援場景';
   // Keep 100% readable briefly; otherwise the loader waits for the real model.
-  setTimeout(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();const s=getSave();if(s.seenChangelogVersion!==APP_VERSION||s.claimedV075UpdateTicket!==true||s.seenOfficeLifePatch!==true||s.seenOfficeDetailPatch!==true||s.seenTraineePatch!==true)openUpdateReminder(()=>maybeFirstFabGuide());else maybeFirstFabGuide();});}),200)
+  setTimeout(()=>requestAnimationFrame(()=>{el.hidden=true;introRunning=true;$('screen-home').classList.add('hidden');playShiftIntro(scene,getSave(),()=>{introRunning=false;$('screen-home').classList.remove('hidden');resetHomeIdle();refreshHomeUI();const s=getSave();if(s.seenChangelogVersion!==APP_VERSION||s.claimedV075UpdateTicket!==true||s.seenOfficeLifePatch!==true||s.seenOfficeDetailPatch!==true||s.seenTraineePatch!==true||s.seenArtPbrPatch!==true)openUpdateReminder(()=>maybeFirstFabGuide());else maybeFirstFabGuide();});}),200)
  }
  if(fallback)fallback.onclick=()=>finish(false);
  function check(){

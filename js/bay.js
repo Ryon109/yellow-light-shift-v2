@@ -1,3 +1,4 @@
+import {tuneBay} from './art-materials.js';
 import {shower} from './air.js';
 import {installNight} from './night.js';
 // Left and right machine signals alternate as alarms arrive.
@@ -19,6 +20,7 @@ export function loadBay(view,T) {
     const machines=['01','02'].map(id=>find('MACHINE_'+id));
     const towers=['01','02'].map(id=>['RED','GREEN','AMBER'].map(c=>find('ALARM_'+id+'_'+c)));
     if(![...machines,...towers.flat()].every(Boolean)){view.studioFailed=true;view.studioNotify?.();return;}
+    tuneBay(T,room);
     view.photoMachine=machines[0].clone();
     view.studioNotify?.();
     const pieces=machines.flatMap(m=>m.children);
@@ -50,9 +52,9 @@ export function loadBay(view,T) {
       if(view.exploded||view.inBay===enabled)return;
       view.inBay=room.visible=enabled;
       view.classic.forEach(o=>o.visible=false);
-      view.ambientLight.intensity=enabled ? .33:.72;
-      view.mainDirLight.intensity=enabled ? .54:.9;
-      view.fillLight.intensity=enabled ? .26:.75;
+      view.ambientLight.intensity=enabled ? .23:.72;
+      view.mainDirLight.intensity=enabled ? .70:.9;
+      view.fillLight.intensity=enabled ? .20:.75;
       view.machineParts=enabled?pieces:oldParts;
       view.scene.fog=enabled?fog:originalFog;
       view.canvas.dataset.room=enabled?'bay':'air-shower';

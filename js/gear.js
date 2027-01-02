@@ -1,3 +1,4 @@
+import {surface} from './art-materials.js';
 import {NORMAL_GEAR} from './normal-gear-data.js';
 import {NEWYEAR_GEAR} from './newyear-gear-data.js';
 export function buildAccessoryMesh(T,id){
@@ -7,7 +8,7 @@ export function buildAccessoryMesh(T,id){
   for(const part of newYear.chunks){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(part.verts,3));g.setIndex(part.faces);g.computeVertexNormals();g.computeBoundingSphere();
    const color='#'+part.color;
-   const material=part.kind==='emit'?new T.MeshBasicMaterial({color}):new T.MeshStandardMaterial({color,roughness:part.kind==='metal'?.35:part.kind==='gloss'?.46:.76,metalness:part.kind==='metal'?.28:0,emissive:new T.Color(color).multiplyScalar(.055)});
+   const material=part.kind==='emit'?new T.MeshBasicMaterial({color}):surface(T,part.kind==='metal'?'metal':part.kind==='gloss'?'gloss':'cloth',{color,emissive:new T.Color(color).multiplyScalar(.055)});
    group.add(new T.Mesh(g,material));
   }
   // A few decorative star motes, only on statement pieces.
@@ -23,7 +24,7 @@ export function buildAccessoryMesh(T,id){
  }
  const g=new T.Group(),gold=0xffbf48,navy=0x2b3252,ice=0xc5ecff,ruby=0xff625d,teal=0x38d6bd,white=0xfff8e0,pink=0xff9dcd,blue=0x597ddf;
  const put=(geo,c,x,y,z,lit=false)=>{
-  const m=lit?new T.MeshBasicMaterial({color:c}):new T.MeshLambertMaterial({color:c,emissive:new T.Color(c).multiplyScalar(.26)});
+  const m=lit?new T.MeshBasicMaterial({color:c}):surface(T,'vinyl',{color:c,emissive:new T.Color(c).multiplyScalar(.08)});
   const o=new T.Mesh(geo,m);o.position.set(x,y,z);g.add(o);return o
  };
  function pad(c,x,y,z,w,h,d){
@@ -129,7 +130,7 @@ export function buildAccessoryMesh(T,id){
   if(key==='clean_note')pad(ruby,.161,0,.066,.022,.385,.028)
  }
  }
- if(key==='gold_honor')g.traverse(o=>{if(o.isMesh){const c=o.material.color.clone();o.material.dispose();o.material=new T.MeshStandardMaterial({color:c,metalness:.55,roughness:.19,emissive:c.clone().multiplyScalar(.22)})}});
+ if(key==='gold_honor')g.traverse(o=>{if(o.isMesh){const c=o.material.color.clone();o.material.dispose();o.material=new T.MeshStandardMaterial({color:c,metalness:.82,roughness:.19,envMapIntensity:.85,emissive:c.clone().multiplyScalar(.22)})}});
  if(['halo','wings','orbit','gold_honor'].includes(key)){
   const fx=new T.Group();fx.userData.cosmeticFX=true;g.add(fx);
   for(let j=0;j<10;j++){const a=j*Math.PI/5,r=key==='wings'?1.04:key==='halo'?.406:key==='gold_honor'?.15:.331;

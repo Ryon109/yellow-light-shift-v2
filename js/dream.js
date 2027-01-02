@@ -1,3 +1,4 @@
+import {surface} from './art-materials.js';
 import {tr} from './i18n.js';
 import {solid} from './night.js';
 /* =====================================================================
@@ -408,10 +409,10 @@ export class DreamController {
 
     if (THREE && this.scene && !this.scene.use2D && this.scene.scene) {
       const g = new THREE.Group();
-      const bunM = new THREE.MeshLambertMaterial({ color: 0xe6a145 });
-      const meatM = new THREE.MeshLambertMaterial({ color: 0x6b2f13 });
-      const lettuceM = new THREE.MeshLambertMaterial({ color: 0x22c55e });
-      const cheeseM = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+      const bunM = surface(THREE,'food',{ color: 0xe6a145 });
+      const meatM = surface(THREE,'food',{ color: 0x6b2f13 });
+      const lettuceM = surface(THREE,'food',{ color: 0x22c55e });
+      const cheeseM = surface(THREE,'food',{ color: 0xfacc15 });
 
       const bot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 0.08, 10), bunM);
       const meat = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.07, 10), meatM);
