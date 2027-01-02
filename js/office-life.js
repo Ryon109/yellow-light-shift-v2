@@ -92,9 +92,11 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
  for(const x of [-6.95,-5.22,-4.25])block(room,x,1.73,-2.73,.10,1.63,.13,frame);
  // A physical sill outside the glazing supports two small planters.
  const sill=mat(0x788993,.05,.88);block(room,-3.0,.91,-3.02,7.95,.10,.46,sill).name='Window sill';
+ const pickablePlants=[];
  function potted(x,z,y){const terra=mat(0xa18062,0,.89),soil=mat(0x473c31,0,1),leaf=[mat(0x3e7754,0,.7),mat(0x71975f,0,.7),mat(0x527f65,0,.7)];
-  const isWindow=z<-2.8;cyl(room,x,y+.105,z,.142,.10,.21,terra).name=isWindow?'Window plant pot':'Plant pot';cyl(room,x,y+.205,z,.126,.126,.024,soil).name=isWindow?'Window plant soil':'Plant soil';
-  for(let i=0;i<7;i++){const a=i*2.399;const o=sphere(room,x+Math.cos(a)*.10,y+.33+(i%3)*.035,z+Math.sin(a)*.10,.074,.135,.049,leaf[i%3]);o.rotation.z=Math.sin(a)*.64;o.rotation.x=Math.cos(a)*.48;if(isWindow)o.name='Window plant leaf';}
+  const isWindow=z<-2.8,parts=[];const pot=cyl(room,x,y+.105,z,.142,.10,.21,terra);pot.name=isWindow?'Window plant pot':'Plant pot';parts.push(pot);const earth=cyl(room,x,y+.205,z,.126,.126,.024,soil);earth.name=isWindow?'Window plant soil':'Plant soil';parts.push(earth);
+  for(let i=0;i<7;i++){const a=i*2.399;const o=sphere(room,x+Math.cos(a)*.10,y+.33+(i%3)*.035,z+Math.sin(a)*.10,.074,.135,.049,leaf[i%3]);o.rotation.z=Math.sin(a)*.64;o.rotation.x=Math.cos(a)*.48;if(isWindow)o.name='Window plant leaf';parts.push(o);}
+  if(!isWindow)pickablePlants.push(parts);
  }
  potted(-5.62,-3.02,.96);potted(.05,-3.02,.96);potted(-6.77,2.34,.085);potted(-4.10,.39,.84);potted(1.80,2.62,1.53);
  if(explore){
@@ -171,7 +173,9 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
  });
  refineOfficeMaterials(T,room,own,helpers,{explore});
  if(explore)expandOfficeGeometry(T,room,own);
+ const plants=[];if(explore){room.updateMatrixWorld(true);for(const parts of pickablePlants){const box=new T.Box3();for(const o of parts)box.expandByObject(o);const group=new T.Group();group.name='Office takeable plant';group.position.copy(room.worldToLocal(box.getCenter(new T.Vector3())));room.add(group);group.updateMatrixWorld(true);for(const o of parts)group.attach(o);plants.push(group)}}
+
  const contactTexture=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),grad=g.createRadialGradient(32,32,3,32,32,32);grad.addColorStop(0,'#222b39b0');grad.addColorStop(.5,'#222b3954');grad.addColorStop(1,'#222b3900');g.fillStyle=grad;g.fillRect(0,0,64,64);const t=new T.CanvasTexture(c);own.textures.add(t);return t})();
  function contact(){const m=new T.MeshBasicMaterial({map:contactTexture,transparent:true,depthWrite:false,opacity:.72});own.materials.add(m);const o=mesh(scene,new T.PlaneGeometry(.86,.65),m,0,.089,0);o.rotation.x=-Math.PI/2;return o}
- return {sky,city,windows,contact};
+ return {sky,city,windows,contact,plants};
 }

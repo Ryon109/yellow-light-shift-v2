@@ -176,6 +176,7 @@ function triggerAchievement(achId) {
     if(def.hidden)showToast('已解鎖拍立得「'+def.name+'」 +'+def.reward+' 幣',2600);
     else notifyAchievements([def]);
   }
+  return def;
 }
 
 function showEasterModal({ badge = 'SPECIAL EVENT', title, bodyHtml, actions = [] }) {
@@ -575,15 +576,16 @@ function tickGame(ts, beforeHide = false) {
     if (run.atuTimer >= run.skill.atuAutoSec) {
       run.atuTimer = 0;
       if (Math.random() < (run.skill.atuSuccessRate || 0.8)) {
+        showSkillCutIn(run.charDef.id,null,{target:document.querySelector('.alarm-chip')||'#hud-score'});
         const picked = run.alarms.shift();
         const chainCompleted = updateIncidentOutcome(picked?.id, true, true);
         scene.setActiveAlarms(run.alarms);
         renderAlarmDock();
-        run.score += 360;showSkillCutIn(run.charDef.id);
+        run.score += 360;
         audio.playSfx('item');
         showToast(chainCompleted ? '連鎖事故結案！ +' + run.incident.bonus + ' 分' : '👴 阿塗憑資深直覺按對了！自動排除 1 個 Alarm +360 分', 1800);
       } else {
-        run.avl = Math.max(2, run.avl - 5);showSkillCutIn(run.charDef.id);
+        showSkillCutIn(run.charDef.id,null,{target:'#avl-val'});run.avl = Math.max(2, run.avl - 5);
         audio.playSfx('fail');
         showToast('👴 阿塗凸槌按錯顆了！妥善率 -5%「是它換位置了啦！」', 1900);
       }
@@ -711,7 +713,7 @@ function tickGame(ts, beforeHide = false) {
     run.ahuangDistTimer += dt;
     if (run.ahuangDistTimer >= run.skill.autoClearDistSec) {
       run.ahuangDistTimer = 0;
-      hideDistraction();showSkillCutIn(run.charDef.id);
+      showSkillCutIn(run.charDef.id,null,{target:'#hud-skill-pill'});hideDistraction();
       audio.playSfx('swipe');
       showToast(`🐶 阿黃技能發動！自動滑掉干擾來電！`);
     }
@@ -764,6 +766,7 @@ function openAlarmMinigame(alarmId) {
     gameId: alarm.gameId, station:1+alarm.anchorIndex%2,
     difficulty: getDifficultyLevel()+(run.eventId==='smelly'?1.5:0),
     skill: { ...run.skill, extraMgSec: (Number(run.skill.extraMgSec) || 0) + (run.shiftSnacks?.coffee ? 1.0 : 0) + (run.buffs?.extraSec || 0) + (run.mode==='trainee'?3:0) }, protect: run.shields > 0, mutation: alarm.mutation,
+    onAutoSkill:name=>showSkillCutIn(run.charDef.id,name,{target:'#mg-stage',force:true}),
     onComplete: (res) => handleMinigameResult(alarm.id, res)
   });
 }
@@ -792,7 +795,7 @@ function handleMinigameResult(alarmId, res) {
   renderAlarmDock();
 
   if (!res.success && run.shields > 0) {
-    run.shields--;showSkillCutIn(run.charDef.id);
+    showSkillCutIn(run.charDef.id,null,{target:'#avl-val'});run.shields--;
     if (!run.skill.keepComboOnShield) { run.combo = 0; run.comboDecay = 0; }
     updateSkill(); updateHudUI(); checkpoint(); audio.playSfx('item');
     showToast(run.shields > 0 ? `🛡 新人光環擋下失誤！（剩餘 ${run.shields} 次）` : '🛡 新人光環擋下失誤！本班已用完。', 2000);
@@ -825,15 +828,15 @@ function handleMinigameResult(alarmId, res) {
     // 回復 AVL（長關卡 +5.5%、一般 +3.5%、Perfect +2%、PM 升級額外回復）
     const upg = getUpgradeEffects(getSave());
     const healAmt = successAVLHeal({isLongGame,isPerfect,mutation:mut,upgradeHeal:upg.extraHealPerClear,skill:run.skill});
+    if(!res.autoPassed&&(run.skill.extraHealPerSuccess||run.skill.comboPauseAvlSec))showSkillCutIn(run.charDef.id,null,{target:'#avl-val'});
     run.avl = Math.min(100, run.avl + healAmt);
-    if(res.autoPassed||run.skill.extraHealPerSuccess||run.skill.comboPauseAvlSec)showSkillCutIn(run.charDef.id);
     if (run.skill.comboPauseAvlSec) {
       run.avlPauseTimer = Math.max(run.avlPauseTimer, run.skill.comboPauseAvlSec);
     }
 
     // 義哥口頭禪被動：每滿 5 連擊延後干擾來電並加分
     if (run.mode!=='trainee' && run.skill.yigeDelaySec && run.combo % 5 === 0) {
-      showSkillCutIn(run.charDef.id);run.nextDistIn += run.skill.yigeDelaySec;
+      showSkillCutIn(run.charDef.id,null,{target:'#hud-score'});run.nextDistIn += run.skill.yigeDelaySec;
       run.score += run.skill.yigeBonusPts || 150;
       showToast(`🌭 義哥「齁」發動！來電延後 ${run.skill.yigeDelaySec} 秒 ＋${run.skill.yigeBonusPts} 分`, 1800);
     }
@@ -1252,7 +1255,7 @@ function useHelperItem(itemId) {
         if(run.combo>0)run.comboDecay = 1.0;
         run.score += 380;
         audio.playSfx('item');
-        if (run.skill.maeHeal){run.avl = Math.min(100, run.avl + run.skill.maeHeal);showSkillCutIn(run.charDef.id)}
+        if (run.skill.maeHeal){showSkillCutIn(run.charDef.id,null,{target:'#avl-val'});run.avl = Math.min(100, run.avl + run.skill.maeHeal)}
         showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`📞 MAE 支援到位！秒消 1 個 Alarm${run.skill.maeHeal ? ` ＋回血 ${run.skill.maeHeal}%` : '（保留 Combo）'}`, 1800);
       } else {
         run.avl = Math.min(100, run.avl + 8);
@@ -1262,7 +1265,7 @@ function useHelperItem(itemId) {
       break;
 
     case 'bonus_heal': {
-      const heal = run.skill.healAmount || 28;if(run.skill.healAmount)showSkillCutIn(run.charDef.id);
+      const heal = run.skill.healAmount || 28;if(run.skill.healAmount)showSkillCutIn(run.charDef.id,null,{target:'#avl-val'});
       run.avl = Math.min(100, run.avl + heal);
       audio.playSfx('success');
       showToast(`💰 分紅入帳精神百倍！AVAILABILITY +${heal}%`, 1800);
@@ -1551,9 +1554,13 @@ function updateIncidentHud(){
 function updateHudUI() {
   if (!run) return;
   updateIncidentHud();
-  $('hud-timer').textContent = run.mode !== 'endless'
+  const clock=$('hud-timer');
+  clock.textContent = run.mode !== 'endless'
     ? formatClock(run.timeLeft)
     : formatClock(run.elapsed);
+  // Countdown's own one-second display window; no timers or new effects loop.
+  const remaining=Math.ceil(run.timeLeft);
+  clock.classList.toggle('hud-time-reminder',run.mode!=='endless'&&(remaining===60||remaining===30));
   const val=Math.floor(run.score).toLocaleString(),score=$('hud-score');
   if(score.textContent!==val){
     score.textContent=val;
@@ -1932,8 +1939,13 @@ function claimV075UpdateTicket(){
   }
   refreshHomeUI();return true;
 }
+const VERSION_COMIC_EN={'70':'Blind Box Delivery','71':'No More Wheel Rerolls','72':'New Coworkers','73':'Golden New Year Set','74':'Office Break','75':'Office Makeover','76':'Meeting Room Showdown','77':'Plush Toys & Office Life'};
 function updateCover(){
-  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/skill-cutin/update-cover.webp?v=076cover1';banner.alt='值班大作戰更新主視覺';banner.onerror=()=>{banner.onerror=null;banner.src='./assets/update-v075.webp?v=075cover1'};return banner;
+  const wrap=document.createElement('div');wrap.className='changelog-thumb-wrap update-cover-frame';
+  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/changelog/v077.webp?v=077comic1';banner.alt='值班大作戰更新主視覺';
+  const english=document.createElement('span');english.className='changelog-thumb-en';english.dataset.noI18n='';english.innerHTML='<small>v0.77</small><b>'+VERSION_COMIC_EN['77']+'</b>';
+  banner.onerror=()=>{banner.onerror=null;banner.src='./assets/skill-cutin/update-cover.webp?v=076cover1';english.remove()};
+  wrap.append(banner,english);return wrap;
 }
 function updateTicketCard(){
   const card=document.createElement('div');card.className='update-ticket-card';
@@ -1972,15 +1984,18 @@ function closeUpdateReminder(history=false){
 }
 function openChangelogModal() {
   const list = $('changelog-list');
+  const coverFor=title=>{const m=String(title).match(/^v0\.(7[0-7])\b/);return m?'<div class="changelog-thumb-wrap"><img class="changelog-thumb" src="./assets/changelog/v0'+m[1]+'.webp?v=077comic1" alt="v0.'+m[1]+' 更新主視覺" loading="lazy" decoding="async"><span class="changelog-thumb-en" data-no-i18n><small>v0.'+m[1]+'</small><b>'+VERSION_COMIC_EN[m[1]]+'</b></span></div>':''};
   list.innerHTML = CHANGELOG_V2.map(sec => `
     <div class="changelog-card">
+      ${coverFor(sec.title)}
       <h3>${sec.title}</h3>
       <ul style="padding-left:18px;margin:4px 0;">
         ${sec.items.map(it => `<li>${it}</li>`).join('')}
       </ul>
     </div>
   `).join('') + `<div class="changelog-card"><h3>夜班奇遇 · v0.62a</h3>A 池角色基礎出率 70%，新增 4／20／50 抽保底。<br>新增 Power Cycle、Hold 住 Issue Lot、圍暫存區、維持好 6S，共 26 關。夢境有三個新彩蛋，換裝移至 Air Shower。A 池改為角色分級機率。<br><br>首頁可進新人認證，全部通過可領證。當班自動暫存，進行中的警報會重新出題。標準模式成功下哨滿 60,000 分為 O。阿程非專長關每星加成調為 4%。</div>`;
-  claimV075UpdateTicket();list.prepend(updateCover(),updateTicketCard());
+  claimV075UpdateTicket();list.prepend(updateTicketCard());
+  list.querySelectorAll('.changelog-thumb').forEach(img=>{img.onerror=()=>img.closest('.changelog-thumb-wrap')?.remove()});
   const authorForm=document.createElement('form');authorForm.className='changelog-secret-form';
   authorForm.innerHTML='<label for="author-egg-code">作者筆記</label><div><input id="author-egg-code" inputmode="numeric" type="password" pattern="[0-9]{6}" maxlength="6" placeholder="筆記編號" autocomplete="off" required/><button type="submit">確認</button></div><p id="author-egg-status" role="status"></p>';
   const status=authorForm.querySelector('#author-egg-status');
@@ -2237,7 +2252,7 @@ function bindUIEvents() {
 }
 
 function bootstrap() {
-  initLanguage();initMarquee();
+  initLanguage();initMarquee();document.addEventListener('fab-languagechange',()=>{if(getSave())refreshHomeUI();});
   initZoomBlockers();
   const save = loadSave();
   audio.init({ muted: save.muted, musicVolume: save.musicVolume, effectsVolume: save.effectsVolume });
@@ -2297,7 +2312,7 @@ function bootstrap() {
   wardrobe.refreshSceneCharacter();
   initDistractionSwipe();
   bindUIEvents();setupShift();setupTraining();
-  initBlindbox({onChange:refreshHomeUI,onLuckyDesk:()=>triggerAchievement('office_small_joy'),onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
+  initBlindbox({onChange:refreshHomeUI,onLuckyDesk:()=>triggerAchievement('office_small_joy'),onSmash:()=>triggerAchievement('office_stress'),onSet:series=>triggerAchievement(series==='series2'?'blindbox_snack_set':'blindbox_work_set')});
   if(completeSet(getSave().blindbox.owned,'series1'))triggerAchievement('blindbox_work_set');
   if(completeSet(getSave().blindbox.owned,'series2'))triggerAchievement('blindbox_snack_set');
   refreshHomeUI();

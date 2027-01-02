@@ -53,7 +53,7 @@ export class MinigameManager {
    * 啟動一款小遊戲
    * @param {{ gameId: string, difficulty?: number, skill?: object, onComplete: Function }} opts
    */
-  start({ gameId,practice=false,protect=false, station=1, difficulty = 1, skill = {}, mutation = null, onComplete }) {
+  start({ gameId,practice=false,protect=false, station=1, difficulty = 1, skill = {}, mutation = null, onComplete, onAutoSkill }) {
     this.forceAbort();
 
     const def = MINIGAMES.find(m => m.id === gameId) || MINIGAMES[0];
@@ -113,10 +113,14 @@ export class MinigameManager {
 
     if (!practice&&(isAutoId || isRandAuto)) {
       const name=skill.autoName||'超速阿程';
-      this.descEl.textContent = name+'發動！';
-      this.achengFxEl.textContent = '⚡ '+name+' · 自動通過';
-      this.achengFxEl.classList.remove('hidden');
-      audio.playSfx('acheng');
+      const shown=!!onAutoSkill?.(name);
+      this.descEl.textContent = shown?'技能準備中…':name+'發動！';
+      const activate=()=>{
+        this.descEl.textContent=name+'發動！';
+        this.achengFxEl.textContent='⚡ '+name+' · 自動通過';
+        this.achengFxEl.classList.remove('hidden');audio.playSfx('acheng');
+      };
+      if(shown)this._setTimeout(activate,180);else activate();
       this._setTimeout(() => {
         this._finish({ success: true, autoPassed: true, reason: name+'秒解' });
       }, 560);

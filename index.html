@@ -8,13 +8,13 @@
   <title>值班大作戰 v0.77</title>
   <link rel="preload" href="./assets/fonts/FabRound.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="./assets/fonts/FabIcons.woff?v=076icons1" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="./css/style.css?v=077plush1" />
-  <link rel="stylesheet" href="./css/blindbox.css?v=076room1">
+  <link rel="stylesheet" href="./css/style.css?v=077comic1" />
+  <link rel="stylesheet" href="./css/blindbox.css?v=077props1">
   <link rel="stylesheet" href="./css/icon-unified.css?v=076icons1">
   <link rel="stylesheet" href="./css/meeting-game.css?v=076meeting1">
   <link rel="stylesheet" href="./css/meeting-extra.css?v=076final1">
   <link rel="stylesheet" href="./css/office-dialogue.css?v=076polish2">
-  <link rel="stylesheet" href="./css/skill-cutin.css?v=077plush1">
+  <link rel="stylesheet" href="./css/skill-cutin.css?v=077skill2">
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
   <link rel="stylesheet" href="./css/incident-chain.css?v=069" />
@@ -22,9 +22,10 @@
 {
   "imports": {
     "./js/lyric-timing.js": "./js/lyric-timing.js?v=076final1",
+    "./js/office-props.js": "./js/office-props.js?v=077props1",
     "./js/office-pa.js": "./js/office-pa.js?v=076final1",
     "./js/office-dialogue.js": "./js/office-dialogue.js?v=077plush1",
-    "./js/skill-cutin.js": "./js/skill-cutin.js?v=077plush1",
+    "./js/skill-cutin.js": "./js/skill-cutin.js?v=077skill2",
     "./js/render-budget.js": "./js/render-budget.js?v=076meeting1",
     "./js/model-cache.js": "./js/model-cache.js?v=076meeting1",
     "./js/meeting-room.js": "./js/meeting-room.js?v=076meeting1",
@@ -38,27 +39,27 @@
     "./js/blindbox-actors.js": "./js/blindbox-actors.js?v=075qa2",
     "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=077plush1",
     "./js/blindbox-state.js": "./js/blindbox-state.js?v=075qa2",
-    "./js/blindbox.js": "./js/blindbox.js?v=077plush1",
+    "./js/blindbox.js": "./js/blindbox.js?v=077props1",
     "./js/booth.js": "./js/booth.js?v=076meeting1",
     "./js/chaos-events.js": "./js/chaos-events.js?v=076meeting1",
     "./js/chars.js": "./js/chars.js?v=077plush1",
-    "./js/config.js": "./js/config.js?v=077plush1",
+    "./js/config.js": "./js/config.js?v=077props1",
     "./js/fab-tutorial.js": "./js/fab-tutorial.js?v=075office1",
     "./js/crew-perks.js": "./js/crew-perks.js?v=075trainee1",
     "./js/daily-shop.js": "./js/daily-shop.js?v=075office1",
     "./js/dream.js": "./js/dream.js?v=075pbr1",
     "./js/gear.js": "./js/gear.js?v=075pbr1",
-    "./js/i18n-dict.js": "./js/i18n-dict.js?v=077plush1",
-    "./js/i18n.js": "./js/i18n.js?v=075qa2",
+    "./js/i18n-dict.js": "./js/i18n-dict.js?v=077comic1",
+    "./js/i18n.js": "./js/i18n.js?v=077comic1",
     "./js/incident-chain.js": "./js/incident-chain.js?v=076meeting1",
     "./js/intro.js": "./js/intro.js?v=075qa2",
-    "./js/minigames.js": "./js/minigames.js?v=075office1",
+    "./js/minigames.js": "./js/minigames.js?v=077skill2",
     "./js/new-character-heads.js": "./js/new-character-heads.js?v=077plush1",
     "./js/newyear-gear-data.js": "./js/newyear-gear-data.js?v=075qa2",
     "./js/night.js": "./js/night.js?v=075pbr1",
     "./js/normal-gear-data.js": "./js/normal-gear-data.js?v=075qa2",
-    "./js/office-explore.js": "./js/office-explore.js?v=077plush1",
-    "./js/office-life.js": "./js/office-life.js?v=077plush1",
+    "./js/office-explore.js": "./js/office-explore.js?v=077props1",
+    "./js/office-life.js": "./js/office-life.js?v=077props1",
     "./js/office-detail.js": "./js/office-detail.js?v=076final1",
     "./js/office-layout.js": "./js/office-layout.js?v=076final1",
     "./js/performance-settings.js": "./js/performance-settings.js?v=075qa2",
@@ -69,7 +70,7 @@
     "./js/scratch-card.js": "./js/scratch-card.js?v=075office1",
     "./js/shift-events.js": "./js/shift-events.js?v=075trainee1",
     "./js/shift-fate.js": "./js/shift-fate.js?v=075trainee1",
-    "./js/skills.js": "./js/skills.js?v=075qa2",
+    "./js/skills.js": "./js/skills.js?v=077hold1",
     "./js/snack-figures.js": "./js/snack-figures.js?v=075qa2",
     "./js/storage.js": "./js/storage.js?v=077plush1",
     "./js/studio.js": "./js/studio.js?v=075trainee1"
@@ -348,7 +349,7 @@
     </footer>
   </section>
   <div class="modal-backdrop hidden" id="modal-tools"><div class="modal-box options">
-   <div class="modal-head"><h2>值班設定</h2><button class="modal-close-btn" data-close="modal-tools">✕</button></div>
+   <div class="modal-head"><h2>值班設定</h2><button class="modal-close-btn" data-close="modal-tools">✕</button></div><button type="button" class="btn-secondary-ps1" data-no-i18n data-language-toggle>語言：繁體中文 / EN</button>
    <button id="goNight" type="button"><svg aria-hidden="true" class="lucide lucide-moon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /> </svg> 進入夢境</button><button id="btn-mute"></button><button id="btn-power-saving" type="button" aria-pressed="false">🔋 省電模式：關（原畫質）</button><div class="audio-volume-panel"><label for="music-volume"><span>背景音樂音量</span><output id="music-volume-value">16%</output></label><input id="music-volume" aria-label="背景音樂音量" type="range" min="0" max="100" step="1" value="16"><label for="effects-volume"><span>遊戲音效音量</span><output id="effects-volume-value">42%</output></label><input id="effects-volume" aria-label="遊戲音效音量" type="range" min="0" max="100" step="1" value="42"></div><button id="btn-save-io"><svg aria-hidden="true"
   class="lucide lucide-save"
   xmlns="http://www.w3.org/2000/svg"
@@ -917,6 +918,6 @@
     <div id="bb-body" class="bb-body" aria-live="polite"></div>
     <footer id="bb-footer" class="bb-footer"></footer>
   </section></div>
-  <script type="module" src="./js/main.js?v=077plush1"></script>
+  <script type="module" src="./js/main.js?v=077comic1"></script>
 </body>
 </html>

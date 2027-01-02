@@ -92,17 +92,22 @@ const defaultNavigation=makeOfficeNavigation();
 export const officeWalkable=defaultNavigation.walkable,closestOfficePlace=defaultNavigation.closest,officeSegmentClear=defaultNavigation.segment,officeSlide=defaultNavigation.slide,officeRoute=defaultNavigation.route;
 const chatter=[['阿黃：下班可以，交班不行。','A-Huang: Clock out? Finish handover first.'],['阿達：學長，這不是我弄壞的喔。','A-Da: I definitely did not break it.'],['阿翰：咖啡先喝完，鍋等一下再背。','A-Han: Coffee first, blame later.'],['路過同事：你也來逃避人生喔？','Colleague: Escaping reality too?']];
 export class OfficeExplorer{
- constructor({T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers=[],avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,onDeskSearch,layout=null,startAt=null,roomKind='office',titleText=null,onSeriesStep=null,seriesLabel=null,getLyricCues=null}){
-  Object.assign(this,{T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers,avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,onDeskSearch,roomKind,onSeriesStep,seriesLabel,getLyricCues});this.bounds=layout?.bounds||OFFICE_BOUNDS;this.nav=layout?makeOfficeNavigation(layout):defaultNavigation;this.x=startAt?.[0]??-.28;this.z=startAt?.[1]??officePropZ(1.22);this.heading=Math.PI;this.yaw=Math.PI;this.pitch=0;this.first=false;this.resting=false;this.actionEnd=0;this.actionKind='';this.keys=new Set();this.joy=[0,0];this.active=true;this.frame=0;this.t=0;this.dirty=true;this.radius=ACTOR_RADIUS;this.jumpT=JUMP_SECONDS;this.jumpHeight=0;this.lastLyric=-1;this.npcCheckAt=0;
+ constructor({T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers=[],avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,props=null,onDeskSearch,layout=null,startAt=null,roomKind='office',titleText=null,onSeriesStep=null,seriesLabel=null,getLyricCues=null}){
+  Object.assign(this,{T,scene,camera,canvas,avatar,onInteract,language,markDirty,onBoxes,onCatalogue,onExit,onPing,birds,coworkers,avatarShadow,getLyricsTime,isMuted,powerSaving,onBuyTea,teaPrice,drinkCup,props,onDeskSearch,roomKind,onSeriesStep,seriesLabel,getLyricCues});this.bounds=layout?.bounds||OFFICE_BOUNDS;this.nav=layout?makeOfficeNavigation(layout):defaultNavigation;this.x=startAt?.[0]??-.28;this.z=startAt?.[1]??officePropZ(1.22);this.heading=Math.PI;this.yaw=Math.PI;this.pitch=0;this.first=false;this.resting=false;this.actionEnd=0;this.actionKind='';this.keys=new Set();this.joy=[0,0];this.active=true;this.frame=0;this.t=0;this.dirty=true;this.radius=ACTOR_RADIUS;this.jumpT=JUMP_SECONDS;this.jumpHeight=0;this.lastLyric=-1;this.npcCheckAt=0;
   let box=new T.Box3().setFromObject(avatar);this.floor=.085-box.min.y;this.eye=.085+(box.max.y-box.min.y)*.79;this.radius=Math.min(.35,Math.max(ACTOR_RADIUS,(box.max.x-box.min.x)*.40));avatar.position.set(this.x,this.floor,this.z);scene.add(avatar);
   this.panel=document.createElement('div');this.panel.className='bb-office-hud';
-  this.panel.innerHTML='<div class="bb-office-look"></div><div class="bb-office-cross"></div><header class="dream-header"><div class="dream-pill">☕ <span class="bb-office-title"></span></div><button type="button" class="bb-office-pov"></button></header><div class="dream-sub bb-office-tip"></div><div class="bb-office-lyrics" aria-label="主題曲歌詞跑馬燈"><span>♫ 留一盞燈給自己</span><div><b></b></div></div><div class="bb-office-speech" role="status" hidden></div><div class="joy-base bb-office-joy"><div class="joy-knob"></div></div><div class="dream-right-actions bb-office-actions"><button class="dream-action-btn bb-office-act"></button><button class="dream-action-btn bb-office-search" hidden>翻抽屜</button><button type="button" class="dream-action-btn bb-office-jump"></button><button class="dream-action-btn bb-office-box"></button><button class="dream-action-btn bb-office-book"></button><button class="dream-action-btn bb-office-exit"></button></div>';
+  this.panel.innerHTML='<div class="bb-office-look"></div><div class="bb-office-cross"></div><header class="dream-header"><div class="dream-pill">☕ <span class="bb-office-title"></span></div><button type="button" class="bb-office-pov"></button></header><div class="dream-sub bb-office-tip"></div><div class="bb-office-lyrics" aria-label="主題曲歌詞跑馬燈"><span>♫ 留一盞燈給自己</span><div><b data-no-i18n></b></div></div><div class="bb-office-speech" role="status" hidden></div><div class="joy-base bb-office-joy"><div class="joy-knob"></div></div><div class="dream-right-actions bb-office-actions"><button class="dream-action-btn bb-office-act"></button><button class="dream-action-btn bb-office-search" hidden>翻抽屜</button><button type="button" class="dream-action-btn bb-office-jump"></button><button class="dream-action-btn bb-office-box"></button><button class="dream-action-btn bb-office-book"></button><button class="dream-action-btn bb-office-exit"></button></div>';
   canvas.parentNode.append(this.panel);this.hint=this.panel.querySelector('.bb-office-tip');this.action=this.panel.querySelector('.bb-office-act');this.deskSearch=this.panel.querySelector('.bb-office-search');this.deskSearch.onclick=()=>{if(this.menuOpen||this.actionKind)return;const p=this.nav.closest(this.x,this.z);if(p[0].id!=='seat'||p[1]>=.75)return;this.speak(this.onDeskSearch?.()||'抽屜空空的。')};this.pov=this.panel.querySelector('.bb-office-pov');this.bubble=this.panel.querySelector('.bb-office-speech');this.lyric=this.panel.querySelector('.bb-office-lyrics b');this.lyricTitle=this.panel.querySelector('.bb-office-lyrics>span');this.panel.querySelector('.bb-office-title').textContent=(titleText||this.txt('白光辦公室','White-light office'));this.jumpButton=this.panel.querySelector('.bb-office-jump');this.jumpButton.textContent=this.txt('跳躍','Jump');this.jumpButton.onclick=()=>this.jump();this.panel.querySelector('.bb-office-box').textContent=this.txt('📦 開盲盒','📦 Blind boxes');this.panel.querySelector('.bb-office-book').textContent=this.txt('📖 收藏圖鑑','📖 Collection');this.panel.querySelector('.bb-office-exit').textContent=this.txt('回無塵室','Back to fab');
   this.worldActions=document.createElement('div');this.worldActions.className='bb-office-world-actions';this.worldActions.hidden=true;this.worldActions.append(this.action,this.deskSearch);
   this.seriesSwitch=document.createElement('div');this.seriesSwitch.className='bb-office-series-switch';this.seriesSwitch.hidden=true;
   const prev=document.createElement('button'),next=document.createElement('button');prev.type=next.type='button';prev.textContent='‹';next.textContent='›';prev.setAttribute('aria-label','上一彈');next.setAttribute('aria-label','下一彈');this.seriesText=document.createElement('span');
   this.seriesSwitch.append(prev,this.seriesText,next);this.worldActions.append(this.seriesSwitch);this.panel.append(this.worldActions);
   const change=()=>{if(this.menuOpen||this.suspended||this.target?.p?.id!=='display')return;const result=this.onSeriesStep?.();this.seriesText.textContent=result||this.seriesLabel?.()||'';this.dirty=true;this.markDirty()};prev.onclick=next.onclick=change;
+  this.propBar=document.createElement('div');this.propBar.className='bb-office-props';this.propBar.hidden=true;
+  this.propBar.innerHTML='<small></small><button type="button" class="dream-action-btn prop-grab"></button><button type="button" class="dream-action-btn prop-use"></button><button type="button" class="dream-action-btn prop-throw"></button><button type="button" class="dream-action-btn prop-back"></button>';
+  this.panel.append(this.propBar);this.propLabel=this.propBar.querySelector('small');this.grabButton=this.propBar.querySelector('.prop-grab');this.consumeButton=this.propBar.querySelector('.prop-use');this.throwButton=this.propBar.querySelector('.prop-throw');this.backButton=this.propBar.querySelector('.prop-back');
+  this.grabButton.onclick=()=>this.grabProp();this.consumeButton.onclick=()=>this.consumeProp();this.throwButton.onclick=()=>this.throwProp();this.backButton.onclick=()=>{if(this.actionKind)return;if(this.props?.putBack()){this.updatePropBar();this.dirty=true;this.markDirty()}};
+  this.throwButton.textContent=this.txt('丟出去','Throw');this.backButton.textContent=this.txt('放回去','Put back');
   this.pa=document.createElement('aside');this.pa.className='bb-office-pa';this.pa.hidden=true;this.pa.setAttribute('role','status');this.panel.append(this.pa);
   if(roomKind==='meeting'){this.panel.querySelector('.bb-office-box').hidden=true;this.panel.querySelector('.bb-office-book').hidden=true;this.panel.querySelector('.bb-office-exit').hidden=true;this.panel.classList.add('meeting-room-hud')}
   this.panel.querySelector('.bb-office-box').onclick=onBoxes;this.panel.querySelector('.bb-office-book').onclick=onCatalogue;this.panel.querySelector('.bb-office-exit').onclick=onExit;this.action.onclick=()=>this.interact();this.pov.onclick=()=>this.toggle();
@@ -111,7 +116,7 @@ export class OfficeExplorer{
   const joy=e=>{const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2,d=Math.max(r.width*.32,Math.hypot(x,y));this.joy=[x/d,y/d];knob.style.transform='translate('+this.joy[0]*r.width*.30+'px,'+this.joy[1]*r.height*.30+'px)';this.dirty=true};
   pad.onpointerdown=e=>{if(jp!==null)return;e.preventDefault();jp=e.pointerId;pad.setPointerCapture(jp);joy(e)};pad.onpointermove=e=>{if(jp===e.pointerId){e.preventDefault();joy(e)}};const stop=e=>{if(jp===e.pointerId){jp=null;this.joy=[0,0];knob.style.transform='translate(0,0)'}};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=stop;
   look.onpointerdown=e=>{if(lp)return;lp={id:e.pointerId,x:e.clientX,y:e.clientY};look.setPointerCapture(e.pointerId)};look.onpointermove=e=>{if(!lp||lp.id!==e.pointerId)return;this.heading+=(e.clientX-lp.x)*.0045;this.pitch=clamp(this.pitch-(e.clientY-lp.y)*.0038,-.8,.85);lp={id:e.pointerId,x:e.clientX,y:e.clientY};this.dirty=true};look.onpointerup=look.onpointercancel=look.onlostpointercapture=()=>lp=null;
-  this.keydown=e=>{if(!this.active||this.menuOpen||this.suspended)return;let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){this.toggle();return}if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','q','e'].includes(k)){e.preventDefault();this.keys.add(k)}else if(k===' '&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();this.jump()}else if(k==='enter'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();this.interact()}};
+  this.keydown=e=>{if(!this.active||this.menuOpen||this.suspended)return;let k=e.key.toLowerCase();if(k==='v'&&!e.repeat){this.toggle();return}if(k==='f'&&!e.repeat&&this.props){e.preventDefault();this.props.held?this.throwProp():this.grabProp();return}if(k==='g'&&!e.repeat&&this.props){e.preventDefault();this.consumeProp();return}if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','q','e'].includes(k)){e.preventDefault();this.keys.add(k)}else if(k===' '&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();this.jump()}else if(k==='enter'&&!e.repeat&&e.target.tagName!=='BUTTON'){e.preventDefault();this.interact()}};
   this.keyup=e=>this.keys.delete(e.key.toLowerCase());this.blur=()=>{this.keys.clear();this.joy=[0,0];this.frame=0;knob.style.transform='translate(0,0)'};window.addEventListener('keydown',this.keydown);window.addEventListener('keyup',this.keyup);window.addEventListener('blur',this.blur);document.addEventListener('visibilitychange',this.blur);
   for(const [i,c] of this.coworkers.entries()){c.x=c.npc.position.x;c.z=c.npc.position.z;c.i=0;c.radius=c.radius||.27;c.wait=performance.now()+600+i*2200;c.path=[];c.step=0;c.walk=0}this.dialogTimer=0;this.nextChat=performance.now()+10000;this.nextBird=performance.now()+6000;this.updateHint();this.updatePOV();this.markDirty()
  }
@@ -171,6 +176,26 @@ export class OfficeExplorer{
   this.dialogueDispose=openOfficeDialogue({parent:this.panel,npcId:c.id,npcName:c.name,language:this.language,onSpeak:()=>{this.dialogueUntil=performance.now()+1600;this.dirty=true;this.markDirty()},onClose:()=>{this.dialogueDispose=null;this.dialogueNpc=null;this.menuOpen=false;this.updateHint();this.markDirty()}});
   this.dirty=true;this.markDirty();
  }
+ updatePropBar(){
+  if(!this.props||!this.propBar)return;const h=this.props.held?.r,near=this.props.nearby(this.x,this.z),blocked=this.menuOpen||this.suspended||!!this.actionKind||this.jumpT<JUMP_SECONDS;
+  const key=[!!blocked,h?.name,h?.kind,near?.name,h?.transient].join('|');if(key===this.propBarKey)return;this.propBarKey=key;this.propBar.hidden=!!blocked||(!h&&!near);if(this.propBar.hidden)return;
+  this.propLabel.textContent=h?this.txt('拿著：'+h.name,'Holding '+h.en):this.txt('附近：'+near.name,'Nearby '+near.en);
+  this.grabButton.hidden=!!h;this.grabButton.textContent=this.txt('拿起來','Pick up');
+  this.consumeButton.hidden=!h||h.kind==='plant';this.consumeButton.textContent=h?.kind==='drink'?this.txt('喝掉','Drink'):this.txt('吃掉','Eat');
+  this.throwButton.hidden=!h;this.backButton.hidden=!h||h.transient===true;
+ }
+ grabProp(){if(!this.props||this.menuOpen||this.actionKind||this.jumpT<JUMP_SECONDS)return false;const r=this.props.nearby(this.x,this.z);if(!r||!this.props.grab(r))return false;this.resting=false;this.speak(this.txt('拿起 '+r.name+'。','Picked up '+r.en+'.'));this.updatePropBar();this.dirty=true;this.markDirty();return true}
+ consumeProp(){const r=this.props?.held?.r;if(!r||r.kind==='plant'||this.menuOpen||this.actionKind||this.jumpT<JUMP_SECONDS)return false;this.resting=false;this.actionKind=r.kind==='drink'?'tea':'snack';this.actionStart=performance.now();this.actionEnd=this.actionStart+(r.kind==='drink'?3600:2700);this.speak(this.txt(r.kind==='drink'?'吸一口，補充靈魂。':'喀滋喀滋，先吃再說。',r.kind==='drink'?'Take a sip.':'Crunch, crunch!'));this.updatePropBar();this.dirty=true;this.markDirty();return true}
+ throwProp(){if(!this.props?.held||this.menuOpen||this.actionKind||this.jumpT<JUMP_SECONDS)return false;
+  const r=this.props.held.r;if(!this.props.toss({x:this.x,z:this.z,y:this.floor+.86,heading:this.heading,nav:this.nav}))return false;
+  this.resting=false;this.yaw=this.heading;this.throwGestureUntil=performance.now()+360;this.onPing?.('throw');this.speak(this.txt('咻！'+r.name+'起飛！','Whoosh! '+r.en+' goes flying!'));this.updatePropBar();this.dirty=true;this.markDirty();return true;
+ }
+ reactToSmash(r,x,z,achievement=false){
+  let who=null,d=Infinity;for(const c of this.coworkers){const q=Math.hypot(c.x-x,c.z-z);if(q<d){d=q;who=c}}
+  const now=performance.now();for(const c of this.coworkers){if(c!==who&&Math.hypot(c.x-x,c.z-z)>3.1)continue;c.reactionUntil=now+1400;c.reactionAt=[x,z];c.wait=Math.max(c.wait,now+1600)}
+  const zh=r.kind==='plant'?'欸！盆栽也有妥善率好嗎！':r.kind==='drink'?'欸！那杯可以喝的耶！':'連零食都不放過喔？壓力太大嗎？';
+  this.speak((achievement?this.txt('成就解鎖：壓力太大嗎？｜','Achievement: Too much stress? | '):'')+(who?.name||this.txt('同事','Coworker'))+'：'+this.txt(zh,'Hey! Too much stress?'));this.dirty=true;this.markDirty();
+ }
  jump(){if(!this.active||this.suspended||this.menuOpen||this.actionKind||this.jumpT<JUMP_SECONDS)return false;
   this.resting=false;this.jumpT=0;this.jumpHeight=0;this.dirty=true;this.markDirty();return true}
  interact(){if(this.menuOpen||this.jumpT<JUMP_SECONDS)return;const target=this.proximity(),{p,d,npc}=target;if(d>=(npc?.88:.75)||this.actionKind)return;if(npc){this.startDialogue(npc);return;}
@@ -187,10 +212,10 @@ export class OfficeExplorer{
   const turn=(Number(this.keys.has('e'))-Number(this.keys.has('q')))*dt*1.15;this.heading+=turn;
   const k=(...a)=>Number(a.some(x=>this.keys.has(x))),dx=k('d','arrowright')-k('a','arrowleft')+this.joy[0],dy=k('s','arrowdown')-k('w','arrowup')+this.joy[1];
   const forward=this.menuOpen?0:-dy,right=this.menuOpen?0:dx,len=Math.hypot(forward,right);let moved=false;
-  if(len>.08){if(this.resting){this.resting=false;this.dirty=true;this.updateHint()}if(this.actionKind&&this.actionKind!=='tea'){this.actionKind='';if(this.drinkCup)this.drinkCup.visible=false;this.dirty=true}const mag=Math.min(1,len),vx=(Math.sin(this.heading)*forward-Math.cos(this.heading)*right)/len,vz=(Math.cos(this.heading)*forward+Math.sin(this.heading)*right)/len,speed=dt*1.55*mag;let ax=this.x,az=this.z;[this.x,this.z]=this.nav.slide(this.x,this.z,vx*speed,vz*speed,this.radius);moved=Math.hypot(this.x-ax,this.z-az)>.0001;if(moved){this.yaw=Math.atan2(vx,vz);this.t+=dt*10;this.updateHint()}}
+  if(len>.08){if(this.resting){this.resting=false;this.dirty=true;this.updateHint()}if(this.actionKind&&!['tea','snack'].includes(this.actionKind)){this.actionKind='';if(this.drinkCup)this.drinkCup.visible=false;this.dirty=true}const mag=Math.min(1,len),vx=(Math.sin(this.heading)*forward-Math.cos(this.heading)*right)/len,vz=(Math.cos(this.heading)*forward+Math.sin(this.heading)*right)/len,speed=dt*1.55*mag;let ax=this.x,az=this.z;[this.x,this.z]=this.nav.slide(this.x,this.z,vx*speed,vz*speed,this.radius);moved=Math.hypot(this.x-ax,this.z-az)>.0001;if(moved){this.yaw=Math.atan2(vx,vz);this.t+=dt*10;this.updateHint()}}
   const jumping=this.jumpT<JUMP_SECONDS;if(jumping){this.jumpT=Math.min(JUMP_SECONDS,this.jumpT+dt);this.jumpHeight=jumpOffset(this.jumpT);this.dirty=true;}
   const refs=this.avatar.userData.animRefs;if(refs){const a=moved?Math.sin(this.t)*.48:0;refs.leftLeg.rotation.x=a;refs.rightLeg.rotation.x=-a;refs.leftArm.rotation.x=-a*.65;refs.rightArm.rotation.x=a*.65}
-  if(this.actionKind&&now>=this.actionEnd){const kind=this.actionKind;this.actionKind='';if(kind==='tea')this.teaHappyUntil=now+1250;this.onPing?.(kind);this.speak(kind==='water'?this.txt('裝滿了，喝點水啦。','Water filled!'):kind==='tea'?this.txt('✦ 活過來了！今天的小確幸 ✦','✦ I’m alive again! A little joy. ✦'):this.txt('叮！便當熱好了。','Ding! Lunch is ready.'));if(this.drinkCup)this.drinkCup.visible=false;this.dirty=true}
+  if(this.actionKind&&now>=this.actionEnd){const kind=this.actionKind;this.actionKind='';if(kind==='tea'||kind==='snack'){this.props?.consume();this.teaHappyUntil=now+1250;}this.onPing?.(kind);this.speak(kind==='water'?this.txt('裝滿了，喝點水啦。','Water filled!'):kind==='tea'||kind==='snack'?this.txt('✦ 活過來了！今天的小確幸 ✦','✦ I’m alive again! A little joy. ✦'):this.txt('叮！便當熱好了。','Ding! Lunch is ready.'));if(this.drinkCup)this.drinkCup.visible=false;this.dirty=true}
   if(this.actionKind==='water'&&refs)refs.rightArm.rotation.x=-.75;
   
   if(this.birds){if(now>=this.nextBird){this.birdStart=now;this.nextBird=now+19000;this.birds.visible=true;this.dirty=true}if(this.birds.visible){const v=(now-this.birdStart)/4000;this.birds.position.x=-5.1+10.2*v;this.birds.children.forEach((o,i)=>{o.rotation.z=Math.sin(now*.006+i)*.25});this.dirty=true;if(v>=1)this.birds.visible=false}}
@@ -206,11 +231,13 @@ export class OfficeExplorer{
     refs.leftArm.rotation.x=refs.rightArm.rotation.x=desk?-1.52:-.48;
     refs.head.rotation.x=desk?.12:0;
   }else if(refs){for(const l of [refs.leftLeg,refs.rightLeg])if(l.userData.knee)l.userData.knee.rotation.x=0;refs.head.rotation.x=0}
-  if(this.actionKind==='tea'&&refs){const t=1-(this.actionEnd-now)/4200,sip=Math.max(0,Math.min(1,(t-.16)*6,(.96-t)*7));
-   refs.rightArm.rotation.x=-.45-1.38*sip;refs.head.rotation.x=.08*sip;
-   if(this.drinkCup){this.drinkCup.visible=true;this.drinkCup.rotation.x=-refs.rightArm.rotation.x-.24*sip;}this.dirty=true;
-  }else if(happy&&refs&&!moved&&!this.resting){refs.leftArm.rotation.x=refs.rightArm.rotation.x=-.75*Math.sin(happy*Math.PI);refs.head.rotation.z=.10*Math.sin(happy*Math.PI*4);this.dirty=true}
+  let sip=0;const eating=['tea','snack'].includes(this.actionKind);
+  if(eating&&refs){const t=clamp((now-this.actionStart)/Math.max(1,this.actionEnd-this.actionStart),0,1),ramp=Math.max(0,Math.min(1,t*6,(1-t)*8));sip=this.actionKind==='snack'?ramp*(.65+.35*Math.sin(t*Math.PI*10)**2):ramp;
+   refs.rightArm.rotation.x=-.45-1.38*sip;refs.head.rotation.x=this.actionKind==='snack'?Math.sin(t*Math.PI*9)*.08*ramp:.08*sip;this.dirty=true;
+  }else if(this.props?.held&&refs){refs.rightArm.rotation.x=-.60;refs.head.rotation.z=0;}
+  else if(happy&&refs&&!moved&&!this.resting){refs.leftArm.rotation.x=refs.rightArm.rotation.x=-.75*Math.sin(happy*Math.PI);refs.head.rotation.z=.10*Math.sin(happy*Math.PI*4);this.dirty=true}
   else if(refs)refs.head.rotation.z=0;
+  if(now<(this.throwGestureUntil||0)&&refs){const t=1-(this.throwGestureUntil-now)/360;refs.rightArm.rotation.x=-1.5*Math.sin(t*Math.PI);this.dirty=true;}
   if(jumping&&refs){const bend=Math.sin(Math.PI*this.jumpT/JUMP_SECONDS);refs.leftLeg.rotation.x=-.35*bend;refs.rightLeg.rotation.x=-.35*bend;refs.leftArm.rotation.x=-.65*bend;refs.rightArm.rotation.x=-.65*bend;for(const l of [refs.leftLeg,refs.rightLeg])if(l.userData.knee)l.userData.knee.rotation.x=.65*bend;}
   this.avatar.rotation.order='YXZ';this.avatar.position.set(x,y,z);this.avatar.rotation.y=this.yaw;this.avatar.rotation.x=this.resting&&desk?.14:0;this.avatar.visible=!this.first&&!this.dialogueNpc;
   if(this.avatarShadow){this.avatarShadow.position.x=x;this.avatarShadow.position.z=z;this.avatarShadow.visible=!this.first&&!this.resting;this.avatarShadow.scale.setScalar(1-this.jumpHeight*.65)}
@@ -243,6 +270,7 @@ export class OfficeExplorer{
    const cx=clamp(x-fx*reach,this.bounds.left+.13,this.bounds.right-.13),cz=clamp(z-fz*reach,this.bounds.back+.13,this.bounds.front-.13);
    cam.position.set(cx,h,cz);cam.lookAt(x+fx*.75,(this.resting?.98:.81)+this.pitch*.24+this.jumpHeight*.60,z+fz*.75)
   }
+  if(this.props){this.props.pose(this.first,cam,sip);if(this.props.update(dt))this.dirty=true;this.updatePropBar();}
   if(this.playerTitleLabel){const v=new this.T.Vector3(x,y+1.40,z);v.project(cam);const show=!this.first&&v.z>-1&&v.z<1;this.playerTitleLabel.hidden=!show;if(show){this.playerTitleLabel.style.left=((v.x+1)*50)+'%';this.playerTitleLabel.style.top=((1-v.y)*50)+'%';}}
   const npcMoving=this.updateCoworkers(now,dt);this.updateLyrics(now);
   if(now>=(this.targetCheckAt||0)){this.targetCheckAt=now+180;this.updateHint()}
@@ -255,7 +283,7 @@ export class OfficeExplorer{
  }
 
  openTea(){
-  if(this.menuOpen||this.actionKind)return;this.menuOpen=true;this.keys.clear();this.joy=[0,0];
+  if(this.menuOpen||this.actionKind)return;if(this.props?.held){this.speak(this.txt('手上還有東西啦！','Your hands are full!'));return}this.menuOpen=true;this.keys.clear();this.joy=[0,0];
   const panel=document.createElement('section');panel.className='bb-tea-menu';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','小名手作茶飲');
   panel.innerHTML='<h3>小名・手作茶飲</h3><p>下班前喝一杯，純休閒，不影響分數。</p><div></div><button type="button" class="tea-close">先不要</button>';
   const close=()=>{this.menuOpen=false;panel.remove();this.teaPanel=null;this.markDirty()};
@@ -265,7 +293,7 @@ export class OfficeExplorer{
    const btn=document.createElement('button');btn.type='button';btn.textContent=name+'　'+price+' 幣';btn.onclick=()=>{
     if(!this.menuOpen||this.actionKind)return;
     if(!this.onBuyTea?.(price)){this.speak('扭蛋幣不夠啦，或目前不能儲存。');return}
-    close();this.actionKind='tea';this.actionEnd=performance.now()+4200;this.yaw=Math.PI;this.speak('小名：'+name+'好了！');this.dirty=true;
+    close();this.resting=false;if(this.props?.buy(this.drinkCup,name)){this.speak('小名：'+name+'好了！要喝還是丟？');this.updatePropBar()}this.dirty=true;this.markDirty();
    };panel.querySelector('div').append(btn)
   }
   this.teaPanel=panel;this.panel.append(panel)
@@ -285,6 +313,13 @@ export class OfficeExplorer{
     if(refs){refs.head.rotation.y=c.seated?clamp(a,-.9,.9):0;refs.head.rotation.x=now<(this.dialogueUntil||0)?Math.sin(now*.012)*.12:0;if(!c.seated){refs.leftLeg.rotation.x=refs.rightLeg.rotation.x=0;refs.leftArm.rotation.x=0;refs.rightArm.rotation.x=now<(this.dialogueUntil||0)?-.18+Math.sin(now*.009)*.08:0}}
     dirty=true;continue;
    }
+   if(now<(c.reactionUntil||0)&&!c.seatMotion){
+    const a=c.reactionAt||[c.x,c.z],q=Math.atan2(a[0]-c.x,a[1]-c.z),delta=Math.atan2(Math.sin(q-c.npc.rotation.y),Math.cos(q-c.npc.rotation.y));
+    if(!c.seated)c.npc.rotation.y+=delta*Math.min(1,dt*9);
+    if(refs){refs.head.rotation.y=c.seated?clamp(delta,-.8,.8):0;refs.head.rotation.x=-.14;refs.leftArm.rotation.x=refs.rightArm.rotation.x=-1.4;refs.leftArm.rotation.z=-.45;refs.rightArm.rotation.z=.45;}
+    if(!c.seated)c.npc.position.y=c.floor+.06*Math.sin((c.reactionUntil-now)*.012)**2;c.reacted=true;dirty=true;continue;
+   }
+   if(c.reacted){c.reacted=false;if(refs){refs.leftArm.rotation.z=-.27;refs.rightArm.rotation.z=.27;refs.leftArm.rotation.x=refs.rightArm.rotation.x=c.seated?-1.25:0;refs.head.rotation.x=0}if(!c.seated)c.npc.position.y=c.floor;dirty=true;}
    if(c.seatMotion){
     const m=c.seatMotion;m.t=Math.min(1,m.t+dt/.58);const q=m.t*m.t*(3-2*m.t);
     c.x=m.from[0]+(m.to[0]-m.from[0])*q;c.z=m.from[1]+(m.to[1]-m.from[1])*q;
@@ -333,5 +368,5 @@ export class OfficeExplorer{
  }
  suspend(){stopOfficePA();this.jumpT=JUMP_SECONDS;this.jumpHeight=0;this.suspended=true;this.keys.clear();this.joy=[0,0];this.frame=0;this.panel.hidden=true;}
  resume(){this.suspended=false;this.frame=0;this.panel.hidden=false;this.dirty=true;this.markDirty()}
- destroy(){this.active=false;stopOfficePA();clearTimeout(this.paTimer);this.dialogueDispose?.();this.dialogueDispose=null;clearTimeout(this.dialogTimer);this.keys.clear();window.removeEventListener('keydown',this.keydown);window.removeEventListener('keyup',this.keyup);window.removeEventListener('blur',this.blur);document.removeEventListener('visibilitychange',this.blur);this.panel.remove();this.avatar.parent?.remove(this.avatar)}
+ destroy(){this.active=false;this.props?.dispose();stopOfficePA();clearTimeout(this.paTimer);this.dialogueDispose?.();this.dialogueDispose=null;clearTimeout(this.dialogTimer);this.keys.clear();window.removeEventListener('keydown',this.keydown);window.removeEventListener('keyup',this.keyup);window.removeEventListener('blur',this.blur);document.removeEventListener('visibilitychange',this.blur);this.panel.remove();this.avatar.parent?.remove(this.avatar)}
 }

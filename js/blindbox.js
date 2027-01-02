@@ -10,7 +10,8 @@ import {sceneFade} from './scene-transition.js';
 import {createScenery} from './blindbox-backdrop.js';
 import {ScratchCard} from './scratch-card.js';
 import {OfficeExplorer} from './office-explore.js';
-import {prepareOffice,officeDaylight} from './office-life.js';
+import {OfficeProps} from './office-props.js';
+import {prepareOffice,officeDaylight,OFFICE_BOUNDS} from './office-life.js';
 import {buildCharacter3D} from './chars.js';
 import {CHARACTERS} from './config.js';
 import {renderPixelRatio,allowRender} from './performance-settings.js';
@@ -33,7 +34,7 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let onChange=()=>{},open=false,tab='delivery',phase='idle',reveal=null,loadToken=0,start=0,raf=0,tear=0;
 let renderer,scene,cam,lights,rail,trolley,boxRoot,strip,glove,showcase,officeRoom,roomFigures=[],figure,figureId,orbit=0.7,zoom=1,officeFocus=false,drag=null,sceneMode;
 let stationContact=null;let meetingGameDispose=null,returnFromMeeting=false,meetingRoomState=null;
-let figureActor=null,roomActors=[],officeExplorer=null,officeVisit=false,collectionOnly=false,onLuckyDesk=()=>{},officeLightRig=null,officeDayState=null,nextOfficeClock=0;
+let figureActor=null,roomActors=[],officeExplorer=null,officeVisit=false,collectionOnly=false,onLuckyDesk=()=>{},onSmash=()=>{},officeLightRig=null,officeDayState=null,nextOfficeClock=0;
 function stopExplore(){if(meetingGameDispose){const dispose=meetingGameDispose;meetingGameDispose=null;dispose()}if(officeExplorer){officeExplorer.destroy();officeExplorer=null}}
 const fullSet=()=>completeSet(state().owned,chosenSeries);
 let lastBoxRender=0,officeDirty=true,lastOfficeSignature='';
@@ -201,16 +202,18 @@ async function setupOffice(tableau=false){
     }
     const birds=new T.Group();birds.position.set(-5,2.15,officeWallZ(-3.09));birds.visible=false;
     for(let i=0;i<4;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.14,.04,0,0,0,0,.14,.04,0,-.14,.04,0,-.05,-.045,0,0,0,0,0,0,0,.05,-.045,0,.14,.04,0],3));g.computeVertexNormals();temporaryGeometries.add(g);const m=tempMat(new T.MeshBasicMaterial({color:0x60717e,side:T.DoubleSide}));const v=new T.Mesh(g,m);v.position.set(i*.40,-i*.10,0);birds.add(v)}scene.add(birds);
+    const props=new OfficeProps({T,scene,avatar,bounds:OFFICE_BOUNDS,owned:sceneryOwned(),powerSaving:()=>getSave().powerSaving,onImpact:(r,x,z)=>{sfx('fail');const achieved=onSmash();officeExplorer?.reactToSmash(r,x,z,!!achieved);officeDirty=true;}});
+    for(const p of officeDayState.plants||[])props.register(p,'plant','盆栽','Plant');
     // Six small CC0 food props from Kenney Food Kit (2.0), arranged on the shelf.
-    const snacks=['candy-bar-wrapper','chocolate-wrapper','cookie-chocolate','soda-can','carton-small','bag'];
+    const snacks=['candy-bar-wrapper','chocolate-wrapper','cookie-chocolate','soda-can','carton-small','bag'];const snackNames=[['糖果棒','Candy bar'],['巧克力','Chocolate'],['巧克力餅乾','Cookie'],['汽水','Soda'],['小盒飲料','Carton drink'],['洋芋片','Chips']];
     snacks.forEach((id,i)=>loadingJobs.push(resource('snacks/'+id,token).then(src=>{
       if(token!==loadToken||!open||phase!=='explore')return;
       for(let j=0;j<2;j++){const o=src.clone(true),box=new T.Box3().setFromObject(o),size=box.getSize(new T.Vector3()),scale=.23/Math.max(size.x,size.y,size.z,.01),at=box.getCenter(new T.Vector3());
-       const y=[.17,.64,1.11][Math.floor(i/2)],x=1.58+(i%2)*.29+j*.10;o.scale.setScalar(scale*.83);o.position.set(x-at.x*scale*.83,y-box.min.y*scale*.83,officePropZ(2.58)-at.z*scale*.83);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});scene.add(o)}officeDirty=true;renderer.shadowMap.needsUpdate=true;
+       const y=[.17,.64,1.11][Math.floor(i/2)],x=1.58+(i%2)*.29+j*.10;o.scale.setScalar(scale*.83);o.position.set(x-at.x*scale*.83,y-box.min.y*scale*.83,officePropZ(2.58)-at.z*scale*.83);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});scene.add(o);props.register(o,i===3||i===4?'drink':'snack',...snackNames[i])}officeDirty=true;renderer.shadowMap.needsUpdate=true;
     }).catch(e=>e?.code!=='MODEL_SCOPE_CLOSED'&&console.warn('零食載入',id,e))));
     const drinkCup=new T.Group(),cupCanvas=document.createElement('canvas');cupCanvas.width=256;cupCanvas.height=128;const cupG=cupCanvas.getContext('2d');cupG.fillStyle='#c3a37e';cupG.fillRect(0,0,256,128);cupG.fillStyle='#f0e5c9';cupG.fillRect(0,26,256,76);cupG.fillStyle='#3f7257';cupG.font='bold 31px FabIcons,FabRound,sans-serif';cupG.textAlign='center';cupG.fillText('小名',70,61);cupG.fillText('小名',198,61);cupG.font='bold 17px FabIcons,FabRound,sans-serif';cupG.fillText('手作茶飲',70,86);cupG.fillText('手作茶飲',198,86);const cupTex=new T.CanvasTexture(cupCanvas);cupTex.encoding=T.sRGBEncoding;temporaryTextures.add(cupTex);const cupMat=tempMat(new T.MeshStandardMaterial({map:cupTex,roughness:.58}));cyl(drinkCup,0,.01,0,.09,.061,.23,cupMat);cyl(drinkCup,0,.132,0,.095,.095,.015,mat(0xf0e4c8));cyl(drinkCup,.025,.20,0,.011,.011,.17,mat(0x87513d));drinkCup.position.set(0,-.33,.115);avatar.userData.animRefs?.rightArm?.add(drinkCup);drinkCup.visible=false;
     $('modal-blindbox').classList.add('bb-office-full');sceneFade();
-    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,coworkers,drinkCup,onDeskSearch:searchDesk,teaPrice:base=>authorPrice(getSave(),base),onBuyTea:price=>{const game=getSave(),previous=game.coins;if(previous<price)return false;game.coins=previous-price;if(!persistSave()){game.coins=previous;return false}onChange();sfx('success');if(isAuthor(game))showSkillCutIn(game.selectedChar);return true},avatarShadow:officeDayState.contact(),getLyricsTime:()=>audio.themePlaybackInfo(),getLyricCues:()=>getSave().lyricCues,isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,onSeriesStep:switchOfficeSeries,seriesLabel:seriesName,startAt:returnFromMeeting?[-1.75,officePropZ(2.32)]:null,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
+    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,coworkers,drinkCup,props,onDeskSearch:searchDesk,teaPrice:base=>authorPrice(getSave(),base),onBuyTea:price=>{const game=getSave(),previous=game.coins;if(previous<price)return false;game.coins=previous-price;if(!persistSave()){game.coins=previous;return false}onChange();sfx('success');if(isAuthor(game))showSkillCutIn(game.selectedChar);return true},avatarShadow:officeDayState.contact(),getLyricsTime:()=>audio.themePlaybackInfo(),getLyricCues:()=>getSave().lyricCues,isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,onSeriesStep:switchOfficeSeries,seriesLabel:seriesName,startAt:returnFromMeeting?[-1.75,officePropZ(2.32)]:null,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
      sfx('click');if(p.id==='display')toCollection();else if(p.id==='meeting')setupMeeting();else if(p.id==='fabdoor')closePanel();
     }});returnFromMeeting=false;
    }
@@ -620,9 +623,9 @@ function initTearGesture(){
  c.addEventListener('wheel',e=>{if(packaging()){e.preventDefault();updateBoxZoom(e.deltaY<0?1.10:.90);return}if(!['office','tableau'].includes(phase))return;e.preventDefault();zoom=clamp(zoom*(e.deltaY<0?1.1:.9),.58,2.2)},{passive:false});
 }
 export function initBlindbox(options={}){
- onChange=options.onChange||(()=>{});onLuckyDesk=options.onLuckyDesk||(()=>{});onSet=options.onSet||(()=>{});
+ onChange=options.onChange||(()=>{});onLuckyDesk=options.onLuckyDesk||(()=>{});onSmash=options.onSmash||(()=>{});onSet=options.onSet||(()=>{});
  $('btn-blindbox').onclick=()=>openPanel(false);$('bb-close').onclick=closePanel;$('bb-tab-delivery').onclick=toDelivery;$('bb-tab-office').onclick=toCollection;
  window.addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&phase!=='meeting'&&!officeExplorer?.menuOpen)closePanel()});
- $('language-toggle')?.addEventListener('click',()=>{if(open&&phase!=='meeting')queueMicrotask(sync)});
+ document.addEventListener('fab-languagechange',()=>{if(open&&phase!=='meeting')queueMicrotask(sync)});
  initTearGesture();refreshBlindboxBadge();
 }

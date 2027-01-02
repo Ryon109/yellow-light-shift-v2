@@ -239,7 +239,8 @@ export const tasks = {
 
   hold(ctx) {
     const d = diffLevel(ctx);
-    const fallMs = Math.max(720, Math.round(1280 - d * 190));
+    // Give every difficulty about 15% more reaction time; retain the ramp.
+    const fallMs = Math.round(1.15 * Math.max(720, Math.round(1280 - d * 190)));
     const b = board(ctx, '點選跑道、拖曳或按左右鍵，接住 3 片晶圓。', '<div class="lotTrack"><i></i><b>HOLD</b></div><output></output>');
     const field = b.firstChild, wafer = field.firstChild, tray = field.lastChild;
     let lane = 1, target = pick([0, 2]), count = 0, raf;

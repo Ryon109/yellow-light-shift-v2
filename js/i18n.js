@@ -8,10 +8,19 @@ const lookup=new Map(entries);
 const re=new RegExp(entries.map(([s])=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');
 export function tr(value){
  if(typeof value!=='string'||lang!=='en'||!/[\u3400-\u9fff]/.test(value))return value;
- return value.replace(re,s=>lookup.get(s)).replace(/[、，]/g,', ').replace(/（/g,' (').replace(/）/g,')').replace(/：/g,': ').replace(/。/g,'.').replace(/！/g,'!').replace(/？/g,'?').replace(/；/g,'; ');
+ // Numeric templates are translated as units, not by replacing single Han characters.
+ const formatted=value
+ .replace(/剩餘\s*(\d+)\s*個/g,'Remaining $1')
+ .replace(/(\d+)\s*個(?=$|[！。；）])/g,'$1')
+ .replace(/每\s*(\d+(?:\.\d+)?) 秒自動消除彈出的干擾來電/g,'Automatically dismiss calls every $1s')
+ .replace(/結算獲得扭蛋幣 ×([\d.]+) 倍/g,'Earn coins at settlement ×$1')
+ .replace(/每\s*(\d+) 秒憑直覺自動解 1 個警報（(\d+)% 成功，失手凸槌扣 5% 妥善率）/g,'Attempt one alarm every $1s ($2% success; a miss costs 5% AVL)')
+ .replace(/每班抵銷\s*(\d+) 次小關卡失敗（3★ 起可保留 Combo）/g,'Block $1 failure per shift (preserve combo from 3★)')
+ .replace(/每班抵銷\s*(\d+) 次小關卡失敗，並保留 Combo/g,'Block $1 failures per shift and preserve combo');
+ return formatted.replace(re,s=>lookup.get(s)).replace(/[、，]/g,', ').replace(/（/g,' (').replace(/）/g,')').replace(/：/g,': ').replace(/。/g,'.').replace(/！/g,'!').replace(/？/g,'?').replace(/；/g,'; ');
 }
 const texts=new WeakMap(),attrs=new WeakMap();
-const skip='script,style,textarea,select,input,code,pre,[data-no-i18n]';
+const skip='script,style,textarea,input,code,pre,[data-no-i18n]';
 const names=['title','aria-label','placeholder','alt'];
 function renderText(node){
  if(!node.parentElement||node.parentElement.closest(skip))return;
@@ -39,12 +48,12 @@ function walk(node){
 let observer;
 function repaint(){
  observer?.disconnect();document.documentElement.lang=lang;walk(document.documentElement);
- const b=document.getElementById('language-toggle');if(b){b.textContent=lang==='en'?'繁中':'EN';b.setAttribute('aria-label',lang==='en'?'Switch to Traditional Chinese':'Switch to English');}
+ document.querySelectorAll('#language-toggle,[data-language-toggle]').forEach(b=>{b.textContent=b.id==='language-toggle'?(lang==='en'?'繁中':'EN'):(lang==='en'?'Language: English / 繁中':'語言：繁體中文 / EN');b.setAttribute('aria-label',lang==='en'?'Switch to Traditional Chinese':'Switch to English');});
  observer?.observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:names});
 }
 export function initLanguage(){
  observer=new MutationObserver(records=>{for(const r of records){if(r.type==='characterData')renderText(r.target);else if(r.type==='attributes')renderAttr(r.target);else r.addedNodes.forEach(walk);}});
- const b=document.getElementById('language-toggle');b?.addEventListener('click',()=>{lang=lang==='en'?'zh-Hant':'en';try{localStorage.setItem(KEY,lang)}catch{}repaint();});
+ document.querySelectorAll('#language-toggle,[data-language-toggle]').forEach(b=>b.addEventListener('click',()=>{lang=lang==='en'?'zh-Hant':'en';try{localStorage.setItem(KEY,lang)}catch{}repaint();document.dispatchEvent(new CustomEvent('fab-languagechange',{detail:{lang}}));}));
  repaint();
  // Localize subsequent canvas text and native confirmation prompts. Existing textures may need reload.
  const proto=window.CanvasRenderingContext2D?.prototype;

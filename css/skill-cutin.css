@@ -18,3 +18,11 @@
 @media(prefers-reduced-motion:reduce){.fab-skill-cutin:not(.in-game).playing{animation-name:fabCutInReduced}}
 
 .cutin-card{opacity:.80}.cutin-paper{opacity:.69}.cutin-word{background:#1f2838ca}
+/* Delayed local skill impact: small, non-interactive ring, no full-screen flash. */
+.fab-skill-target[hidden]{display:none!important}
+.fab-skill-target{position:fixed;z-index:7999;pointer-events:none;border:2px solid var(--target-color,#eab957);border-radius:50%;box-shadow:0 0 8px var(--target-color,#eab957),inset 0 0 6px #fff7ce75;color:#fff7d3;opacity:0}
+.fab-skill-target i,.fab-skill-target b{position:absolute;font-size:15px;font-style:normal;text-shadow:0 0 5px var(--target-color,#eab957)}
+.fab-skill-target i{top:-8px;right:3px}.fab-skill-target b{bottom:-5px;left:0}
+.fab-skill-target.playing{animation:fabTargetGlow .42s ease-out both}
+@keyframes fabTargetGlow{0%{opacity:0;transform:scale(.75)}22%{opacity:.95;transform:scale(1.06)}100%{opacity:0;transform:scale(1.2)}}
+@media(prefers-reduced-motion:reduce){.fab-skill-target.playing{animation:fabTargetStill .42s linear both}@keyframes fabTargetStill{0%,100%{opacity:0}20%,70%{opacity:.7}}}

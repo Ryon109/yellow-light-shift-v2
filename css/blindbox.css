@@ -95,3 +95,11 @@
 @keyframes bb-particle{0%{opacity:0;transform:translate(-50%,-50%) scale(.15)}15%{opacity:1}85%{opacity:.85}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--turn)) scale(.36)}}
 @keyframes bb-secret{from{opacity:0;transform:translateX(-50%) scale(.6)}25%{opacity:1;transform:translateX(-50%) scale(1.1)}70%{opacity:1;transform:translateX(-50%) scale(1)}to{opacity:0}}
 @media(prefers-reduced-motion:reduce){#bb-effect.bb-burst{display:none}}
+/* Compact inventory actions: only shown near a takeable item or while carrying. */
+.bb-office-props{position:absolute;z-index:3;left:50%;bottom:calc(env(safe-area-inset-bottom) + 14px);transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,1fr);gap:4px;width:min(35vw,135px);padding:5px;background:#25343cce;border:1px solid #faf0cb60;border-radius:12px;pointer-events:auto}
+.bb-office-props[hidden],.bb-office-props button[hidden]{display:none!important}
+.bb-office-props small{color:#fff4d1;text-align:center;font-size:11px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}
+.bb-office-props .dream-action-btn{min-height:34px;padding:5px 6px;font-size:12px;line-height:1.15;background:#ffdc94;color:#27313e;border-radius:8px;box-shadow:0 2px #423a35;border:1px solid #533f2e}
+.bb-office-props .prop-throw{background:#f3a783}
+.bb-office-props{box-sizing:border-box;width:min(31vw,125px)}
+@media(max-width:350px){.bb-office-props{left:12px;bottom:calc(env(safe-area-inset-bottom) + 124px);transform:none;width:min(39vw,126px)}}
