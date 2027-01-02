@@ -182,7 +182,7 @@ class AudioManager {
       if(this.ctx.currentTime-this._themeStartedAt>(this._themeBuffer?.duration||Infinity)+.6){this._lastThemeSong=this._themeSong;this._stopTheme();this._themeSong=null;this._themeBuffer=null}
       else return;
     }
-    const available=['shift-theme','after-shift-theme','happy-clockout-theme'].filter(n=>!this._themeErrors.has(n));
+    const available=['shift-theme','after-shift-theme','happy-clockout-theme','euv-miracle-theme'].filter(n=>!this._themeErrors.has(n));
     if(!available.length){this._themeFailed=true;this._startSequencer();return}
     if(!available.includes(this._themeSong)){const candidates=available.length>1?available.filter(n=>n!==this._lastThemeSong):available;this._themeSong=candidates[Math.floor(Math.random()*candidates.length)]??available[0]}
     const name=this._themeSong;
@@ -195,7 +195,7 @@ class AudioManager {
     const source=this.ctx.createBufferSource();source.buffer=this._themeBuffer;source.loop=false;
     // Measured integrated loudness: -27.9 / -17.9 / -11.3 LUFS. Normalize in playback,
     // leaving the actual supplied audio bytes untouched and the user's volume in control.
-    const level={'shift-theme':3.12,'after-shift-theme':.99,'happy-clockout-theme':.462}[name]||1;
+    const level={'shift-theme':3.12,'after-shift-theme':.99,'happy-clockout-theme':.462,'euv-miracle-theme':.451}[name]||1;
     const fade=this.ctx.createGain();fade.gain.setValueAtTime(0,this.ctx.currentTime);fade.gain.linearRampToValueAtTime(level,this.ctx.currentTime+.40);
     const duration=this._themeBuffer.duration;const now=this.ctx.currentTime;
     if(duration>1.4){fade.gain.setValueAtTime(level,now+duration-.45);fade.gain.linearRampToValueAtTime(0,now+duration)}

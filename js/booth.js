@@ -133,7 +133,7 @@ export function shoot(view,look,id,target){
   const peer=buildCharacter3D({charId:CHARACTERS[id==='mae_angry'?2:6].id,suitId:'suit_white'});
   peer.position.set(-.67,.02,.24);peer.scale.setScalar(.93);pose(peer,id==='dd_teach'?'victory':'longdown');peer.rotation.y=.42;scene.add(peer);
   shadow(scene,-.67,.22,.55,.25);
-  label(scene,id==='dd_teach'?'DD':'MAE',.29,.105,-.49,.57,.54)
+  label(scene,id==='dd_teach'?'長官':'MAE',.29,.105,-.49,.57,.54)
  }
  if(id==='emo_boom'){
   m.children.forEach((o,i)=>{o.rotation.z=(i%2?1:-1)*.25;o.position.y+=.29;o.position.x-=.32});

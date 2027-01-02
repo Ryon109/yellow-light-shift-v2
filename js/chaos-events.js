@@ -28,7 +28,7 @@ export const CAMEO_EVENTS = [
   { id: 'rong', icon: '🦕', name: '榮哥路過',     text: '「辛苦啦，拿去買飲料！」獲得 +30 🪙' },
   { id: 'wang', icon: '🐶', name: '旺哥路過',     text: '「先喘口氣，這 3 秒我幫你頂著！」妥善率暫停下降 3 秒' },
   { id: 'atu',  icon: '👴', name: '凸槌阿塗路過', text: '「欸我碰一下…怎麼警報換位置了？」警報順序隨機洗牌！' },
-  { id: 'dd',   icon: '🕶', name: 'DD 突擊盯場', text: '盯場 8 秒：不失誤發 +500 分獎金，失誤多扣 6% 妥善率！' }
+  { id: 'dd',   icon: '🕶', name: '長官 突擊盯場', text: '盯場 8 秒：不失誤發 +500 分獎金，失誤多扣 6% 妥善率！' }
 ];
 
 export function rollCameo(activeCharId, rng = Math.random) {

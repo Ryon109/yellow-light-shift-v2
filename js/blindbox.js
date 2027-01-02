@@ -1,3 +1,9 @@
+import {showSkillCutIn} from './skill-cutin.js';
+import {ModelCache,loadGLTFModel,ModelScopeClosedError} from './model-cache.js';
+import {AdaptiveRenderBudget} from './render-budget.js';
+import {createMeetingRoom,MEETING_LAYOUT} from './meeting-room.js';
+import {openMeetingGame} from './meeting-game.js';
+import {activeMeetingTitle,applyMeetingResult,sanitizeMeeting} from './meeting-record.js';
 import {surface,lightArt,tuneFigure} from './art-materials.js';
 import {OFFICE_DEPTH,officePropZ,officeWallZ} from './office-layout.js';
 import {sceneFade} from './scene-transition.js';
@@ -26,16 +32,27 @@ const seriesName=()=>chosenSeries==='series2'?L('第二彈 · 台灣零食玩偶
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 let onChange=()=>{},open=false,tab='delivery',phase='idle',reveal=null,loadToken=0,start=0,raf=0,tear=0;
 let renderer,scene,cam,lights,rail,trolley,boxRoot,strip,glove,showcase,officeRoom,roomFigures=[],figure,figureId,orbit=0.7,zoom=1,officeFocus=false,drag=null,sceneMode;
-let stationContact=null;
+let stationContact=null;let meetingGameDispose=null,returnFromMeeting=false,meetingRoomState=null;
 let figureActor=null,roomActors=[],officeExplorer=null,officeVisit=false,collectionOnly=false,onLuckyDesk=()=>{},officeLightRig=null,officeDayState=null,nextOfficeClock=0;
-function stopExplore(){if(officeExplorer){officeExplorer.destroy();officeExplorer=null}}
+function stopExplore(){if(meetingGameDispose){const dispose=meetingGameDispose;meetingGameDispose=null;dispose()}if(officeExplorer){officeExplorer.destroy();officeExplorer=null}}
 const fullSet=()=>completeSet(state().owned,chosenSeries);
 let lastBoxRender=0,officeDirty=true,lastOfficeSignature='';
-let loader,loading=new Map(),textures={},fallback=false,figureBaseScale=1;
+let loader,textures={},fallback=false,figureBaseScale=1,modelScope=null,shelfScope=null,shelfGeneration=0;
+const modelCache=new ModelCache({load:id=>loadGLTFModel(loader,ROOT+id+'.glb',root=>{if(id!=='office')tuneFigure(T,root,{shelf:id.startsWith('shelf/')||id.startsWith('snacks/'),secretGold:/^(?:shelf\/)?(?:acheng|s02_gold_puff)$/.test(id)})})});
+const renderBudget=new AdaptiveRenderBudget();
+function renderFrame(now,continuous){const begun=performance.now();renderer.render(scene,cam);renderBudget.observe(now,{drawMs:performance.now()-begun,continuous,visible:!document.hidden,powerSaving:!!getSave().powerSaving})}
+
 let temporaryGeometries=new Set(),temporaryMaterials=new Set(),temporaryTextures=new Set();
 const sceneryOwned=()=>({geometries:temporaryGeometries,materials:temporaryMaterials,textures:temporaryTextures});
 function tempMat(m){temporaryMaterials.add(m);return m;}
-function cleanupScene(){stopExplore();for(const g of temporaryGeometries)g.dispose();for(const m of temporaryMaterials)m.dispose();for(const t of temporaryTextures)t.dispose();temporaryTextures.clear();temporaryGeometries.clear();temporaryMaterials.clear();}
+function cleanupScene(){
+ stopExplore();
+ scene?.traverse(o=>{if(o.isLight&&o.shadow){o.shadow.map?.dispose();o.shadow.mapPass?.dispose();o.shadow.map=null;o.shadow.mapPass=null;}});
+ for(const g of temporaryGeometries)g.dispose();for(const m of temporaryMaterials)m.dispose();for(const t of temporaryTextures)t.dispose();
+ temporaryTextures.clear();temporaryGeometries.clear();temporaryMaterials.clear();
+ scene?.clear();scene=null;figure=officeRoom=null;roomFigures=[];roomActors=[];rail=trolley=boxRoot=strip=glove=showcase=stationContact=null;officeLightRig=officeDayState=null;meetingRoomState=null;lights=null;
+ renderer?.renderLists?.dispose();shelfScope?.close();shelfScope=null;++shelfGeneration;modelScope?.close();modelScope=null;renderBudget.resetTiming();
+}
 const state=()=>getSave().blindbox;
 const time=()=>performance.now();
 const ease=t=>t*t*(3-2*t);
@@ -75,17 +92,17 @@ function ensureRenderer(){
   renderer=new T.WebGLRenderer({canvas:$('bb-canvas'),alpha:false,antialias:true,powerPreference:'low-power'});
   renderer.setPixelRatio(renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true}));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   cam=new T.PerspectiveCamera(42,1,.05,120);loader=new T.GLTFLoader();
-  $('bb-canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback=true;renderer=null;showFallback()},{once:true});
+  $('bb-canvas').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback=true;cleanupScene();modelCache.clearIdle();renderer=null;showFallback()},{once:true});
   textures={};const tex=new T.TextureLoader();for(const series of ['series1','series2']){textures[series]={};for(const x of ['front','back','side','top']){const v=tex.load(ROOT+(series==='series2'?'series02/'+x+'.png':x+'.jpg'));v.encoding=T.sRGBEncoding;v.anisotropy=2;textures[series][x]=new T.MeshStandardMaterial({map:v,roughness:.78,envMapIntensity:.24,color:0xffffff})}}
  }catch(err){console.warn('[blindbox]',err);fallback=true;showFallback()}
 }
-function resource(id){
- if(!loading.has(id))loading.set(id,new Promise((resolve,reject)=>loader.load(ROOT+id+'.glb',a=>{if(id!=='office')tuneFigure(T,a.scene,{shelf:id.startsWith('shelf/')||id.startsWith('snacks/'),secretGold:/^(?:shelf\/)?(?:acheng|s02_gold_puff)$/.test(id)});resolve(a.scene)},undefined,reject)).catch(e=>{loading.delete(id);throw e}));
- return loading.get(id)
+function resource(id,token=loadToken){
+ if(token!==loadToken||!modelScope)return Promise.reject(new ModelScopeClosedError());
+ return modelScope.load(id);
 }
 function setupScene(mode){
  if(fallback)return;
- cleanupScene();scene=new T.Scene();lightArt(T,scene);sceneMode=mode;cam.fov=mode==='office'&&phase==='explore'?77:43;cam.updateProjectionMatrix();officeDirty=true;lastOfficeSignature='';officeLightRig=null;officeDayState=null;nextOfficeClock=0;renderer.toneMappingExposure=mode==='office'?.76:.88;renderer.shadowMap.enabled=mode==='office'&&!getSave().powerSaving;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
+ cleanupScene();modelScope=modelCache.scope();scene=new T.Scene();lightArt(T,scene);sceneMode=mode;cam.fov=mode==='office'&&phase==='explore'?77:43;cam.updateProjectionMatrix();officeDirty=true;lastOfficeSignature='';officeLightRig=null;officeDayState=null;nextOfficeClock=0;renderer.toneMappingExposure=mode==='office'?.76:.88;renderer.shadowMap.enabled=mode==='office'&&!getSave().powerSaving;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;scene.background=new T.Color(mode==='office'?0xdde5e8:0x172537);
  scene.fog=mode==='office'?null:new T.FogExp2(0x172537,.046);
  lights=new T.Group();scene.add(lights);
  lights.add(new T.HemisphereLight(mode==='office'?0xf4faff:0xe9eafb,mode==='office'?0x7f827e:0x8a6855,mode==='office'?.53:.60));
@@ -139,7 +156,7 @@ async function showFigure(id,silhouette,token=loadToken){
  try{
   if(token!==loadToken||!open||sceneMode!=='delivery')return;
   {
-   const asset=await resource(id);
+   const asset=await resource(id,token);
    if(token!==loadToken||!open||sceneMode!=='delivery')return;
    if(figure)scene.remove(figure);figure=asset.clone(true);figureId=id;figureActor=null;
    if(silhouette)figure.traverse(o=>{if(o.isMesh)o.material=tempMat(new T.MeshBasicMaterial({color:0x030507,toneMapped:false}))});
@@ -155,12 +172,12 @@ async function setupOffice(tableau=false){
  officeRoom=null;roomFigures=[];roomActors=[];collectionOnly=phase==='office';
  if(collectionOnly){setupDisplayShelf(token);return}
  try{
-   const model=await resource('office');if(token!==loadToken||!open||fallback||tab!=='office')return;
-   const scenery=createScenery(T,scene,sceneryOwned(),{office:true,enclosed:phase==='explore'});officeRoom=model.clone(true);scene.add(officeRoom);if(phase==='explore')scenery.scale.z=OFFICE_DEPTH;officeDayState=prepareOffice(T,officeRoom,scene,sceneryOwned(),{block,sphere,cyl,mesh,mat},{explore:phase==='explore',teaPrice:base=>authorPrice(getSave(),base)});officeDayState.backdrop=scenery.getObjectByName('office-exterior-backdrop');updateOfficeLight();renderer.shadowMap.needsUpdate=true;officeDirty=true;
+   const model=await resource('office',token);if(token!==loadToken||!open||fallback||tab!=='office')return;
+   const scenery=createScenery(T,scene,sceneryOwned(),{office:true,enclosed:phase==='explore'});officeRoom=model.clone(true);scene.add(officeRoom);if(phase==='explore')scenery.scale.z=OFFICE_DEPTH;officeDayState=prepareOffice(T,officeRoom,scene,sceneryOwned(),{block,sphere,cyl,mesh,mat},{explore:phase==='explore',teaPrice:base=>authorPrice(getSave(),base)});officeDayState.backdrop=scenery.getObjectByName('office-exterior-backdrop');officeDayState.panorama=scenery.getObjectByName('office-exterior-panorama');updateOfficeLight();renderer.shadowMap.needsUpdate=true;officeDirty=true;
    if(phase==='explore'){
-    makeOfficeRecordBoard(officeRoom);makeOfficeHandover(officeRoom);
+    makeOfficeRecordBoard(officeRoom);makeOfficeHandover(officeRoom);makeMeetingDoor(officeRoom);makeLifePosters(officeRoom);
     const save=getSave(),avatar=buildCharacter3D({charId:save.selectedChar,suitId:save.selectedSuit,casual:true,lowDetail:true});
-    avatar.scale.setScalar(.59);
+    avatar.scale.setScalar(.59);applyAvatarTitle(avatar,save);
     avatar.traverse(o=>{if(o.isMesh){temporaryGeometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])temporaryMaterials.add(m);o.castShadow=false}});
     // Physical coworkers are not collectibles; their presence cannot change an award.
     const coworkers=[],pool=CHARACTERS.filter(c=>c.id!==save.selectedChar&&!c.secretUnlock);let choices=[];for(let i=0;i<2;i++)choices.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
@@ -173,16 +190,16 @@ async function setupOffice(tableau=false){
     for(let i=0;i<4;i++){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([-.14,.04,0,0,0,0,.14,.04,0,-.14,.04,0,-.05,-.045,0,0,0,0,0,0,0,.05,-.045,0,.14,.04,0],3));g.computeVertexNormals();temporaryGeometries.add(g);const m=tempMat(new T.MeshBasicMaterial({color:0x60717e,side:T.DoubleSide}));const v=new T.Mesh(g,m);v.position.set(i*.40,-i*.10,0);birds.add(v)}scene.add(birds);
     // Six small CC0 food props from Kenney Food Kit (2.0), arranged on the shelf.
     const snacks=['candy-bar-wrapper','chocolate-wrapper','cookie-chocolate','soda-can','carton-small','bag'];
-    snacks.forEach((id,i)=>resource('snacks/'+id).then(src=>{
+    snacks.forEach((id,i)=>resource('snacks/'+id,token).then(src=>{
       if(token!==loadToken||!open||phase!=='explore')return;
       for(let j=0;j<2;j++){const o=src.clone(true),box=new T.Box3().setFromObject(o),size=box.getSize(new T.Vector3()),scale=.23/Math.max(size.x,size.y,size.z,.01),at=box.getCenter(new T.Vector3());
        const y=[.17,.64,1.11][Math.floor(i/2)],x=1.58+(i%2)*.29+j*.10;o.scale.setScalar(scale*.83);o.position.set(x-at.x*scale*.83,y-box.min.y*scale*.83,officePropZ(2.58)-at.z*scale*.83);o.traverse(n=>{if(n.isMesh){n.castShadow=true;n.receiveShadow=true}});scene.add(o)}officeDirty=true;renderer.shadowMap.needsUpdate=true;
-    }).catch(e=>console.warn('零食載入',id,e)));
+    }).catch(e=>e?.code!=='MODEL_SCOPE_CLOSED'&&console.warn('零食載入',id,e)));
     const drinkCup=new T.Group(),cupCanvas=document.createElement('canvas');cupCanvas.width=256;cupCanvas.height=128;const cupG=cupCanvas.getContext('2d');cupG.fillStyle='#c3a37e';cupG.fillRect(0,0,256,128);cupG.fillStyle='#f0e5c9';cupG.fillRect(0,26,256,76);cupG.fillStyle='#3f7257';cupG.font='bold 31px FabIcons,FabRound,sans-serif';cupG.textAlign='center';cupG.fillText('小名',70,61);cupG.fillText('小名',198,61);cupG.font='bold 17px FabIcons,FabRound,sans-serif';cupG.fillText('手作茶飲',70,86);cupG.fillText('手作茶飲',198,86);const cupTex=new T.CanvasTexture(cupCanvas);cupTex.encoding=T.sRGBEncoding;temporaryTextures.add(cupTex);const cupMat=tempMat(new T.MeshStandardMaterial({map:cupTex,roughness:.58}));cyl(drinkCup,0,.01,0,.09,.061,.23,cupMat);cyl(drinkCup,0,.132,0,.095,.095,.015,mat(0xf0e4c8));cyl(drinkCup,.025,.20,0,.011,.011,.17,mat(0x87513d));drinkCup.position.set(0,-.33,.115);avatar.userData.animRefs?.rightArm?.add(drinkCup);drinkCup.visible=false;
     $('modal-blindbox').classList.add('bb-office-full');sceneFade();
-    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,coworkers,drinkCup,onDeskSearch:searchDesk,teaPrice:base=>authorPrice(getSave(),base),onBuyTea:price=>{const game=getSave(),previous=game.coins;if(previous<price)return false;game.coins=previous-price;if(!persistSave()){game.coins=previous;return false}onChange();sfx('success');return true},avatarShadow:officeDayState.contact(),getLyricsTime:()=>audio.themePlaybackInfo(),isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
-     sfx('click');if(p.id==='display')toCollection();else if(p.id==='fabdoor')closePanel();
-    }});
+    officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,birds,coworkers,drinkCup,onDeskSearch:searchDesk,teaPrice:base=>authorPrice(getSave(),base),onBuyTea:price=>{const game=getSave(),previous=game.coins;if(previous<price)return false;game.coins=previous-price;if(!persistSave()){game.coins=previous;return false}onChange();sfx('success');if(isAuthor(game))showSkillCutIn(game.selectedChar);return true},avatarShadow:officeDayState.contact(),getLyricsTime:()=>audio.themePlaybackInfo(),getLyricCues:()=>getSave().lyricCues,isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,onPing:kind=>sfx(kind==='pantry'?'success':'item'),language:en,onSeriesStep:switchOfficeSeries,seriesLabel:seriesName,startAt:returnFromMeeting?[-1.75,officePropZ(2.32)]:null,markDirty:()=>officeDirty=true,onBoxes:toDelivery,onCatalogue:toCollection,onExit:closePanel,onInteract:p=>{
+     sfx('click');if(p.id==='display')toCollection();else if(p.id==='meeting')setupMeeting();else if(p.id==='fabdoor')closePanel();
+    }});returnFromMeeting=false;
    }
    if(tableau){
     // A distinct living diorama: the same CC0 office architecture, with
@@ -192,11 +209,11 @@ async function setupOffice(tableau=false){
     const fs=figuresFor(chosenSeries);
     for(let i=0;i<fs.length;i++){
       const f=fs[i];if(!state().owned[f.id])continue;
-      const [x,z,yaw]=spots[i];resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
+      const [x,z,yaw]=spots[i];resource('shelf/'+f.id,token).catch(()=>resource(f.id,token)).then(src=>{
        if(token!==loadToken||!open||phase!=='tableau')return;
        const g=src.clone(true),bb=new T.Box3().setFromObject(g),scale=.90/Math.max(.01,bb.max.y-bb.min.y);
        g.scale.setScalar(scale);g.position.set(x,.085-bb.min.y*scale,z);g.rotation.y=yaw;scene.add(g);roomFigures.push(g);officeDirty=true;renderer.shadowMap.needsUpdate=true;
-      }).catch(console.warn);
+      }).catch(e=>{if(e?.code!=='MODEL_SCOPE_CLOSED')console.warn(e)});
     }
     if(chosenSeries==='series2'){
      const stand=mat(0xdfa96b),accent=mat(0x7eb29a);
@@ -210,26 +227,34 @@ async function setupOffice(tableau=false){
     const m=tempMat(new T.MeshBasicMaterial({map:tex}));const sign=mesh(scene,new T.PlaneGeometry(2.3,.58),m,0,.25,2.88);sign.rotation.x=-.32;
     renderer.shadowMap.needsUpdate=true;return;
    }
-   const fs=figuresFor(chosenSeries);for(let i=0;i<fs.length;i++){
-    const f=fs[i];if(!state().owned[f.id])continue;
-    resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
-      if(token!==loadToken||tab!=='office'||!open)return;
-      const g=src.clone(true),bb=new T.Box3().setFromObject(g),scale=.39/Math.max(.01,bb.max.y-bb.min.y);g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.rotation.y=Math.PI/2;
-      const j=Math.floor(i/3),k=i%3;g.position.set(-6.52,.19+j*.51-bb.min.y*scale,.54-k*.46);
-      scene.add(g);roomFigures.push(g);renderer.shadowMap.needsUpdate=true;officeDirty=true;
-    }).catch(console.warn);
-   }
+   refreshOfficeShelf(token);
  }catch(err){if(token===loadToken&&open){console.warn('office',err);showFallback(true)}}
 }
 
+function refreshOfficeShelf(token=loadToken){
+ if(token!==loadToken||!scene||phase!=='explore')return;
+ for(const g of roomFigures)scene.remove(g);roomFigures=[];
+ shelfScope?.close();shelfScope=modelCache.scope();const scope=shelfScope,gen=++shelfGeneration,series=chosenSeries;
+ figuresFor(series).forEach((f,i)=>{if(!state().owned[f.id])return;
+  scope.load('shelf/'+f.id).catch(()=>scope.load(f.id)).then(src=>{
+   if(gen!==shelfGeneration||token!==loadToken||phase!=='explore'||!open)return;
+   const g=src.clone(true),bb=new T.Box3().setFromObject(g),scale=.39/Math.max(.01,bb.max.y-bb.min.y);g.scale.setScalar(scale);
+   g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});g.rotation.y=Math.PI/2;
+   g.position.set(-6.52,.19+Math.floor(i/3)*.51-bb.min.y*scale,1.37-(i%3)*.48);g.userData.figureId=f.id;
+   scene.add(g);roomFigures.push(g);officeDirty=true;renderer.shadowMap.needsUpdate=true;
+  }).catch(e=>{if(e?.code!=='MODEL_SCOPE_CLOSED')console.warn('shelf',e)});
+ });
+ officeDirty=true;renderer.shadowMap.needsUpdate=true;
+}
+function switchOfficeSeries(){if(phase!=='explore')return;chosenSeries=chosenSeries==='series1'?'series2':'series1';refreshOfficeShelf();sfx('click');return seriesName()}
 function setupDisplayShelf(token){
  createScenery(T,scene,sceneryOwned(),{office:false});const wood=mat(0xa58257,0,.78),edge=mat(0x725b44,0,.8),bg=mat(0x4d6271,0,.9);
  const g=new T.Group();g.name='blindbox-display-shelf';scene.add(g);block(g,0,1.05,-.28,2.12,2.02,.08,bg);
  for(const x of [-1.04,1.04])block(g,x,1.05,0,.08,2.10,.65,edge);
  for(const y of [.15,.70,1.25,1.80])block(g,0,y,0,2.12,.08,.65,wood);
- for(const [i,f] of figuresFor(chosenSeries).entries()){if(!state().owned[f.id])continue;resource('shelf/'+f.id).catch(()=>resource(f.id)).then(src=>{
+ for(const [i,f] of figuresFor(chosenSeries).entries()){if(!state().owned[f.id])continue;resource('shelf/'+f.id,token).catch(()=>resource(f.id,token)).then(src=>{
   if(token!==loadToken||!open||!collectionOnly)return;const o=src.clone(true),bb=new T.Box3().setFromObject(o),scale=.42/Math.max(.01,bb.max.y-bb.min.y);o.scale.setScalar(scale);o.position.set(-.61+(i%3)*.61,.19+Math.floor(i/3)*.55-bb.min.y*scale,.04);scene.add(o);roomFigures.push(o);officeDirty=true;
- }).catch(console.warn)}
+ }).catch(e=>{if(e?.code!=='MODEL_SCOPE_CLOSED')console.warn(e)})}
  officeDirty=true;
 }
 function searchDesk(){
@@ -237,6 +262,67 @@ function searchDesk(){
  const oldCoins=s.coins;s.officeGoodLuck={...a,checked:true};if(a.found===true)s.coins+=Math.max(10,Math.min(20,Number(a.amount)||10));
  if(!persistSave()){s.coins=oldCoins;s.officeGoodLuck=a;return '無法儲存，稍後再試。'}
  onChange();if(a.found===true){const found=s.coins-oldCoins;onLuckyDesk();sfx('success');return '哇，抽屜裡有 '+found+' 扭蛋幣！'}return '只有迴紋針跟一張舊便條。下班再來看看。';
+}
+function applyAvatarTitle(avatar,save){
+ const t=activeMeetingTitle(save);if(t){avatar.userData.displayTitle=en()?t.en:t.zh;avatar.userData.authorTitle=t.id==='author';}
+}
+function makeLifePosters(room){
+ const c=document.createElement('canvas');c.width=768;c.height=768;const g=c.getContext('2d');
+ const data=[['ESG 環保日','自備杯 · 少一點塑膠','本週五 12:00','♻','#6c9571'],['本週餐廳特賣','雞腿飯 85 元','甜點買一送一','🍱','#b28a59'],['失物招領','誰的咖啡杯？','第三天了拜託認領','☕','#8699aa'],['週五團購','珍奶．豆花．雞排','先下哨再取餐','🎁','#ae7d81']];
+ data.forEach(([title,line,small,icon,color],i)=>{
+  const x=(i%2)*384,y=Math.floor(i/2)*384;g.fillStyle='#e7d9bd';g.fillRect(x,y,384,384);g.fillStyle=color;g.fillRect(x+12,y+12,360,360);g.fillStyle='#fff4da';g.fillRect(x+24,y+24,336,336);
+  g.fillStyle=color;g.font='bold 48px FabIcons,FabRound,sans-serif';g.textAlign='center';g.fillText(icon,x+192,y+104);
+  g.font='bold 40px FabRound,sans-serif';g.fillText(title,x+192,y+168,310);g.font='30px FabRound,sans-serif';g.fillText(line,x+192,y+235,310);g.font='24px FabRound,sans-serif';g.fillText(small,x+192,y+302,300);g.fillRect(x+80,y+326,224,2);
+ });
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;temporaryTextures.add(t);const m=tempMat(new T.MeshStandardMaterial({map:t,roughness:.92,side:T.DoubleSide}));
+ const mounts=[[-7.18,1.66,-3.19,Math.PI/2],[-6.21,1.73,officeWallZ(2.84)-.025,Math.PI],[-7.18,1.66,2.80,Math.PI/2],[2.83,1.77,officeWallZ(2.84)-.024,Math.PI]];
+ mounts.forEach(([x,y,z,ry],i)=>{const geo=new T.PlaneGeometry(.60,.60),uv=geo.attributes.uv;for(let j=0;j<uv.count;j++){uv.setXY(j,uv.getX(j)*.5+(i%2)*.5,uv.getY(j)*.5+(1-Math.floor(i/2))*.5)}const o=mesh(room,geo,m,x,y,z);o.name='Office lifestyle poster '+i;o.rotation.y=ry});
+}
+function makeMeetingDoor(room){
+ const z=officeWallZ(2.84)-.08,x=-1.75,frame=mat(0x647f8c,.25,.56),glass=mat(0xa5c0c8,0,.32);
+ block(room,x,1.10,z,1.48,2.12,.10,frame).name='Meeting entrance frame';
+ block(room,x,1.10,z-.065,1.28,1.92,.036,glass);block(room,x-.49,1.05,z-.10,.065,.28,.045,mat(0xc3cfd4,.80,.30));
+ const c=document.createElement('canvas');c.width=512;c.height=128;const g=c.getContext('2d');g.fillStyle='#476577';g.fillRect(0,0,512,128);g.fillStyle='#fff4d8';g.font='bold 66px FabRound,sans-serif';g.textAlign='center';g.fillText('會議室  →',256,88);
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;temporaryTextures.add(t);const m=tempMat(new T.MeshStandardMaterial({map:t,roughness:.87,side:T.DoubleSide}));const sign=mesh(room,new T.PlaneGeometry(1.32,.33),m,x,2.43,z-.09);sign.rotation.y=Math.PI;
+}
+function commitMeeting(result){
+ const save=getSave(),before={meeting:save.meeting,coins:save.coins,tickets:save.blindbox.tickets};
+ const award=applyMeetingResult(save,result);
+ if(!award)return false;
+ if(!persistSave()){save.meeting=before.meeting;save.coins=before.coins;save.blindbox.tickets=before.tickets;return false}
+ onChange();refreshBlindboxBadge();meetingRoomState?.updateRecord(save);const t=activeMeetingTitle(save);officeExplorer?.setPlayerTitle(t?(en()?t.en:t.zh):'',t?.id==='author');return award;
+}
+function beginMeetingTask(){
+ if(phase!=='meeting'||meetingGameDispose||!officeExplorer)return;
+ officeExplorer.suspend();
+ meetingGameDispose=openMeetingGame({parent:$('bb-stage'),save:getSave,commit:commitMeeting,language:en,powerSaving:()=>getSave().powerSaving,playSfx:sfx,
+  onClose:()=>{meetingGameDispose=null;if(phase==='meeting'){officeExplorer?.resume();officeDirty=true}},
+  onComplete:()=>{officeDirty=true}
+ });
+}
+function setupMeeting(){
+ if(!officeVisit||!open||fallback)return;
+ ++loadToken;phase='meeting';tab='office';setupScene('office');sceneMode='meeting';
+ $('modal-blindbox').classList.add('bb-office-full');$('bb-stage').classList.add('office');$('bb-bubble').hidden=true;$('bb-box-zoom').hidden=true;$('bb-fallback').hidden=true;sceneFade();
+ const save=getSave(),M=meetingRoomState=createMeetingRoom(T,scene,sceneryOwned(),{block,cyl,sphere,mesh,mat},save);
+ const avatar=buildCharacter3D({charId:save.selectedChar,suitId:save.selectedSuit,casual:true,lowDetail:true});avatar.scale.setScalar(.59);applyAvatarTitle(avatar,save);
+ const ownActor=o=>o.traverse(n=>{if(n.isMesh){temporaryGeometries.add(n.geometry);for(const m of [].concat(n.material||[]))temporaryMaterials.add(m);n.castShadow=false}});
+ ownActor(avatar);
+ const pool=CHARACTERS.filter(c=>c.id!==save.selectedChar&&!c.secretUnlock),coworkers=[];
+ for(const [x,z,waypoints] of [[-2.45,-1.78,[[-2.45,-1.78],[-2.45,1.82],[-3.0,.0]]],[2.45,1.74,[[2.45,1.74],[2.45,-2.0],[3.1,.0]]]]){
+  const id=pool.splice(Math.floor(Math.random()*pool.length),1)[0]?.id||'rookie';
+  const npc=buildCharacter3D({charId:id,suitId:'suit_white',casual:true,lowDetail:true});npc.scale.setScalar(.55);ownActor(npc);const b=new T.Box3().setFromObject(npc);npc.position.set(x,.085-b.min.y,z);scene.add(npc);
+  coworkers.push({npc,id,name:CHARACTERS.find(c=>c.id===id)?.name,waypoints,shadow:M.contact(),floor:.085-b.min.y});
+ }
+ const seatedId=pool.splice(Math.floor(Math.random()*pool.length),1)[0]?.id||'rookie',seated=buildCharacter3D({charId:seatedId,suitId:'suit_white',casual:true,lowDetail:true});seated.scale.setScalar(.55);ownActor(seated);
+ const a=seated.userData.animRefs;seated.position.set(-1.35,.53-(a?.leftLeg.position.y||.389)*.55+.065,0);seated.rotation.y=Math.PI/2;
+ if(a){a.leftLeg.rotation.x=a.rightLeg.rotation.x=-1.44;a.leftArm.rotation.x=a.rightArm.rotation.x=-1.25;a.head.rotation.x=.10;for(const leg of [a.leftLeg,a.rightLeg])if(leg.userData.knee)leg.userData.knee.rotation.x=1.4;}
+ scene.add(seated);coworkers.push({npc:seated,id:seatedId,name:CHARACTERS.find(c=>c.id===seatedId)?.name,seated:true,waypoints:[],floor:seated.position.y});
+ cam.fov=77;cam.updateProjectionMatrix();renderer.shadowMap.needsUpdate=true;
+ officeExplorer=new OfficeExplorer({T,scene,camera:cam,canvas:$('bb-canvas'),avatar,coworkers,avatarShadow:M.contact(),layout:MEETING_LAYOUT,startAt:[0,2.65],roomKind:'meeting',titleText:L('白光會議室','White-light meeting room'),
+  getLyricsTime:()=>audio.themePlaybackInfo(),getLyricCues:()=>getSave().lyricCues,isMuted:()=>audio.muted,powerSaving:()=>getSave().powerSaving,language:en,markDirty:()=>officeDirty=true,
+  onInteract:p=>{sfx('click');if(p.id==='meeting-return'){returnFromMeeting=true;toOffice()}else if(p.id==='meeting-task')beginMeetingTask();else if(p.id==='meeting-board'){const m=sanitizeMeeting(getSave().meeting);officeExplorer?.speak(L('最高 '+m.best+' 分｜完成 '+m.clears+' 場','Best '+m.best+' / 1000 · '+m.clears+' completed'))}}
+ });officeDirty=true;
 }
 function makeOfficeRecordBoard(room){
  const s=getSave(),score=Number(s.stats.bestStdScore)||0;
@@ -289,12 +375,12 @@ function updateClock(){
 }
 function updateOfficeLight(){
  if(!officeDayState||!officeLightRig)return;
- const {day,dusk}=officeDaylight(),{sky,city,windows,backdrop}=officeDayState;
+ const {day,dusk}=officeDaylight(),{sky,city,windows,backdrop,panorama}=officeDayState;
  const skyColor=new T.Color(0x182747).lerp(new T.Color(0x9abed7),day).lerp(new T.Color(0xc08877),dusk*.50);
  for(const m of sky){m.color.copy(skyColor);m.emissive?.setHex(0x253b60);m.emissiveIntensity=.11*(1-day)}
  for(const [m,base] of city)m.color.copy(base).multiplyScalar(.38+.55*day);
  for(const m of windows){m.color.setHex(0x8fabbc).lerp(new T.Color(0xe2d29f),1-day);m.emissive?.setHex(0xf6ca75);m.emissiveIntensity=.30*(1-day)}
- if(backdrop?.material?.color)backdrop.material.color.setHex(0x344b70).lerp(new T.Color(0xd0dce4),day).lerp(new T.Color(0xd2a398),dusk*.25);
+ if(backdrop?.material?.color)backdrop.material.color.setHex(0x344b70).lerp(new T.Color(0xd0dce4),day).lerp(new T.Color(0xd2a398),dusk*.25);if(panorama?.material?.color&&backdrop?.material?.color)panorama.material.color.copy(backdrop.material.color);
  officeLightRig.rim.color.setHex(0x8ca7d8).lerp(new T.Color(0xf2e6d4),dusk*.6);officeLightRig.rim.intensity=.14+day*.49;
  // Ceiling key stays cool white at night. Static furniture shadows remain cached.
  officeLightRig.key.intensity=.89+day*.12;updateClock();officeDirty=true;
@@ -311,14 +397,14 @@ function showFallback(force=false){
 function resize(){
  if(!renderer)return;
  const e=$('bb-stage'),w=Math.max(1,e.clientWidth),h=Math.max(1,e.clientHeight);
- const pr=renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true});if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);officeDirty=true;}
+ const pr=renderBudget.ratio(renderPixelRatio(getSave().powerSaving,devicePixelRatio,innerWidth,{blindbox:true}),{powerSaving:!!getSave().powerSaving});if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);officeDirty=true;}
  if(renderer.domElement.width!==Math.floor(w*renderer.getPixelRatio())||renderer.domElement.height!==Math.floor(h*renderer.getPixelRatio())){renderer.setSize(w,h,false);officeDirty=true;}
- cam.aspect=w/h;cam.updateProjectionMatrix();
+ if(Math.abs(cam.aspect-w/h)>.0001){cam.aspect=w/h;cam.updateProjectionMatrix();officeDirty=true;}
 }
 function beginDelivery(){
  const s=getSave(),b=state(),pay=!b.tickets&&!b.pending;
  if(pay&&s.coins<blindboxPrice(s))return;
- const existing=!!b.pending;const pending=commitBox(save=>beginBox(save,Math.random,{pay,series:chosenSeries}));if(!pending)return;
+ const existing=!!b.pending;const pending=commitBox(save=>beginBox(save,Math.random,{pay,series:chosenSeries}));if(!pending)return;if(!existing&&pay&&collectorRate(s))showSkillCutIn(s.selectedChar);
  if(existing){phase=pending.stage==='delivered'?'tear':pending.stage==='torn'?'peekReady':'peek';start=time();sync();setupDelivery();return}
  chosenSeries=seriesFor(pending.id);phase='shipping';start=time();tear=0;tipNext=time()+900;sync();bubble(0);setupDelivery();sfx('item');
 }
@@ -362,7 +448,7 @@ function openPanel(afterClear=false){
 }
 function closePanel(){
  if(!open)return;clearBoxBurst();sceneFade();open=false;officeVisit=false;++loadToken;scratch?.destroy();scratch=null;$('modal-blindbox').classList.remove('bb-office-full');
- $('modal-blindbox').classList.add('hidden');document.body.classList.remove('bb-open');if(raf)cancelAnimationFrame(raf);raf=0;cleanupScene();scene=null;figureActor=null;roomActors=[];sfx('click');onChange();
+ $('modal-blindbox').classList.add('hidden');document.body.classList.remove('bb-open');if(raf)cancelAnimationFrame(raf);raf=0;cleanupScene();modelCache.clearIdle();scene=null;figureActor=null;returnFromMeeting=false;roomActors=[];sfx('click');onChange();
  $('btn-blindbox').focus({preventScroll:true});
 }
 function tabEffect(){clearBoxBurst();sceneFade()}
@@ -456,7 +542,9 @@ function renderTear(){$('bb-tear-fill').style.width=(tear*100)+'%';$('bb-tear-ha
 function loop(now){
  raf=0;if(!open)return;raf=requestAnimationFrame(loop);
  if(phase==='shipping'&&(now-start>(reduced()?250:3600)))startTear();if(['idle','shipping','tear'].includes(phase)&&now>=tipNext){tipNext=now+2500;bubble()}
- if(!renderer||!scene||fallback)return;resize();
+ if(!renderer||!scene||fallback)return;
+ if(sceneMode==='meeting'){if(meetingGameDispose)return;resize();if(officeExplorer?.update(now))officeDirty=true;if(!document.hidden&&officeDirty&&allowRender(getSave().powerSaving,now,lastBoxRender)){lastBoxRender=now;renderFrame(now,true);officeDirty=false}return;}
+ resize();
  if(sceneMode==='office'){
   if(now>=nextOfficeClock){nextOfficeClock=now+30000;updateOfficeLight()}
   if(phase==='explore'){if(officeExplorer?.update(now))officeDirty=true;}else{
@@ -490,11 +578,12 @@ function loop(now){
  }
  // The shelf room is static. Only update when a model loads, camera changes,
  // zoom changes or the canvas resizes. The animated diorama keeps its animation.
- const sig=sceneMode==='office'?[orbit,zoom,officeFocus,cam.aspect].join('|'):'';
- const demand=phase==='office'||phase==='explore'||phase==='tableau';
- if(['office','tableau'].includes(phase)&&sig!==lastOfficeSignature)officeDirty=true;
+ const sig=sceneMode==='office'?[phase,orbit,zoom,officeFocus,cam.aspect].join('|'):[phase,orbit,boxView,boxElev,boxZoom,tear,cam.aspect].join('|');
+ const animating=phase==='shipping'||now<shakeUntil||(phase==='peekReady'&&now-start<1500);
+ if(animating)officeDirty=true;const demand=!animating;
+ if(sig!==lastOfficeSignature)officeDirty=true;
  if(!document.hidden&&(!demand||officeDirty)&&allowRender(getSave().powerSaving,now,lastBoxRender)){
-   lastBoxRender=now;renderer.render(scene,cam);if(demand){officeDirty=false;lastOfficeSignature=sig;}
+   lastBoxRender=now;renderFrame(now,animating||phase==='explore');if(demand){officeDirty=false;lastOfficeSignature=sig;}
  }
 }
 function updateBoxZoom(delta=0){if(delta)boxZoom=clamp(boxZoom*delta,.80,1.65);const z=$('bb-box-zoom-value');if(z)z.textContent=Math.round(boxZoom*100)+'%'}
@@ -516,7 +605,7 @@ function initTearGesture(){
 export function initBlindbox(options={}){
  onChange=options.onChange||(()=>{});onLuckyDesk=options.onLuckyDesk||(()=>{});onSet=options.onSet||(()=>{});
  $('btn-blindbox').onclick=()=>openPanel(false);$('bb-close').onclick=closePanel;$('bb-tab-delivery').onclick=toDelivery;$('bb-tab-office').onclick=toCollection;
- window.addEventListener('keydown',e=>{if(open&&e.key==='Escape')closePanel()});
- $('language-toggle')?.addEventListener('click',()=>{if(open)queueMicrotask(sync)});
+ window.addEventListener('keydown',e=>{if(open&&e.key==='Escape'&&phase!=='meeting'&&!officeExplorer?.menuOpen)closePanel()});
+ $('language-toggle')?.addEventListener('click',()=>{if(open&&phase!=='meeting')queueMicrotask(sync)});
  initTearGesture();refreshBlindboxBadge();
 }

@@ -1,0 +1,39 @@
+#home-char-title{font-size:10px;max-width:135px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#79603a;line-height:1.25;font-weight:900}
+#home-char-title[hidden]{display:none}
+#home-char-title.author-title,.office-player-title.author-title,.title-choice.author-title strong{color:#fff3ac;background:linear-gradient(105deg,#986016,#fff8bd 37%,#d69b28 55%,#fff2b5 78%,#a87520);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 1px #72552e80)}
+.office-player-title{position:absolute;transform:translate(-50%,-100%);font-size:12px;font-weight:900;color:#f7efd8;text-shadow:0 1px 2px #24343b;background:#26343ac7;max-width:60%;border-radius:9px;padding:4px 8px;white-space:nowrap;pointer-events:none;z-index:4}
+.office-player-title.author-title{color:#fbe6a1;-webkit-background-clip:border-box;background-clip:border-box;background:#46351fcb;filter:none;text-shadow:0 0 3px #ffe191,0 2px #292119}
+#meeting-title-picker{z-index:9700}
+.meeting-title-panel{max-height:85dvh;overflow-y:auto}
+.meeting-title-list{display:grid;gap:7px;overflow:auto}
+.meeting-title-record{padding:10px 12px;border-radius:10px;background:#ded8c9;font-size:13px;color:#55523f;font-weight:900}
+.meeting-title-list .title-choice{min-height:58px;display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto auto;align-items:center;gap:0px 8px;text-align:left;padding:7px 10px;background:#f4efdf;color:#2e3440;border:2px solid #aaa18b;border-radius:12px}
+.title-choice b{grid-row:1/3;background:#4f6574;color:#fff0c5;border-radius:9px;text-align:center;padding:8px 2px}
+.title-choice strong{font-size:15px}.title-choice small{font-size:10px;color:#726953}
+.title-choice[aria-pressed=true]{border-color:#dca831;box-shadow:inset 0 0 0 2px #f4d880}
+.title-choice:disabled:not([aria-pressed=true]){opacity:.54}
+.meeting-title-list .author-title b{background:#936717;color:#ffeb9c}
+.meeting-room-hud .bb-office-actions button[hidden]{display:none!important}
+/* Same original manga composition is reused in the opening gate and update card. */
+#welcome-gate{
+ background:linear-gradient(to bottom,transparent 0%,#1f172242 38%,#1f1722bd 67%,#151019 100%),url('../assets/skill-cutin/declaration-cover.webp') center 24%/cover no-repeat,#241c20;
+ display:grid;place-items:end center;padding:14px 14px max(20px,env(safe-area-inset-bottom));
+}
+#welcome-gate .welcome-card{width:min(92vw,440px);max-height:58dvh;padding:14px 15px;gap:8px;border-radius:19px;background:#fff5dfee;backdrop-filter:none;overflow:auto;box-shadow:0 6px #292335,0 12px 30px #0007}
+#welcome-gate .welcome-intro{font-size:13px;line-height:1.45;margin:0}
+#welcome-gate .welcome-disclaimer{padding:7px 10px;font-size:11px}
+#welcome-gate .welcome-actions{gap:6px}
+@media(max-height:600px){#welcome-gate .welcome-card{max-height:78dvh;padding:10px;gap:5px}#welcome-gate{padding-bottom:12px}}
+@media(orientation:landscape) and (min-width:720px){#welcome-gate{background-position:center,center 30%;place-items:center end;padding:16px 5vw}#welcome-gate .welcome-card{max-height:91dvh;max-width:410px}}
+#home-char-title.author-title::before,.office-player-title.author-title::before,.title-choice.author-title strong::before{content:'👑 ';color:#d5a52b}
+.bb-office-world-actions{position:absolute;z-index:5;pointer-events:auto;transform:translate(-50%,-100%);display:grid;grid-auto-flow:row;gap:4px;justify-items:center;max-width:210px}
+.bb-office-world-actions[hidden]{display:none!important}
+.bb-office-world-actions .dream-action-btn{background:#ffd063;color:#252331;border:2px solid #27222e;border-radius:12px;box-shadow:0 3px #211e27;font-size:14px;font-weight:900;padding:8px 12px;min-height:43px;white-space:nowrap}
+.bb-office-world-actions.edge{opacity:.76}
+.bb-office-series-switch{display:flex;gap:4px;align-items:center;background:#263544e8;color:#fff1c2;padding:3px;border-radius:10px;pointer-events:auto;max-width:210px}
+.bb-office-series-switch[hidden]{display:none!important}
+.bb-office-series-switch span{font-size:10px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-office-series-switch button{width:36px;height:38px;border:1px solid #6c5540;background:#ffe8af;color:#332d2c;border-radius:8px;font-size:23px}
+.bb-office-pa{position:absolute;top:27%;left:10%;right:10%;z-index:4;pointer-events:none;background:#31465ce9;color:#fff3d2;font-size:13px;border:1px solid #dfbd75;border-radius:12px;padding:10px;box-shadow:0 2px 6px #25333e44;text-align:center}
+.bb-office-pa[hidden]{display:none!important}
+#lyric-sync-modal{z-index:9700}#lyric-sync-modal textarea,#lyric-sync-modal select{box-sizing:border-box;width:100%;padding:8px;border:1px solid #aaa18b;border-radius:9px;background:#fff9e9;color:#2d3340;font-size:14px}#lyric-sync-modal input[type=file]{max-width:100%;font-size:12px}.lyric-sync-status{font-size:12px;font-weight:800}

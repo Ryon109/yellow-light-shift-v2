@@ -1,0 +1,20 @@
+Skill cut-in SFX / 技能漫畫切入音效
+All sounds are non-musical, CC0 sources. Attribution optional, provided for transparency.
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+1) BigSoundBank — "Whoosh #1" (sound 0572), Joseph SARDIN.
+Source and explicit CC0 label: https://bigsoundbank.com/whoosh-1-s0572.html
+Downloaded WAV: https://bigsoundbank.com/UPLOAD/bwf-en/0572.wav
+Use: single air swoosh trimmed from 0.98–1.42 seconds, faded, converted to mono 24 kHz PCM, adjusted level.
+2) Kenney — Interface Sounds 1.0 (2020-02-11).
+Original pack: https://kenney.nl/assets/interface-sounds
+Downloaded from licensed mirror (Calinou; commit 4596a49eaf5a533948d49a47467f606bcdea70ff):
+https://codeload.github.com/Calinou/kenney-interface-sounds/zip/refs/heads/master
+Pack's CC0 license: https://github.com/Calinou/kenney-interface-sounds/blob/master/LICENSE.txt
+Use: bong_001.wav (brief comic thump) and glass_001.wav (brief glint), faded, resampled and attenuated.
+The downloaded pack's original license notice is preserved as LICENSE-KENNEY.txt.
+
+Outputs:
+skill-cutin.wav 0.58 s, mono 24 kHz 16-bit PCM, peak −12 dBFS; whoosh + light thump + glint.
+skill-cutin-soft.wav 0.53 s, mono 24 kHz 16-bit PCM, peak −15 dBFS; whoosh + glint.
+Both are layered edits of the above CC0 source effects, no music or other material used.

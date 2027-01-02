@@ -1,3 +1,4 @@
+import {TEA_WALL_SHIFT} from './office-layout.js';
 // Original, deterministic 256px material maps. No network requests and no animation loop.
 // Textures are tied to the scene's existing ownership/disposal sets.
 export function refineOfficeMaterials(T,room,own,helpers,{explore=false}={}){
@@ -91,8 +92,8 @@ export function refineOfficeMaterials(T,room,own,helpers,{explore=false}={}){
   box(white,x-.535,.945,z-.16,.007,.19,.14);
  }
  // A few stacked mugs, tissues and tea supplies on the existing tea counter.
- for(let i=0;i<3;i++){box(white,-4.44+i*.115,.975,2.44,.10,.05,.12);box(mint,-4.44+i*.115,1.01,2.44,.085,.025,.11)}
- box(paper,-3.65,.982,2.43,.27,.105,.16);box(white,-3.65,1.048,2.43,.055,.045,.08,0,.25);
+ for(let i=0;i<3;i++){box(white,-4.44+i*.115,.975,2.44+TEA_WALL_SHIFT,.10,.05,.12);box(mint,-4.44+i*.115,1.01,2.44+TEA_WALL_SHIFT,.085,.025,.11)}
+ box(paper,-3.65,.982,2.43+TEA_WALL_SHIFT,.27,.105,.16);box(white,-3.65,1.048,2.43+TEA_WALL_SHIFT,.055,.045,.08,0,.25);
  box(blue,2.03,.879,-2.04,.16,.11,.22);box(white,2.03,.941,-2.04,.12,.014,.17);
  // Subtle metal skirting and sill joints; all attached to the wall plane.
  helpers.block(room,-7.16,.15,0,.035,.13,5.55,silver).name='Office wall structure';helpers.block(room,-1.43,.15,2.79,11.34,.13,.035,silver).name='Office wall structure';

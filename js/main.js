@@ -1,3 +1,6 @@
+import {parseLRC,SONG_TIMING_SECONDS} from './lyric-timing.js';
+import {showSkillCutIn,preloadSkillCutIn,clearSkillCutIn} from './skill-cutin.js';
+import {MEETING_TITLES,AUTHOR_TITLE,activeMeetingTitle,sanitizeMeeting} from './meeting-record.js';
 import {openFabTutorial} from './fab-tutorial.js';
 import {foregroundElapsed} from './performance-settings.js';
 import {rollAccessoryReward,NEWYEAR_PITY,GEAR_ODDS} from './accessory-gacha.js';
@@ -204,6 +207,34 @@ function isAnyModalOpen() {
 }
 
 /* ==================== 5. 主畫面 UI 與發呆入夢監測 ==================== */
+function openLyricSync(){
+ const save=getSave();$('lyric-sync-modal')?.remove();const overlay=document.createElement('div');overlay.id='lyric-sync-modal';overlay.className='modal-backdrop';
+ const box=document.createElement('section');box.className='modal-box options meeting-title-panel';box.innerHTML='<div class="modal-head"><h2>歌詞同步</h2><button class="modal-close-btn" type="button">✕</button></div><p class="muted-text">目前內建歌詞是近似對時。匯入本機 LRC 時間戳歌詞後，依播放秒數準確切換。資料只存在本機。</p><select aria-label="歌曲"><option value="shift-theme">黃光值班大作戰</option><option value="after-shift-theme">留一盞燈給自己</option><option value="happy-clockout-theme">下哨啦！</option><option value="euv-miracle-theme">黃光之下的奇蹟</option></select><input type="file" accept=".lrc,.txt,text/plain"><textarea rows="6" placeholder="[00:12.50] 此句歌詞"></textarea><p class="lyric-sync-status" role="status"></p><button type="button" class="lyric-apply">套用時間軸</button><button type="button" class="lyric-clear">清除同步時間軸</button>';
+ const select=box.querySelector('select'),area=box.querySelector('textarea'),status=box.querySelector('.lyric-sync-status'),file=box.querySelector('input');
+ const show=()=>{const cues=save.lyricCues?.[select.value]||[];status.textContent=cues.length?'已保存 '+cues.length+' 個時間戳':'尚未匯入此曲的精準時間軸';area.value=cues.map(c=>{const m=Math.floor(c.time/60),sec=(c.time%60).toFixed(2).padStart(5,'0');return '['+String(m).padStart(2,'0')+':'+sec+'] '+c.text}).join('\n')};select.onchange=show;show();
+ file.onchange=async()=>{if(file.files[0]&&file.files[0].size<=60000)area.value=await file.files[0].text();else status.textContent='LRC 檔案過大'};
+ box.querySelector('.modal-close-btn').onclick=()=>overlay.remove();
+ box.querySelector('.lyric-apply').onclick=()=>{const cues=parseLRC(area.value,select.value);if(!cues.length){status.textContent='未找到有效的 LRC 時間戳';return}const old=save.lyricCues;save.lyricCues={...old,[select.value]:cues};if(!persistSave())save.lyricCues=old;show()};
+ box.querySelector('.lyric-clear').onclick=()=>{const old=save.lyricCues;save.lyricCues={...old};delete save.lyricCues[select.value];if(!persistSave())save.lyricCues=old;show()};overlay.append(box);document.body.append(overlay);
+}
+function openMeetingTitles(){
+ const save=getSave(),m=sanitizeMeeting(save.meeting),eng=document.documentElement.lang==='en';
+ $('meeting-title-picker')?.remove();const overlay=document.createElement('div');overlay.id='meeting-title-picker';overlay.className='modal-backdrop';
+ const box=document.createElement('section');box.className='modal-box options meeting-title-panel';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');
+ const head=document.createElement('div');head.className='modal-head';const h=document.createElement('h2');h.textContent=eng?'Meeting titles':'職場稱號';const x=document.createElement('button');x.className='modal-close-btn';x.textContent='✕';x.onclick=()=>overlay.remove();head.append(h,x);box.append(head);
+ const info=document.createElement('p');info.className='muted-text';info.textContent=eng?'Cosmetic only. No skill bonuses.':'稱號是純裝飾，不影響任何能力。';box.append(info);
+ const rec=document.createElement('div');rec.className='meeting-title-record';rec.textContent=eng?'MEETING  '+m.best+' / 1000 · '+m.clears+' completed':'會議最高 '+m.best+' / 1000｜正式完成 '+m.clears+' 場';box.append(rec);
+ const list=document.createElement('div');list.className='meeting-title-list';box.append(list);
+ const author=activeMeetingTitle(save)?.id==='author';const titles=author?[AUTHOR_TITLE,...MEETING_TITLES]:MEETING_TITLES;
+ const choice=(t)=>{if(t?.hidden&&!m.titles.includes(t.id))return;
+  const btn=document.createElement('button');btn.type='button';btn.className='title-choice'+(t?.id==='author'?' author-title':'');
+  const current=author?t?.id==='author':(m.selected===(t?.id||''));const unlocked=!t||t.id==='author'||m.titles.includes(t.id);btn.disabled=!unlocked||author;
+  btn.setAttribute('aria-pressed',String(current));const name=document.createElement('strong');name.textContent=t?(eng?t.en:t.zh):(eng?'No title':'不顯示稱號');
+  const hint=document.createElement('small');hint.textContent=t?.id==='author'?(eng?'Author exclusive':'作者限定・自動裝備'):t?.hint||'';const grade=document.createElement('b');grade.textContent=t?.tier||'—';btn.append(grade,name,hint);
+  btn.onclick=()=>{if(!unlocked||author)return;const old=save.meeting;save.meeting={...sanitizeMeeting(old),selected:t?.id||''};if(!persistSave()){save.meeting=old;return}refreshHomeUI();overlay.remove();openMeetingTitles();audio.playSfx('click')};list.append(btn);
+ };
+ if(!author)choice(null);titles.forEach(choice);overlay.append(box);document.body.append(overlay);x.focus({preventScroll:true});
+}
 function refreshHomeUI() {
   refreshResume();
   refreshBlindboxBadge();
@@ -211,6 +242,7 @@ function refreshHomeUI() {
   scene?.setPowerSaving(s.powerSaving);
   if($('btn-power-saving')){$('btn-power-saving').textContent=s.powerSaving?'🔋 省電模式：開（30 FPS）':'🔋 省電模式：關（原畫質）';$('btn-power-saving').setAttribute('aria-pressed',String(s.powerSaving))}
   const { def, stars, skill } = getActiveCharSpec();
+  if(s.powerSaving)clearSkillCutIn();else preloadSkillCutIn(def.id);
   audio.setVolumes(s.musicVolume, s.effectsVolume);
   audio.setMuted(s.muted);
   for (const [id, value] of [['music-volume', s.musicVolume], ['effects-volume', s.effectsVolume]]) {
@@ -256,6 +288,9 @@ function refreshHomeUI() {
 </svg> 音效與音樂：開`;
 
   $('home-char-name').textContent=def.name;
+  const title=activeMeetingTitle(s),titleEl=$('home-char-title');
+  if(titleEl){titleEl.hidden=!title;titleEl.textContent=title?(document.documentElement.lang==='en'?title.en:title.zh):'';titleEl.classList.toggle('author-title',title?.id==='author');}
+
   $('profileTitle').textContent = `${def.name}（${def.species}）`;
   $('home-char-stars').textContent = renderStars(stars);
   $('home-char-skill').textContent = `【${def.skillName}】${skill.text}`;
@@ -466,6 +501,7 @@ function startGame(mode = selectedMode, saved=null, eventId="normal") {
   const evDef = SHIFT_EVENTS.find(e=>e.id===run.eventId)||SHIFT_EVENTS[0];
   const snackTag = (run.shiftSnacks?.coffee || run.shiftSnacks?.guaiguai || run.shiftSnacks?.charm) ? ' · 福利社點心生效中' : '';
   showToast((saved ? '已接續上次值班' : mode==='trainee'?'新人跟值！慢慢來，不用怕。':`${evDef.icon} ${evDef.name}`) + snackTag, 2400);
+  if(!saved&&(run.skill.startMae||run.skill.startHeal||run.skill.extraMgSec))showSkillCutIn(run.charDef.id);
   if (runRafId) cancelAnimationFrame(runRafId);
   runRafId = requestAnimationFrame(tickGame);
   if(saved&&run.mode==='endless'&&Array.isArray(run.pendingBuffIds)&&run.pendingBuffIds.length)openEndlessBuffModal();
@@ -543,11 +579,11 @@ function tickGame(ts, beforeHide = false) {
         const chainCompleted = updateIncidentOutcome(picked?.id, true, true);
         scene.setActiveAlarms(run.alarms);
         renderAlarmDock();
-        run.score += 360;
+        run.score += 360;showSkillCutIn(run.charDef.id);
         audio.playSfx('item');
         showToast(chainCompleted ? '連鎖事故結案！ +' + run.incident.bonus + ' 分' : '👴 阿塗憑資深直覺按對了！自動排除 1 個 Alarm +360 分', 1800);
       } else {
-        run.avl = Math.max(2, run.avl - 5);
+        run.avl = Math.max(2, run.avl - 5);showSkillCutIn(run.charDef.id);
         audio.playSfx('fail');
         showToast('👴 阿塗凸槌按錯顆了！妥善率 -5%「是它換位置了啦！」', 1900);
       }
@@ -602,14 +638,14 @@ function tickGame(ts, beforeHide = false) {
     }
   }
 
-  // v0.69 同事隨機路過串場 & DD 盯場倒數
+  // v0.69 同事隨機路過串場 & 長官 盯場倒數
   if (run.ddWatchTimer > 0) {
     run.ddWatchTimer = Math.max(0, run.ddWatchTimer - dt);
     if (run.ddWatchTimer <= 0) {
       if (!run.ddFailed) {
         run.score += 500;
         audio.playSfx('success');
-        showToast('🕶 DD 巡場滿意點頭！零失誤獎金 +500 分！', 2200);
+        showToast('🕶 長官 巡場滿意點頭！零失誤獎金 +500 分！', 2200);
       }
       run.ddFailed = false;
     }
@@ -675,7 +711,7 @@ function tickGame(ts, beforeHide = false) {
     run.ahuangDistTimer += dt;
     if (run.ahuangDistTimer >= run.skill.autoClearDistSec) {
       run.ahuangDistTimer = 0;
-      hideDistraction();
+      hideDistraction();showSkillCutIn(run.charDef.id);
       audio.playSfx('swipe');
       showToast(`🐶 阿黃技能發動！自動滑掉干擾來電！`);
     }
@@ -756,7 +792,7 @@ function handleMinigameResult(alarmId, res) {
   renderAlarmDock();
 
   if (!res.success && run.shields > 0) {
-    run.shields--;
+    run.shields--;showSkillCutIn(run.charDef.id);
     if (!run.skill.keepComboOnShield) { run.combo = 0; run.comboDecay = 0; }
     updateSkill(); updateHudUI(); checkpoint(); audio.playSfx('item');
     showToast(run.shields > 0 ? `🛡 新人光環擋下失誤！（剩餘 ${run.shields} 次）` : '🛡 新人光環擋下失誤！本班已用完。', 2000);
@@ -790,13 +826,14 @@ function handleMinigameResult(alarmId, res) {
     const upg = getUpgradeEffects(getSave());
     const healAmt = successAVLHeal({isLongGame,isPerfect,mutation:mut,upgradeHeal:upg.extraHealPerClear,skill:run.skill});
     run.avl = Math.min(100, run.avl + healAmt);
+    if(res.autoPassed||run.skill.extraHealPerSuccess||run.skill.comboPauseAvlSec)showSkillCutIn(run.charDef.id);
     if (run.skill.comboPauseAvlSec) {
       run.avlPauseTimer = Math.max(run.avlPauseTimer, run.skill.comboPauseAvlSec);
     }
 
     // 義哥口頭禪被動：每滿 5 連擊延後干擾來電並加分
     if (run.mode!=='trainee' && run.skill.yigeDelaySec && run.combo % 5 === 0) {
-      run.nextDistIn += run.skill.yigeDelaySec;
+      showSkillCutIn(run.charDef.id);run.nextDistIn += run.skill.yigeDelaySec;
       run.score += run.skill.yigeBonusPts || 150;
       showToast(`🌭 義哥「齁」發動！來電延後 ${run.skill.yigeDelaySec} 秒 ＋${run.skill.yigeBonusPts} 分`, 1800);
     }
@@ -890,6 +927,7 @@ function handleMinigameResult(alarmId, res) {
   if (res.eggType === 'reticle_damage') {
     triggerAchievement('egg_damage');
     if (run.skill.immuneLongDown) {
+      showSkillCutIn(run.charDef.id);
       run.avl = Math.max(5, run.avl - 10);
       showToast('😴 這是卡比獸? 免疫 LONG DOWN！對啊對啊～', 2200);
       updateHudUI();
@@ -910,12 +948,12 @@ function handleMinigameResult(alarmId, res) {
     return;
   }
 
-  // 一般失誤或逾時（若 DD 正在盯場則額外多扣 6%）
+  // 一般失誤或逾時（若 長官 正在盯場則額外多扣 6%）
   const ddExtra = run.ddWatchTimer > 0 ? 6 : 0;
   if (ddExtra) run.ddFailed = true;
   const dmg = 16 + ddExtra;
   run.avl = Math.max(0, run.avl - dmg);
-  showToast(`❌ ${res.reason}（AVL -${dmg}%${ddExtra ? ' · DD 皺眉' : ''}）`, 1800);
+  showToast(`❌ ${res.reason}（AVL -${dmg}%${ddExtra ? ' · 長官 皺眉' : ''}）`, 1800);
   renderItemBar();
   updateHudUI();
   if (run.avl <= 0 && !tryGuaiguaiMiracle()) {
@@ -935,6 +973,7 @@ function handleRebootClick() {
     if(run.mode==='trainee'){run.rebootTimes=[];showToast('先別一直重開機，等一下再試。');return}
     triggerAchievement('egg_longdown');
     if (run.skill.immuneLongDown) {
+      showSkillCutIn(run.charDef.id);
       run.rebootTimes = [];
       showToast('😴 對啊對啊，這是卡比獸? 免疫 LONG DOWN！', 2200);
       return;
@@ -967,7 +1006,7 @@ function handleRebootClick() {
     const chainCompleted=updateIncidentOutcome(removedAlarm?.id,true,true);
     scene.setActiveAlarms(run.alarms);
     renderAlarmDock();
-    run.score += 260;
+    run.score += 260;if(run.skill.rebootChance)showSkillCutIn(run.charDef.id);
     audio.playSfx('reboot_ok');
     scene.spawnSparks(0, 2.2, -1.8, 12, 0x38bdf8);
     showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':'🔄 重開機奇蹟生效！直接消掉 1 個 Alarm！', 1700);
@@ -1017,9 +1056,9 @@ function handleHudQuitClick() {
   audio.playSfx('alarm');
 
   showEasterModal({
-    badge: 'DD 攔截',
-    title: '👀 半路想溜，迎面撞見 DD！',
-    bodyHtml: `DD 拍了拍你的肩膀問：<br/><strong>「${COPY.QUIT_DD_PROMPT}」</strong>`,
+    badge: '長官 攔截',
+    title: '👀 半路想溜，迎面撞見 長官！',
+    bodyHtml: `長官 拍了拍你的肩膀問：<br/><strong>「${COPY.QUIT_DD_PROMPT}」</strong>`,
     actions: [
       {
         label: '不用了謝謝！我馬上回去修機',
@@ -1213,7 +1252,7 @@ function useHelperItem(itemId) {
         if(run.combo>0)run.comboDecay = 1.0;
         run.score += 380;
         audio.playSfx('item');
-        if (run.skill.maeHeal) run.avl = Math.min(100, run.avl + run.skill.maeHeal);
+        if (run.skill.maeHeal){run.avl = Math.min(100, run.avl + run.skill.maeHeal);showSkillCutIn(run.charDef.id)}
         showToast(chainCompleted?'連鎖事故結案！ +'+run.incident.bonus+' 分':`📞 MAE 支援到位！秒消 1 個 Alarm${run.skill.maeHeal ? ` ＋回血 ${run.skill.maeHeal}%` : '（保留 Combo）'}`, 1800);
       } else {
         run.avl = Math.min(100, run.avl + 8);
@@ -1223,7 +1262,7 @@ function useHelperItem(itemId) {
       break;
 
     case 'bonus_heal': {
-      const heal = run.skill.healAmount || 28;
+      const heal = run.skill.healAmount || 28;if(run.skill.healAmount)showSkillCutIn(run.charDef.id);
       run.avl = Math.min(100, run.avl + heal);
       audio.playSfx('success');
       showToast(`💰 分紅入帳精神百倍！AVAILABILITY +${heal}%`, 1800);
@@ -1586,7 +1625,7 @@ function finishRun({ cleared, failReason = '' }) {
     const sportsExtra = (cleared && finishedRun.usedSportsBonus) ? 30 : 0;
     const coinMult = (finishedRun.skill.coinMultiplier || 1.0) * (evDef.coinMult || 1.0);
     earnedCoins = Math.round((baseCoins + sportsExtra) * coinMult * (isTrainee?.4:1));
-    addCoins(earnedCoins);
+    addCoins(earnedCoins);if(finishedRun.skill.coinMultiplier||finishedRun.skill.scoreMultiplier)showSkillCutIn(finishedRun.charDef.id);
   }
 
   // 更新存檔統計與成就
@@ -1778,6 +1817,7 @@ function executeGachaPull(count) {
     showToast(`扭蛋幣不足（需要 ${cost} 🪙）！去值班或領取日誌補償吧`, 2000);
     return;
   }
+  if(collectorRate(getSave()))showSkillCutIn(getSave().selectedChar);
 
   gachaBusy = true;
   refreshHomeUI();
@@ -1893,12 +1933,12 @@ function claimV075UpdateTicket(){
   refreshHomeUI();return true;
 }
 function updateCover(){
-  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/update-v075.webp?v=075cover1';banner.alt='v0.75 下班放風！值班大作戰';return banner;
+  const banner=document.createElement('img');banner.className='update-cover';banner.src='./assets/skill-cutin/update-cover.webp?v=076cover1';banner.alt='v0.76 會議室大作戰';banner.onerror=()=>{banner.onerror=null;banner.src='./assets/update-v075.webp?v=075cover1'};return banner;
 }
 function updateTicketCard(){
   const card=document.createElement('div');card.className='update-ticket-card';
   const text=document.createElement('div');
-  text.innerHTML='<strong>🎁 本次更新 免費盲盒券 ×1</strong><p>領到的券可到首頁「工位盲盒」使用，兩彈都通用。</p><p><b>其他取得方式</b>：標準模式成功下哨、無盡模式撐滿 90 秒各送一張；每日 3 項任務全破領獎時，另有 30% 機率加送一張。</p>';
+  text.innerHTML='<strong>🎁 v0.75 更新補領 免費盲盒券 ×1</strong><p>領到的券可到首頁「工位盲盒」使用，兩彈都通用。</p><p><b>其他取得方式</b>：標準模式成功下哨、無盡模式撐滿 90 秒各送一張；每日 3 項任務全破領獎時，另有 30% 機率加送一張。</p>';
   const status=document.createElement('button');status.type='button';status.className='btn-primary-ps1 compact update-ticket-claim';
   const update=()=>{const claimed=getSave().claimedV075UpdateTicket===true;status.textContent=claimed?'已領取 ✓':'免費領取 ×1';status.disabled=claimed};
   update();status.onclick=()=>{if(claimV075UpdateTicket()){audio.playSfx('gacha_rare');showToast('🎁 更新贈送：盲盒券 ×1',2500);update()}else showToast('未能領取，請確認儲存空間或券數上限。',2800);};
@@ -1996,7 +2036,7 @@ function bindUIEvents() {
     resetHomeIdle();$('modal-tools').classList.add('hidden');$('screen-home').classList.add('hidden');dream.enter();
   };
   for(const id of ['settings','more']) $(id).onclick=()=>$('modal-tools').classList.remove('hidden');
-  $('home-char-card').onclick=()=>$('modal-profile').classList.remove('hidden');
+  $('home-char-card').onclick=()=>$('modal-profile').classList.remove('hidden');$('btn-meeting-titles').onclick=openMeetingTitles;$('btn-lyric-sync').onclick=openLyricSync;
   $('change').onclick=()=>{$('modal-profile').classList.add('hidden');wardrobe.open()};
   for(const id of ['btn-resign','btn-changelog','btn-save-io']) $(id).addEventListener('click',()=>$('modal-tools').classList.add('hidden'));
   window.addEventListener('keydown',event=>{
@@ -2514,7 +2554,7 @@ function renderShopModal() {
     btn.textContent = ownedSnack ? '已備妥 ✓' : isMaxStar ? '已滿星' : `${itemPrice} 🪙${isAuthor(s)?' · 作者價':''}`;
     btn.disabled = ownedSnack || isMaxStar || s.coins < itemPrice;
     btn.onclick = () => {
-      if (!spendCoins(authorPrice(getSave(),item.cost))) { audio.playSfx('fail'); showToast('扭蛋幣不足！'); return; }
+      if (!spendCoins(authorPrice(getSave(),item.cost))) { audio.playSfx('fail'); showToast('扭蛋幣不足！'); return; }if(isAuthor(getSave()))showSkillCutIn(getSave().selectedChar);
       if (item.id === 'cs_pack') {
         addCsSupport(1);
         showToast('🛠 已購買原廠 CS 支援 ×1！');
@@ -2556,7 +2596,7 @@ function renderShopModal() {
     btn.textContent = isMax ? 'MAX' : `升級 ${cost} 🪙`;
     btn.disabled = isMax || s.coins < cost;
     btn.onclick = () => {
-      if (isMax || !spendCoins(authorPrice(getSave(),upg.costs[lv]))) return;
+      if (isMax || !spendCoins(authorPrice(getSave(),upg.costs[lv]))) return;if(isAuthor(getSave()))showSkillCutIn(getSave().selectedChar);
       s.shopUpgrades[upg.id] = lv + 1;
       persistSave();
       audio.playSfx('gacha_rare');

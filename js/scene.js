@@ -1,3 +1,4 @@
+import {AdaptiveRenderBudget} from './render-budget.js';
 import {surface,lightArt} from './art-materials.js';
 import {sceneFade} from './scene-transition.js';
 import {renderPixelRatio,allowRender,sparkBudget} from './performance-settings.js';
@@ -40,7 +41,7 @@ export class CleanroomScene {
     this.onAlarmClick = onAlarmClick || (() => {});
 
     this.use2D = false;
-    this.powerSaving=!!powerSaving;this.deferBayLoad=!!deferBayLoad;this._lastRenderedTs=0;
+    this.powerSaving=!!powerSaving;this.deferBayLoad=!!deferBayLoad;this._lastRenderedTs=0;this._renderBudget=new AdaptiveRenderBudget();
     this.mode = 'home'; // 'home' | 'play' | 'wardrobe' | 'dream'
     this.time = 0;
     this.rafId = null;
@@ -939,7 +940,14 @@ export class CleanroomScene {
 
     this._updateCamera(dt);
     this._updateEffects(dt);
-    if (!document.hidden && !document.body.classList.contains('bb-open')&&allowRender(this.powerSaving,ts,this._lastRenderedTs)) {this._lastRenderedTs=ts;this.renderer.render(this.scene,this.camera);}
+    const covered=this.mode==='home'&&!this.introPose&&!!document.querySelector('.modal-backdrop:not(.hidden)');
+    if(covered)this._renderBudget.resetTiming();
+    if (!covered&&!document.hidden&&!document.body.classList.contains('bb-open')&&allowRender(this.powerSaving,ts,this._lastRenderedTs)) {
+      this._lastRenderedTs=ts;const start=performance.now();this.renderer.render(this.scene,this.camera);
+      if(this._renderBudget.observe(ts,{drawMs:performance.now()-start,continuous:true,visible:true,powerSaving:this.powerSaving})){
+        this.renderer.setPixelRatio(this._renderBudget.ratio(renderPixelRatio(this.powerSaving,window.devicePixelRatio,window.innerWidth),{powerSaving:this.powerSaving}));this.resize();
+      }
+    }
 
   }
 
@@ -1521,7 +1529,7 @@ export class CleanroomScene {
   setPowerSaving(enabled){
     enabled=!!enabled;if(this.powerSaving===enabled)return;
     this.powerSaving=enabled;this._lastRenderedTs=0;this.charGroup?.traverse(o=>{if(o.userData?.cosmeticFX)o.visible=!enabled});
-    if(this.renderer)this.renderer.setPixelRatio(renderPixelRatio(enabled,window.devicePixelRatio,window.innerWidth));
+    if(this.renderer)this.renderer.setPixelRatio(this._renderBudget.ratio(renderPixelRatio(enabled,window.devicePixelRatio,window.innerWidth),{powerSaving:enabled}));this._renderBudget.resetTiming();
     this.resize();
   }
 

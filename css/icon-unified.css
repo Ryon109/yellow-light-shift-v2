@@ -1,0 +1,10 @@
+/* Fab UI icon system: same 24-grid and rounded outline weight as the custom glyphs.
+   Keep SVG text/content untouched; scales with the game's existing CSS. */
+svg.lucide,
+button > svg[viewBox="0 0 24 24"][fill="none"][stroke="currentColor"],
+.dream-pill > svg[viewBox="0 0 24 24"][fill="none"][stroke="currentColor"] {
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}

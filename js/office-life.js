@@ -1,5 +1,5 @@
 import {tuneOfficeMaterial} from './art-materials.js';
-import {officeWallZ,officePropZ,officeBoxBounds,expandOfficeGeometry} from './office-layout.js';
+import {officeWallZ,officePropZ,officeBoxBounds,expandOfficeGeometry,TEA_WALL_SHIFT} from './office-layout.js';
 import {refineOfficeMaterials} from './office-detail.js';
 // v0.75 four-desk layout, lighting & window details. Uses only existing models and canvas materials.
 export const OFFICE_SHIFT=-2.9;
@@ -13,7 +13,7 @@ export const OFFICE_SOLIDS=[
  [-.70,-.04,-2.17,-1.75],[1.24,1.41,-2.66,.02],
  [1.73,4.23,-2.54,-1.70],[3.41,3.89,.36,1.0],
  [3.84,4.16,-1.22,-.86],[1.94,2.88,.82,1.52],[2.05,2.45,1.79,2.19],
- [1.47,2.13,2.40,2.79],[-5.40,-3.18,1.98,2.65],[-6.98,-6.60,2.17,2.53],
+ [1.47,2.13,2.40,2.79],[-5.40,-3.18,1.98+TEA_WALL_SHIFT,2.65+TEA_WALL_SHIFT],[-6.98,-6.60,2.17,2.53],
  [-6.64,-5.56,-2.48,-1.78], [4.20,4.40,-2.66,-.86],[4.20,4.40,.45,2.84],
  [4.96,6.68,-1.90,-1.13],[5.49,6.08,-1.10,-.58],[6.65,7.13,1.1,2.40]
 ].map(officeBoxBounds);
@@ -85,9 +85,9 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
   for(const z of [-.85,.45])block(room,4.29,1.10,z,.16,2.20,.075,bossDark).name='Office wall structure';
   block(room,4.29,2.21,-.20,.16,.09,1.35,bossDark).name='Office wall structure';
   // Taiwan-inspired fictional drink counter: graphic sign and menu painted directly onto textures.
-  const teaGreen=mat(0x416f58,0,.82),teaIvory=mat(0xe7d9bd,0,.78);
-  block(room,-4.29,.49,2.32,2.21,.81,.65,teaGreen);block(room,-4.29,.923,2.32,2.26,.08,.69,teaIvory);
-  for(const x of [-5.22,-3.35])block(room,x,1.73,2.59,.055,1.55,.055,teaGreen);
+  const tz=z=>z+TEA_WALL_SHIFT,teaGreen=mat(0x416f58,0,.82),teaIvory=mat(0xe7d9bd,0,.78);
+  block(room,-4.29,.49,tz(2.32),2.21,.81,.65,teaGreen);block(room,-4.29,.923,tz(2.32),2.26,.08,.69,teaIvory);
+  for(const x of [-5.22,-3.35])block(room,x,1.73,tz(2.59),.055,1.55,.055,teaGreen);
   function teaSign(x,y,z,w,h,kind){
    const c=document.createElement('canvas');c.width=768;c.height=kind==='sign'?256:420;const g=c.getContext('2d');
    g.fillStyle=kind==='sign'?'#3b6950':'#fff0d4';g.fillRect(0,0,c.width,c.height);g.strokeStyle='#d4a755';g.lineWidth=12;g.strokeRect(7,7,c.width-14,c.height-14);
@@ -97,10 +97,10 @@ export function prepareOffice(T,room,scene,own,helpers,{explore=false,teaPrice=x
    const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;own.textures.add(t);const m=new T.MeshStandardMaterial({map:t,roughness:.85,side:T.DoubleSide});own.materials.add(m);const o=mesh(room,new T.PlaneGeometry(w,h),m,x,y,z);o.rotation.y=Math.PI;o.name='Xiaoming '+kind;return o
   }
   // The sign and menu are separate non-overlapping panels mounted to the shop's own posts.
-  block(room,-4.29,2.43,2.66,2.35,.58,.08,teaGreen);
-  block(room,-4.29,1.62,2.66,2.10,.90,.08,teaGreen);
-  teaSign(-4.29,2.43,2.615,2.29,.54,'sign');teaSign(-4.29,1.62,2.615,2.04,.86,'menu');
-  for(let i=0;i<4;i++){const x=-5.03+i*.16;const drink=mat(i%2?0x99694e:0xc3a36d,0,.65);cyl(room,x,1.07,2.08,.061,.044,.22,drink);cyl(room,x,1.19,2.08,.064,.064,.015,teaIvory)}
+  block(room,-4.29,2.43,tz(2.66),2.35,.58,.08,teaGreen);
+  block(room,-4.29,1.62,tz(2.66),2.10,.90,.08,teaGreen);
+  teaSign(-4.29,2.43,tz(2.615),2.29,.54,'sign');teaSign(-4.29,1.62,tz(2.615),2.04,.86,'menu');
+  for(let i=0;i<4;i++){const x=-5.03+i*.16;const drink=mat(i%2?0x99694e:0xc3a36d,0,.65);cyl(room,x,1.07,tz(2.08),.061,.044,.22,drink);cyl(room,x,1.19,tz(2.08),.064,.064,.015,teaIvory)}
   // Office life details: lightly textured notices on the actual side and front walls.
   function poster(x,y,z,ry,text,small,color){
    const c=document.createElement('canvas');c.width=384;c.height=480;const g=c.getContext('2d');

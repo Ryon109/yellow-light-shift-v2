@@ -1,0 +1,12 @@
+Fab Unified Icons 1.0
+Original geometric monochrome UI illustrations, authored for the game.
+Released under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+All 121 mapped glyphs are newly drawn on a consistent 24-unit grid with rounded
+2.15-unit strokes, and compatibility glyphs preserve the prior font's Unicode
+coverage. The outlines do not derive from the previous Kenney font.
+The original Kenney CC0 notice remains in the project for provenance and any
+other old assets. Existing inline Lucide SVG graphics are unchanged in geometry;
+their separate license remains in vendor/Lucide-LICENSE. The optional CSS aligns
+their stroke presentation with these original icons.

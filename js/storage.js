@@ -1,3 +1,5 @@
+import {sanitizeLyricCues} from './lyric-timing.js';
+import {sanitizeMeeting} from './meeting-record.js';
 import {sanitizeShiftFate} from './shift-fate.js';
 import {sanitizeBlindbox,completeSet} from './blindbox-state.js';
 import {encodeSave,decodeSave} from './save-codec.js';
@@ -60,6 +62,8 @@ export function createDefaultSave() {
     unlockedAccs: [],
     training: [], shift:null,
     blindbox: sanitizeBlindbox(null),
+    meeting:sanitizeMeeting(null),
+    lyricCues:{},
     newYearPity:0,
     powerSaving:false,
     shiftFate: null,
@@ -121,6 +125,8 @@ function sanitizeSave(parsed) {
     unlockedSuits: Array.from(new Set(['suit_white', ...(Array.isArray(parsed.unlockedSuits) ? parsed.unlockedSuits : [])])),
     unlockedAccs: Array.from(new Set(Array.isArray(parsed.unlockedAccs) ? parsed.unlockedAccs : [])),
     blindbox: sanitizeBlindbox(parsed.blindbox),
+    meeting:sanitizeMeeting(parsed.meeting),
+    lyricCues:sanitizeLyricCues(parsed.lyricCues),
     newYearPity:Math.max(0,Math.min(59,Math.floor(Number(parsed.newYearPity)||0))),
     powerSaving:parsed.powerSaving===true,
     shiftFate: sanitizeShiftFate(parsed.shiftFate,parsed.shift,parsed.shiftDiary),

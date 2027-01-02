@@ -6,7 +6,7 @@ export const INCIDENTS = [
     {label:'支援催單',games:['mail','find_error_code']},
     {label:'結案確認',games:['fdc_check','test_setting']}
   ]},
-  {id:'inspection',title:'DD 突擊巡檢',stages:[
+  {id:'inspection',title:'長官 突擊巡檢',stages:[
     {label:'暫存區巡查',games:['zone','hold']},
     {label:'工具箱大檢查',games:['brake','lamps']},
     {label:'巡檢結案',games:['mail','fdc_check']}

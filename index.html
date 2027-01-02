@@ -5,59 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#1e1708" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>值班大作戰 v0.75</title>
+  <title>值班大作戰 v0.76</title>
   <link rel="preload" href="./assets/fonts/FabRound.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="./assets/fonts/FabIcons.woff" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="./css/style.css?v=075trainee1" />
-  <link rel="stylesheet" href="./css/blindbox.css?v=075detail1">
+  <link rel="preload" href="./assets/fonts/FabIcons.woff?v=076icons1" as="font" type="font/woff" crossorigin />
+  <link rel="stylesheet" href="./css/style.css?v=076icons1" />
+  <link rel="stylesheet" href="./css/blindbox.css?v=076room1">
+  <link rel="stylesheet" href="./css/icon-unified.css?v=076icons1">
+  <link rel="stylesheet" href="./css/meeting-game.css?v=076meeting1">
+  <link rel="stylesheet" href="./css/meeting-extra.css?v=076final1">
+  <link rel="stylesheet" href="./css/office-dialogue.css?v=076polish2">
+  <link rel="stylesheet" href="./css/skill-cutin.css?v=076polish2">
   <script src="./vendor/three.min.js"></script>
   <script src="./vendor/GLTFLoader.js"></script>
   <link rel="stylesheet" href="./css/incident-chain.css?v=069" />
   <script type="importmap">
 {
   "imports": {
+    "./js/lyric-timing.js": "./js/lyric-timing.js?v=076final1",
+    "./js/office-pa.js": "./js/office-pa.js?v=076final1",
+    "./js/office-dialogue.js": "./js/office-dialogue.js?v=076final1",
+    "./js/skill-cutin.js": "./js/skill-cutin.js?v=076polish2",
+    "./js/render-budget.js": "./js/render-budget.js?v=076meeting1",
+    "./js/model-cache.js": "./js/model-cache.js?v=076meeting1",
+    "./js/meeting-room.js": "./js/meeting-room.js?v=076meeting1",
+    "./js/meeting-record.js": "./js/meeting-record.js?v=076meeting1",
+    "./js/meeting-game.js": "./js/meeting-game.js?v=076meeting1",
     "./js/art-materials.js": "./js/art-materials.js?v=075pbr1",
     "./js/accessory-gacha.js": "./js/accessory-gacha.js?v=075qa2",
     "./js/air.js": "./js/air.js?v=075pbr1",
-    "./js/audio.js": "./js/audio.js?v=075detail1",
+    "./js/audio.js": "./js/audio.js?v=076music4",
     "./js/bay.js": "./js/bay.js?v=075pbr1",
     "./js/blindbox-actors.js": "./js/blindbox-actors.js?v=075qa2",
-    "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=075detail1",
+    "./js/blindbox-backdrop.js": "./js/blindbox-backdrop.js?v=076final1",
     "./js/blindbox-state.js": "./js/blindbox-state.js?v=075qa2",
-    "./js/blindbox.js": "./js/blindbox.js?v=075pbr1",
-    "./js/booth.js": "./js/booth.js?v=075pbr1",
-    "./js/chaos-events.js": "./js/chaos-events.js?v=075office1",
+    "./js/blindbox.js": "./js/blindbox.js?v=076final1",
+    "./js/booth.js": "./js/booth.js?v=076meeting1",
+    "./js/chaos-events.js": "./js/chaos-events.js?v=076meeting1",
     "./js/chars.js": "./js/chars.js?v=075pbr1",
-    "./js/config.js": "./js/config.js?v=075pbr1",
+    "./js/config.js": "./js/config.js?v=076final1",
     "./js/fab-tutorial.js": "./js/fab-tutorial.js?v=075office1",
     "./js/crew-perks.js": "./js/crew-perks.js?v=075trainee1",
     "./js/daily-shop.js": "./js/daily-shop.js?v=075office1",
     "./js/dream.js": "./js/dream.js?v=075pbr1",
     "./js/gear.js": "./js/gear.js?v=075pbr1",
-    "./js/i18n-dict.js": "./js/i18n-dict.js?v=075qa2",
+    "./js/i18n-dict.js": "./js/i18n-dict.js?v=076meeting1",
     "./js/i18n.js": "./js/i18n.js?v=075qa2",
-    "./js/incident-chain.js": "./js/incident-chain.js?v=075qa2",
+    "./js/incident-chain.js": "./js/incident-chain.js?v=076meeting1",
     "./js/intro.js": "./js/intro.js?v=075qa2",
     "./js/minigames.js": "./js/minigames.js?v=075office1",
     "./js/new-character-heads.js": "./js/new-character-heads.js?v=075qa2",
     "./js/newyear-gear-data.js": "./js/newyear-gear-data.js?v=075qa2",
     "./js/night.js": "./js/night.js?v=075pbr1",
     "./js/normal-gear-data.js": "./js/normal-gear-data.js?v=075qa2",
-    "./js/office-explore.js": "./js/office-explore.js?v=075trainee1",
-    "./js/office-life.js": "./js/office-life.js?v=075pbr1",
-    "./js/office-detail.js": "./js/office-detail.js?v=075pbr1",
-    "./js/office-layout.js": "./js/office-layout.js?v=075detail1",
+    "./js/office-explore.js": "./js/office-explore.js?v=076final1",
+    "./js/office-life.js": "./js/office-life.js?v=076final1",
+    "./js/office-detail.js": "./js/office-detail.js?v=076final1",
+    "./js/office-layout.js": "./js/office-layout.js?v=076final1",
     "./js/performance-settings.js": "./js/performance-settings.js?v=075qa2",
     "./js/save-codec.js": "./js/save-codec.js?v=075qa2",
     "./js/save-pack.js": "./js/save-pack.js?v=075qa2",
-    "./js/scene.js": "./js/scene.js?v=075pbr1",
+    "./js/scene.js": "./js/scene.js?v=076polish2",
     "./js/scene-transition.js": "./js/scene-transition.js?v=075office1",
     "./js/scratch-card.js": "./js/scratch-card.js?v=075office1",
     "./js/shift-events.js": "./js/shift-events.js?v=075trainee1",
     "./js/shift-fate.js": "./js/shift-fate.js?v=075trainee1",
     "./js/skills.js": "./js/skills.js?v=075qa2",
     "./js/snack-figures.js": "./js/snack-figures.js?v=075qa2",
-    "./js/storage.js": "./js/storage.js?v=075trainee1",
+    "./js/storage.js": "./js/storage.js?v=076final1",
     "./js/studio.js": "./js/studio.js?v=075trainee1"
   }
 }
@@ -66,7 +80,7 @@
 <body>
 <div id="welcome-gate" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
   <div class="welcome-card">
-    <div class="welcome-badge">SHIFT SURVIVAL · v0.75</div>
+    <div class="welcome-badge">SHIFT SURVIVAL · v0.76</div>
     <h1 id="welcome-title">值班大作戰</h1>
     <p class="welcome-intro">化身黃光無塵室值班工程師，在 1:30 內排除層出不窮的機台 Alarm、閃避緊急來電、體驗連鎖事故與夢境探索，拼出傳說考績 O！</p>
     <div class="welcome-disclaimer">
@@ -79,7 +93,7 @@
     </div>
   </div>
 </div>
-<div id="boot6" hidden><div><b>值班大作戰　/　v0.75</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress><span id="bootPercent">8%</span><aside id="bootJoke" role="status"><small>值班幹話載入中</small><p></p></aside><button id="bootFallback" type="button" class="btn-ghost-ps1 compact" hidden>先使用備援場景進入</button></div></div>
+<div id="boot6" hidden><div><b>值班大作戰　/　v0.76</b><p id="bootText">初始化值班系統…</p><progress id="bootBar" value="8" max="100"></progress><span id="bootPercent">8%</span><aside id="bootJoke" role="status"><small>值班幹話載入中</small><p></p></aside><button id="bootFallback" type="button" class="btn-ghost-ps1 compact" hidden>先使用備援場景進入</button></div></div>
   <!-- 3D / 2D 備援主畫布 -->
   <div id="canvas-wrap">
     <canvas id="game-canvas"></canvas>
@@ -180,7 +194,7 @@
   <circle cx="18" cy="8" r="2" />
   <circle cx="20" cy="16" r="2" />
   <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
-</svg> <div><strong id="home-char-name"></strong><div id="home-char-stars"></div></div><svg aria-hidden="true"
+</svg> <div><strong id="home-char-name"></strong><div id="home-char-stars"></div><div id="home-char-title" hidden></div></div><svg aria-hidden="true"
   class="lucide lucide-chevron-right"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -353,7 +367,7 @@
 </svg> 存檔備份與繼承</button>
    <button id="btn-diary">📓 值班日記</button>
    <button id="btn-marquee">📢 跑馬燈：開</button>
-   <button id="btn-changelog"><svg aria-hidden="true"
+   <button id="btn-lyric-sync" type="button">♫ 歌詞同步</button><button id="btn-changelog"><svg aria-hidden="true"
   class="lucide lucide-notebook-text"
   xmlns="http://www.w3.org/2000/svg"
   width="24"
@@ -406,7 +420,7 @@
   stroke-linejoin="round"
 >
   <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
-</svg> 換裝與切換夥伴</button>
+</svg> 換裝與切換夥伴</button><button id="btn-meeting-titles" type="button">🏅 職場稱號</button>
   </div></div>
   <!-- ==================== 2. 局內 HUD ==================== -->
   <section id="screen-hud" class="screen-layer hidden">
@@ -903,6 +917,6 @@
     <div id="bb-body" class="bb-body" aria-live="polite"></div>
     <footer id="bb-footer" class="bb-footer"></footer>
   </section></div>
-  <script type="module" src="./js/main.js?v=075pbr1"></script>
+  <script type="module" src="./js/main.js?v=076final1"></script>
 </body>
 </html>

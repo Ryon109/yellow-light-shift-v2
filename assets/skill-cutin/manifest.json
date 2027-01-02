@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "source": "Original imagegen manga asset sheets; 3 approved image generation outputs, portraits and effects have real alpha.",
+  "portraits": {
+    "rookie": {
+      "src": "portraits/rookie.webp",
+      "color": "#f4b755",
+      "species": "基礎犬"
+    },
+    "ahuang": {
+      "src": "portraits/ahuang.webp",
+      "color": "#c48338",
+      "species": "台灣土狗"
+    },
+    "wang": {
+      "src": "portraits/wang.webp",
+      "color": "#a44e46",
+      "species": "鬥牛犬"
+    },
+    "rong": {
+      "src": "portraits/rong.webp",
+      "color": "#5bba75",
+      "species": "劍龍"
+    },
+    "ayou": {
+      "src": "portraits/ayou.webp",
+      "color": "#f1ba44",
+      "species": "黃金獵犬"
+    },
+    "acheng": {
+      "src": "portraits/acheng.webp",
+      "color": "#636fc1",
+      "species": "大眼吃素犬"
+    },
+    "adu": {
+      "src": "portraits/adu.webp",
+      "color": "#8b93b7",
+      "species": "犀牛"
+    },
+    "snorlax": {
+      "src": "portraits/snorlax.webp",
+      "color": "#6797ae",
+      "species": "愛睏人類"
+    },
+    "atu": {
+      "src": "portraits/atu.webp",
+      "color": "#c383a0",
+      "species": "資深值班員"
+    },
+    "dakoa": {
+      "src": "portraits/dakoa.webp",
+      "color": "#b77e45",
+      "species": "資深值班員"
+    },
+    "ada": {
+      "src": "portraits/ada.webp",
+      "color": "#6dc7bd",
+      "species": "馬爾濟斯"
+    },
+    "alin": {
+      "src": "portraits/alin.webp",
+      "color": "#d39d45",
+      "species": "草帽貓"
+    },
+    "ahan": {
+      "src": "portraits/ahan.webp",
+      "color": "#e77a42",
+      "species": "柴犬"
+    },
+    "yige": {
+      "src": "portraits/yige.webp",
+      "color": "#a95f3d",
+      "species": "臘腸狗"
+    },
+    "axuan": {
+      "src": "portraits/axuan.webp",
+      "color": "#73aacb",
+      "species": "無尾熊"
+    },
+    "asen": {
+      "src": "portraits/asen.webp",
+      "color": "#dfa15d",
+      "species": "三花貓"
+    },
+    "ayong": {
+      "src": "portraits/ayong.webp",
+      "color": "#6ba4cd",
+      "species": "藍貓"
+    },
+    "awei": {
+      "src": "portraits/awei.webp",
+      "color": "#e8b550",
+      "species": "毛茸茸柯基"
+    },
+    "awei_author": {
+      "src": "portraits/awei_author.webp",
+      "color": "#e6bd43",
+      "species": "亮晶晶柯基・作者限定"
+    }
+  },
+  "effects": {
+    "card": "effects/card.webp",
+    "burst": "effects/burst.webp",
+    "speed": "effects/speed.webp",
+    "shards": "effects/shards.webp"
+  },
+  "covers": {
+    "declaration": "declaration-cover.webp",
+    "update": "update-cover.webp"
+  }
+}
