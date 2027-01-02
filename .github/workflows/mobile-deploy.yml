@@ -1,0 +1,72 @@
+name: 手機整包部署
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release 的 Tag（例如 v0.77-mobile1）"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Download the selected Full ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir incoming
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*Full.zip' --dir incoming -- "$RELEASE_TAG"
+
+      - name: Validate and unpack the website
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          import zipfile, stat
+          packs = list(Path("incoming").glob("*Full.zip"))
+          if len(packs) != 1:
+              raise SystemExit("Release must contain exactly one Full ZIP (not a PATCH).")
+          with zipfile.ZipFile(packs[0]) as z:
+              infos = z.infolist()
+              if sum(i.file_size for i in infos) > 512*1024*1024:
+                  raise SystemExit("Unexpectedly large ZIP.")
+              if "index.html" not in z.namelist():
+                  raise SystemExit("Full ZIP must contain index.html at the root.")
+              for i in infos:
+                  path = PurePosixPath(i.filename)
+                  if path.is_absolute() or ".." in path.parts or "\\" in i.filename:
+                      raise SystemExit("Unsafe ZIP path.")
+                  if stat.S_ISLNK(i.external_attr >> 16):
+                      raise SystemExit("Unexpected symlink.")
+              if z.testzip():
+                  raise SystemExit("ZIP CRC verification failed.")
+              z.extractall("site")
+          Path("site/.nojekyll").touch()
+          print("Validated", packs[0].name)
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Publish website
+        id: publish
+        uses: actions/deploy-pages@v4
